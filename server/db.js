@@ -193,6 +193,8 @@ function ensureColumn(table, column, definition) {
 ensureColumn('users', 'gift_credits', 'INTEGER DEFAULT 0');
 ensureColumn('users', 'failed_logins', 'INTEGER DEFAULT 0');
 ensureColumn('users', 'locked_until', 'TEXT');
+ensureColumn('users', 'gender', "TEXT DEFAULT 'mujer'");
+ensureColumn('users', 'theme_palette', "TEXT DEFAULT 'femenino'");
 ensureColumn('payments', 'order_type', "TEXT NOT NULL DEFAULT 'gift'");
 ensureColumn('payments', 'package_slug', "TEXT DEFAULT ''");
 
@@ -302,6 +304,8 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
     heartGoal: goal,
     progressPct,
     remainingToRank: remaining,
+    gender: row.gender || 'mujer',
+    themePalette: row.theme_palette || (row.gender === 'hombre' ? 'masculino' : 'femenino'),
     createdAt: row.created_at,
   };
 

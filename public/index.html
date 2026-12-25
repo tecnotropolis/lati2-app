@@ -30,7 +30,7 @@
       <div class="splash-pulse-ring sp1" aria-hidden="true"></div>
       <div class="splash-pulse-ring sp2" aria-hidden="true"></div>
       <div class="splash-mascot-orbit">
-        <img src="/assets/brand/mascot-logo.jpg" alt="Mascota Lati2" class="splash-mascot-img" width="144" height="144">
+        <img src="/assets/brand/mascot-icon.jpg" alt="Mascota Lati2" class="splash-mascot-img" width="144" height="144">
         <span class="splash-float-heart fh1" aria-hidden="true">♥</span>
         <span class="splash-float-heart fh2" aria-hidden="true">♥</span>
         <span class="splash-float-heart fh3" aria-hidden="true">✦</span>
@@ -181,14 +181,14 @@
                     <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
                   </clipPath>
                   <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#FF6B9D"/>
-                    <stop offset="55%" stop-color="#F43F5E"/>
-                    <stop offset="100%" stop-color="#BE123C"/>
+                    <stop offset="0%" stop-color="var(--heart-liq-1, #FF6B9D)"/>
+                    <stop offset="55%" stop-color="var(--heart-liq-2, #F43F5E)"/>
+                    <stop offset="100%" stop-color="var(--heart-liq-3, #BE123C)"/>
                   </linearGradient>
                   <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#FF477E"/>
-                    <stop offset="50%" stop-color="#E11D48"/>
-                    <stop offset="100%" stop-color="#9F1239"/>
+                    <stop offset="0%" stop-color="var(--heart-liq-a, #FF477E)"/>
+                    <stop offset="50%" stop-color="var(--heart-liq-b, #E11D48)"/>
+                    <stop offset="100%" stop-color="var(--heart-liq-c, #9F1239)"/>
                   </linearGradient>
                   <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
@@ -314,52 +314,87 @@
       <div class="pagination-bar" id="ranking-pagination"></div>
     </section>
 
-    <!-- VIEW 3: PACKAGES & 20 VALENTINE'S GIFTS STORE -->
+    <!-- VIEW 3: CLEAN MINIMALIST STORE (SEGMENTED: 20 GIFTS | PACKAGES) -->
     <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
-      <div class="section-header">
+      <div class="store-top-head">
         <div>
-          <p class="section-eyebrow">Ahorra hasta 20% · Regala en un toque</p>
-          <h2 class="section-title">Paquetes de Obsequios</h2>
+          <h2 class="section-title" id="store-title">Tienda Lati2</h2>
+          <p class="store-sub-line" id="store-rate-badge">$0,99 · Bs. 939,48 (BCV)</p>
         </div>
-        <div class="glass-tag" id="store-wallet-badge">Saldo: 0 obsequios</div>
+        <div class="glass-tag" id="store-wallet-badge">Saldo: 0</div>
       </div>
-      <div class="packages-grid" id="packages-grid"></div>
 
-      <div class="store-divider"></div>
-      <div class="section-header">
-        <div>
-          <p class="section-eyebrow">Colección San Valentín · 20 diseños · $0,99 USD</p>
-          <h2 class="section-title" id="store-title">Tienda de Obsequios</h2>
-        </div>
-        <div class="glass-tag" id="store-rate-badge">1 regalo = $0,99 USD</div>
+      <div class="segmented-tabs" id="store-mode-tabs" role="tablist" aria-label="Sección de tienda">
+        <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-store-tab="gifts">20 Regalos ($0,99)</button>
+        <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="packages">Paquetes (-20%)</button>
       </div>
 
       <div class="glass-recipient-bar">
-        <span>Enviando a:</span>
-        <strong id="store-recipient-label">@sofia_bqto</strong>
-        <button type="button" class="link-btn" id="btn-change-recipient">Elegir otro</button>
+        <div class="recipient-left">
+          <span class="muted-copy">Para</span>
+          <strong id="store-recipient-label">@sofia_bqto</strong>
+        </div>
+        <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
       </div>
 
-      <div class="category-pills" id="store-category-pills" role="tablist" aria-label="Categorías"></div>
-      <div class="gifts-catalog-grid" id="gifts-catalog-grid"></div>
+      <div id="store-pane-gifts" class="store-pane">
+        <div class="category-pills" id="store-category-pills" role="tablist" aria-label="Categorías"></div>
+        <div class="gifts-catalog-grid" id="gifts-catalog-grid"></div>
+      </div>
+
+      <div id="store-pane-packages" class="store-pane" hidden>
+        <p class="muted-copy" style="padding:0 2px;">Compra saldo con descuento y regala en un toque sin volver a pagar cada vez.</p>
+        <div class="packages-grid" id="packages-grid"></div>
+      </div>
     </section>
 
-    <!-- VIEW 4: ACCOUNT, AI PAYMENT VERIFIER & SECURITY SENTINEL ADMIN -->
+    <!-- VIEW 4: ACCOUNT, THEME CUSTOMIZER, AI PAYMENT VERIFIER & SECURITY SENTINEL ADMIN -->
     <section id="view-profile" class="view-section" aria-labelledby="profile-title" hidden>
       <div class="section-header">
         <div>
-          <p class="section-eyebrow">Cuenta protegida por Centinela Lati2</p>
+          <p class="section-eyebrow">Cuenta protegida · Lati2</p>
           <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
         </div>
         <button type="button" class="btn-glass-outline btn-sm" id="btn-logout" hidden>Cerrar sesión</button>
       </div>
 
+      <!-- PERSONALIZADOR DE COLORES (Femenino / Masculino / Personalizado) -->
+      <div class="glass-card theme-customizer-card">
+        <div class="card-head-row">
+          <h3>Apariencia y Colores</h3>
+          <span class="glass-tag" id="active-theme-badge">Femenino</span>
+        </div>
+        <p class="muted-copy" style="margin-bottom:10px;">Elige el estilo visual de tu app en cualquier momento.</p>
+        <div class="theme-swatches-grid" id="theme-swatches-grid" role="radiogroup" aria-label="Paleta de colores">
+          <button type="button" class="theme-swatch-btn is-active" data-set-theme="femenino" data-theme-gender="mujer">
+            <span class="swatch-orb orb-femenino"></span>
+            <strong>Femenino</strong>
+            <small>Rosa Aurora</small>
+          </button>
+          <button type="button" class="theme-swatch-btn" data-set-theme="masculino" data-theme-gender="hombre">
+            <span class="swatch-orb orb-masculino"></span>
+            <strong>Masculino</strong>
+            <small>Azul Zafiro</small>
+          </button>
+          <button type="button" class="theme-swatch-btn" data-set-theme="lavanda">
+            <span class="swatch-orb orb-lavanda"></span>
+            <strong>Lavanda</strong>
+            <small>Violeta Seda</small>
+          </button>
+          <button type="button" class="theme-swatch-btn" data-set-theme="esmeralda">
+            <span class="swatch-orb orb-esmeralda"></span>
+            <strong>Esmeralda</strong>
+            <small>Menta Aura</small>
+          </button>
+        </div>
+      </div>
+
       <div class="glass-card" id="profile-guest-card">
-        <h3>Activa tu corazón gratis en 30 segundos</h3>
-        <p class="muted-copy">Solo tú verás quién te envía regalos, tus pagos nunca se guardan y tu cuenta cuenta con protección anti-intrusión 24/7.</p>
-        <div class="btn-row" style="margin-top:14px;">
-          <button type="button" class="btn-rose" id="btn-profile-register">Crear cuenta gratis</button>
-          <button type="button" class="btn-glass-outline" id="btn-profile-login">Iniciar sesión</button>
+        <h3>Activa tu corazón gratis</h3>
+        <p class="muted-copy">Solo tú verás quién te envía regalos, tus pagos nunca se guardan y recibes tu 1er regalo gratis al confirmar.</p>
+        <div class="btn-row" style="margin-top:12px;">
+          <button type="button" class="btn-rose btn-sm" id="btn-profile-register">Crear cuenta gratis</button>
+          <button type="button" class="btn-glass-outline btn-sm" id="btn-profile-login">Iniciar sesión</button>
         </div>
       </div>
 
@@ -371,17 +406,26 @@
               <label for="edit-name">Nombre o apodo</label>
               <input type="text" id="edit-name" name="displayName" autocomplete="name" required minlength="2">
             </div>
-            <div class="field">
-              <label for="edit-alias">Alias público (sin @)</label>
-              <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
+            <div class="field-row">
+              <div class="field">
+                <label for="edit-alias">Alias (sin @)</label>
+                <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
+              </div>
+              <div class="field">
+                <label for="edit-city">Ciudad</label>
+                <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
+              </div>
             </div>
             <div class="field">
-              <label for="edit-city">Ciudad</label>
-              <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
+              <label for="edit-gender">Perfil</label>
+              <select id="edit-gender" name="gender">
+                <option value="mujer">Mujer (Femenino)</option>
+                <option value="hombre">Hombre (Masculino)</option>
+              </select>
             </div>
             <div class="field">
               <label for="edit-bio">Descripción</label>
-              <textarea id="edit-bio" name="bio" rows="3" maxlength="220"></textarea>
+              <textarea id="edit-bio" name="bio" rows="2" maxlength="220"></textarea>
             </div>
             <button type="submit" class="btn-rose">Guardar cambios</button>
           </form>
@@ -389,21 +433,21 @@
 
         <div class="glass-card">
           <h3>Fotos (máx. 4) y Saldo</h3>
-          <div class="wallet-glass-box">
+          <div class="wallet-card">
             <div>
-              <span>Saldo disponible</span>
+              <span class="muted-copy">Saldo disponible</span>
               <strong id="profile-credits-val">0 obsequios</strong>
             </div>
-            <button type="button" class="btn-white-solid btn-sm" id="btn-profile-buy-pack">Recargar</button>
+            <button type="button" class="btn-rose btn-sm" id="btn-profile-buy-pack">Recargar</button>
           </div>
-          <div class="btn-row" style="margin-top:12px;">
+          <div class="btn-row" style="margin-top:10px;">
             <button type="button" class="btn-glass-outline btn-sm" id="btn-upload-avatar-profile">Foto de perfil</button>
-            <button type="button" class="btn-rose btn-sm" id="btn-upload-gallery-profile">+ Subir a galería</button>
+            <button type="button" class="btn-rose btn-sm" id="btn-upload-gallery-profile">+ Foto galería</button>
           </div>
-          <div class="gallery-grid compact" id="profile-manage-gallery"></div>
-          <div class="btn-row" style="margin-top:12px;">
+          <div class="gallery-grid compact" id="profile-manage-gallery" style="margin-top:10px;"></div>
+          <div class="btn-row" style="margin-top:10px;">
             <button type="button" class="btn-glass-outline btn-sm" id="btn-view-my-heart">Ver mi corazón</button>
-            <button type="button" class="btn-glass-outline btn-sm" id="btn-open-outbox-profile">Buzón Seudo-correo</button>
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-open-outbox-profile">Buzón</button>
           </div>
         </div>
       </div>
@@ -554,57 +598,82 @@
     </button>
   </nav>
 
-  <!-- DIALOG 1: AUTH -->
-  <dialog id="dialog-auth" class="modal-dialog" closedby="any" aria-labelledby="auth-dialog-title">
-    <div class="dialog-header">
-      <h1 id="auth-dialog-title">Únete a Lati2 y recibe 1 regalo gratis</h1>
+  <!-- DIALOG 1: SLEEK MINIMALIST AUTH & GENDER THEME SELECTOR -->
+  <dialog id="dialog-auth" class="modal-dialog auth-modal" closedby="any" aria-labelledby="auth-dialog-title">
+    <div class="dialog-header auth-head">
+      <div class="auth-head-brand">
+        <img src="/assets/brand/app-icon.jpg" alt="Lati2" class="auth-mini-icon" width="32" height="32">
+        <div>
+          <h1 id="auth-dialog-title">Únete a Lati2</h1>
+          <p class="auth-subtitle">Recibe tu 1er regalo gratis al confirmar</p>
+        </div>
+      </div>
       <button type="button" class="dialog-close" data-close-dialog="dialog-auth" aria-label="Cerrar">×</button>
     </div>
 
     <div class="dialog-tabs" id="auth-mode-tabs">
       <button type="button" class="dialog-tab is-active" data-auth-mode="register">Crear cuenta</button>
-      <button type="button" class="dialog-tab" data-auth-mode="login">Iniciar sesión</button>
+      <button type="button" class="dialog-tab" data-auth-mode="login">Entrar</button>
     </div>
 
-    <form id="form-register" class="dialog-form" novalidate>
+    <form id="form-register" class="dialog-form auth-clean-form" novalidate>
+      <!-- Gender Selector -> Instantly switches Feminine / Masculine UI Palette -->
+      <div class="field">
+        <label>Elige tu estilo</label>
+        <input type="hidden" id="reg-gender" name="gender" value="mujer">
+        <input type="hidden" id="reg-theme" name="themePalette" value="femenino">
+        <div class="gender-pill-grid" id="reg-gender-pills" role="radiogroup" aria-label="Género y estilo visual">
+          <button type="button" class="gender-pill is-active" data-pick-gender="mujer" data-pick-theme="femenino" aria-pressed="true">
+            <span class="swatch-dot dot-femenino"></span>
+            <span>Mujer · Rosa</span>
+          </button>
+          <button type="button" class="gender-pill" data-pick-gender="hombre" data-pick-theme="masculino" aria-pressed="false">
+            <span class="swatch-dot dot-masculino"></span>
+            <span>Hombre · Azul</span>
+          </button>
+        </div>
+      </div>
+
       <div class="field">
         <label for="reg-name">Nombre o apodo</label>
-        <input type="text" id="reg-name" name="displayName" autocomplete="name" enterkeyhint="next" required minlength="2" data-error="reg-name-error" autofocus>
-        <div id="reg-name-error" class="error-msg">Ingresa tu nombre (mínimo 2 letras).</div>
+        <input type="text" id="reg-name" name="displayName" placeholder="Ej. Sofía Herrera" autocomplete="name" enterkeyhint="next" required minlength="2" data-error="reg-name-error">
+        <div id="reg-name-error" class="error-msg">Mínimo 2 letras.</div>
       </div>
-      <div class="field">
-        <label for="reg-alias">Alias público (para WhatsApp y RRSS)</label>
-        <span id="reg-alias-hint" class="hint">Ejemplo: maria_ccs (3 a 24 caracteres, sin espacios)</span>
-        <input type="text" id="reg-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" pattern="[a-zA-Z0-9._-]{3,24}" enterkeyhint="next" aria-describedby="reg-alias-hint" data-error="reg-alias-error" required>
-        <div id="reg-alias-error" class="error-msg">Usa de 3 a 24 letras, números, puntos o guiones.</div>
-      </div>
+
       <div class="field-row">
         <div class="field">
-          <label for="reg-phone">Teléfono</label>
-          <span id="reg-phone-hint" class="hint">Ej: +584121234567</span>
-          <input type="tel" id="reg-phone" name="phone" autocomplete="tel" inputmode="tel" enterkeyhint="next" aria-describedby="reg-phone-hint" data-error="reg-phone-error" required>
-          <div id="reg-phone-error" class="error-msg">Teléfono inválido.</div>
+          <label for="reg-alias">Alias público</label>
+          <input type="text" id="reg-alias" name="alias" placeholder="sofia_ccs" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" pattern="[a-zA-Z0-9._-]{3,24}" enterkeyhint="next" data-error="reg-alias-error" required>
+          <div id="reg-alias-error" class="error-msg">3-24 sin espacios.</div>
         </div>
         <div class="field">
           <label for="reg-city">Ciudad</label>
-          <input type="text" id="reg-city" name="city" value="Caracas" autocomplete="address-level2" enterkeyhint="next" required>
+          <input type="text" id="reg-city" name="city" value="Caracas" placeholder="Caracas" autocomplete="address-level2" enterkeyhint="next" required>
         </div>
       </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="reg-phone">Teléfono</label>
+          <input type="tel" id="reg-phone" name="phone" placeholder="+584121234567" autocomplete="tel" inputmode="tel" enterkeyhint="next" data-error="reg-phone-error" required>
+          <div id="reg-phone-error" class="error-msg">Teléfono inválido.</div>
+        </div>
+        <div class="field">
+          <label for="reg-password">Contraseña</label>
+          <input type="password" id="reg-password" name="password" placeholder="Mín. 6 caracteres" autocomplete="new-password" minlength="6" enterkeyhint="next" data-error="reg-pass-error" required>
+          <div id="reg-pass-error" class="error-msg">Mínimo 6 caracteres.</div>
+        </div>
+      </div>
+
       <div class="field">
         <label for="reg-email">Correo electrónico</label>
-        <span id="reg-email-hint" class="hint">Confirmación desde notificaciones@lati2.app</span>
-        <input type="email" id="reg-email" name="email" autocomplete="email" spellcheck="false" enterkeyhint="next" aria-describedby="reg-email-hint" data-error="reg-email-error" required>
+        <input type="email" id="reg-email" name="email" placeholder="tu@correo.com" autocomplete="email" spellcheck="false" enterkeyhint="done" data-error="reg-email-error" required>
         <div id="reg-email-error" class="error-msg">Ingresa un correo válido.</div>
       </div>
-      <div class="field">
-        <label for="reg-password">Contraseña segura</label>
-        <span id="reg-pass-hint" class="hint">Mínimo 6 caracteres</span>
-        <input type="password" id="reg-password" name="password" autocomplete="new-password" minlength="6" enterkeyhint="done" aria-describedby="reg-pass-hint" data-error="reg-pass-error" required>
-        <div id="reg-pass-error" class="error-msg">Mínimo 6 caracteres.</div>
-      </div>
+
       <label class="checkbox-field">
         <input type="checkbox" id="reg-accept" name="acceptTerms" required>
-        <span>Confirmo unirme a Lati2 para activar mi corazón y mi 1er regalo gratis.</span>
+        <span>Confirmo unirme a Lati2 y activar mi 1er regalo gratis.</span>
       </label>
       <p class="form-feedback" id="reg-feedback" role="alert"></p>
       <button type="submit" class="btn-rose btn-full">Confirmar y unirme</button>
@@ -614,25 +683,25 @@
       <div class="confirm-notice" id="confirm-notice-box"></div>
       <div class="field">
         <label for="confirm-code-input">Código de confirmación (6 dígitos)</label>
-        <input type="text" id="confirm-code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+        <input type="text" id="confirm-code-input" name="code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
       </div>
       <p class="form-feedback" id="confirm-feedback" role="alert"></p>
-      <button type="submit" class="btn-rose btn-full">Activar cuenta y 1er Regalo Gratis</button>
+      <button type="submit" class="btn-rose btn-full">Activar cuenta y Regalo Gratis</button>
     </form>
 
     <form id="form-login" class="dialog-form" hidden novalidate>
       <div class="field">
         <label for="login-identifier">Correo, alias o teléfono</label>
-        <input type="text" id="login-identifier" name="identifier" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="next" required>
+        <input type="text" id="login-identifier" name="identifier" placeholder="@alias o correo" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="next" required>
       </div>
       <div class="field">
         <label for="login-password">Contraseña</label>
-        <input type="password" id="login-password" name="password" autocomplete="current-password" enterkeyhint="done" required>
+        <input type="password" id="login-password" name="password" placeholder="Tu contraseña" autocomplete="current-password" enterkeyhint="done" required>
       </div>
       <p class="form-feedback" id="login-feedback" role="alert"></p>
       <button type="submit" class="btn-rose btn-full">Entrar a mi cuenta</button>
       <div class="demo-login-helper">
-        <span>¿Probar Panel Admin (Agente IA de Pagos, BCV, Seguridad 24h y Drive)?</span>
+        <span>¿Probar Panel Admin (BCV, Agente IA, Seguridad y Drive)?</span>
         <button type="button" class="link-btn" id="btn-demo-admin-login">Entrar como Admin Demo</button>
       </div>
     </form>
@@ -814,6 +883,76 @@
     </div>
     <p class="muted-copy">Remitente oficial: <strong id="outbox-from-label">notificaciones@lati2.app</strong></p>
     <div class="outbox-list" id="outbox-list"></div>
+  </dialog>
+
+  <!-- DIALOG 6: INTERACTIVE FULL-SIZE HEART ZOOM + PHONE TILT GYROSCOPE LIQUID PHYSICS -->
+  <dialog id="dialog-heart-zoom" class="modal-dialog heart-zoom-dialog" closedby="any" aria-labelledby="heart-zoom-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="heart-zoom-title">Sofía Herrera</h1>
+        <p class="auth-subtitle" id="heart-zoom-alias">@sofia_bqto · 198 / 200 regalos</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-heart-zoom" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="heart-zoom-stage" id="heart-zoom-stage">
+      <div class="zoom-pulse-rings" aria-hidden="true">
+        <span class="zring zr1"></span>
+        <span class="zring zr2"></span>
+      </div>
+
+      <svg class="zoom-heart-svg" id="zoom-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Corazón interactivo ampliado con líquido sensible a la inclinación">
+        <defs>
+          <clipPath id="zoomHeartClip">
+            <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
+          </clipPath>
+          <linearGradient id="zoomLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="var(--heart-liq-1, #FF6B9D)"/>
+            <stop offset="55%" stop-color="var(--heart-liq-2, #F43F5E)"/>
+            <stop offset="100%" stop-color="var(--heart-liq-3, #BE123C)"/>
+          </linearGradient>
+          <linearGradient id="zoomLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--heart-liq-a, #FF477E)"/>
+            <stop offset="55%" stop-color="var(--heart-liq-b, #E11D48)"/>
+            <stop offset="100%" stop-color="var(--heart-liq-c, #9F1239)"/>
+          </linearGradient>
+          <linearGradient id="zoomVessel" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+          </linearGradient>
+          <linearGradient id="zoomGlassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.82"/>
+            <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+
+        <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#zoomVessel)"/>
+
+        <g clip-path="url(#zoomHeartClip)">
+          <!-- Tilt pivot rotates around heart center so liquid responds realistically to phone inclination! -->
+          <g id="zoom-liquid-tilt" transform="rotate(0 160 150)">
+            <g id="zoom-liquid-level" transform="translate(0, 120)">
+              <path id="zoom-wave-back" d="M-260 4 Q -200 -14 -140 4 T -20 4 T 100 4 T 220 4 T 340 4 T 460 4 T 580 4 L 580 460 L -260 460 Z" fill="url(#zoomLiquidBack)" opacity="0.76"/>
+              <path id="zoom-wave-front" d="M-260 10 Q -200 28 -140 10 T -20 10 T 100 10 T 220 10 T 340 10 T 460 10 T 580 10 L 580 460 L -260 460 Z" fill="url(#zoomLiquidFront)"/>
+              <circle cx="95" cy="46" r="4" fill="#FFFFFF" opacity="0.82"/>
+              <circle cx="168" cy="78" r="3" fill="#FEF3C7" opacity="0.76"/>
+              <circle cx="222" cy="54" r="3.5" fill="#FFFFFF" opacity="0.8"/>
+            </g>
+          </g>
+          <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#zoomGlassGloss)"/>
+          <ellipse cx="232" cy="70" rx="22" ry="11" transform="rotate(28 232 70)" fill="#FFFFFF" opacity="0.34"/>
+        </g>
+
+        <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="4.5"/>
+      </svg>
+    </div>
+
+    <div class="heart-zoom-controls">
+      <div class="tilt-status-pill" id="heart-tilt-status">Inclina tu celular o desliza sobre el corazón · 0°</div>
+      <button type="button" class="btn-glass-outline btn-sm" id="btn-enable-gyro" hidden>Activar sensor de inclinación</button>
+      <button type="button" class="btn-rose btn-full" id="btn-zoom-send-gift">Enviar Regalo ($0,99)</button>
+    </div>
   </dialog>
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>

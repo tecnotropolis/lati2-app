@@ -396,15 +396,24 @@ app.post('/api/auth/register', async (req, res) => {
 
     const code = generateVerificationCode();
     const passHash = hashPassword(password);
+    const gender = req.body.gender === 'hombre' ? 'hombre' : 'mujer';
+    const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+    const requestedTheme = String(req.body.themePalette || '').trim();
+    const themePalette = allowedThemes.includes(requestedTheme)
+      ? requestedTheme
+      : gender === 'hombre'
+      ? 'masculino'
+      : 'femenino';
 
     const result = db
       .prepare(
         `INSERT INTO users (
           alias, display_name, email, phone, city, password_hash,
+          gender, theme_palette,
           verified, verification_code, free_gift_available, gift_credits
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, 0)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, 0)`
       )
-      .run(alias, displayName, email, phone, city, passHash, code);
+      .run(alias, displayName, email, phone, city, passHash, gender, themePalette, code);
 
     const userId = Number(result.lastInsertRowid);
     createSession(res, userId);
@@ -532,6 +541,11 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
   const city = String(req.body.city ?? req.user.city).trim().slice(0, 60);
   const bio = String(req.body.bio ?? req.user.bio).trim().slice(0, 220);
   const newAlias = req.body.alias ? normalizeAlias(req.body.alias) : req.user.alias;
+  const gender = req.body.gender === 'hombre' ? 'hombre' : req.body.gender === 'mujer' ? 'mujer' : req.user.gender || 'mujer';
+  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+  const themePalette = allowedThemes.includes(String(req.body.themePalette || ''))
+    ? String(req.body.themePalette)
+    : req.user.theme_palette || (gender === 'hombre' ? 'masculino' : 'femenino');
 
   if (!displayName || displayName.length < 2) {
     return res.status(400).json({ error: 'El nombre debe tener al menos 2 caracteres.' });
@@ -544,13 +558,21 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
     if (taken) return res.status(409).json({ error: `El alias @${newAlias} ya está en uso.` });
   }
 
-  db.prepare('UPDATE users SET display_name = ?, city = ?, bio = ?, alias = ? WHERE id = ?').run(
-    displayName,
-    city,
-    bio,
-    newAlias,
-    req.user.id
-  );
+  db.prepare(
+    'UPDATE users SET display_name = ?, city = ?, bio = ?, alias = ?, gender = ?, theme_palette = ? WHERE id = ?'
+  ).run(displayName, city, bio, newAlias, gender, themePalette, req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ user: sanitizeUser(updated, { includePrivate: true }) });
+});
+
+app.put('/api/profile/theme', requireAuth, (req, res) => {
+  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+  const themePalette = String(req.body.themePalette || '').trim();
+  if (!allowedThemes.includes(themePalette)) {
+    return res.status(400).json({ error: 'Paleta de colores inválida.' });
+  }
+  const gender = req.body.gender === 'hombre' ? 'hombre' : req.body.gender === 'mujer' ? 'mujer' : req.user.gender || 'mujer';
+  db.prepare('UPDATE users SET theme_palette = ?, gender = ? WHERE id = ?').run(themePalette, gender, req.user.id);
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   res.json({ user: sanitizeUser(updated, { includePrivate: true }) });
 });

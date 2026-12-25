@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v5 Minimalist Liquid Glass) */
-const CACHE_NAME = 'lati2-v5-minimal';
+/* Lati2 — Service Worker (v6 Minimalist + Themes + Gyro Heart) */
+const CACHE_NAME = 'lati2-v6-themes';
 const STATIC_ASSETS = [
   '/',
   '/styles.css',

@@ -364,14 +364,18 @@
       $('#edit-alias').value = state.me.alias || '';
       $('#edit-city').value = state.me.city || '';
       $('#edit-bio').value = state.me.bio || '';
+      const editGender = $('#edit-gender');
+      if (editGender) editGender.value = state.me.gender || 'mujer';
+      if (state.me.themePalette) applyTheme(state.me.themePalette, { persistRemote: false });
       renderGalleryGrid('#profile-manage-gallery', state.me.gallery || [], true, state.me.displayName);
       adminPanel.hidden = !state.me.isAdmin;
+      $('#store-wallet-badge').textContent = `Saldo: ${state.me.giftCredits || 0}`;
     } else {
       guestCard.hidden = false;
       authedGrid.hidden = true;
       logoutBtn.hidden = true;
       adminPanel.hidden = true;
-      $('#store-wallet-badge').textContent = 'Inicia sesión para recargar saldo';
+      $('#store-wallet-badge').textContent = 'Saldo: 0';
     }
   }
 
@@ -380,10 +384,11 @@
     return state.packages
       .map((pk) => {
         const bsTotal = formatBs(pk.priceUsd * rate);
+        const shortBadge = `-${pk.discountPct}%`;
         return `
         <article class="package-card ${pk.credits === 100 ? 'is-best' : ''}">
           <div class="pack-top-row">
-            <span class="pack-badge">${escapeHtml(pk.badge)}</span>
+            <span class="pack-badge">${escapeHtml(shortBadge)}</span>
             <span class="pack-count">${pk.credits} regalos</span>
           </div>
           <div class="pack-pricing">
@@ -402,7 +407,7 @@
     const bsUnit = formatBs(state.brand.giftPriceUsd * rate);
     const bcvLbl = $('#header-bcv-label');
     if (bcvLbl) bcvLbl.textContent = `BCV ${formatBs(rate)}`;
-    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} · Bs. ${bsUnit}`;
+    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} · Bs. ${bsUnit} (BCV)`;
 
     const packsHtml = renderPackagesHtml();
     const landingPacks = $('#landing-packages-grid');
@@ -1073,15 +1078,18 @@
     });
 
     $('#btn-quick-ranking').addEventListener('click', () => setActiveView('ranking'));
-    $('#heart-interactive').addEventListener('click', triggerHeartCelebration);
+    $('#heart-interactive').addEventListener('click', () => {
+      triggerHeartCelebration();
+      openHeartZoomModal();
+    });
     $('#btn-sync-bcv').addEventListener('click', syncBcvRateLive);
     $('#btn-admin-sync-bcv').addEventListener('click', async () => { await syncBcvRateLive(); loadAdminOverview(); });
     $('#btn-header-auth').addEventListener('click', () => (state.me ? setActiveView('profile') : openAuthDialog('register')));
-    $('#btn-header-credits').addEventListener('click', () => setActiveView('store'));
+    $('#btn-header-credits').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
     $('#btn-hero-join').addEventListener('click', () => (state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register')));
-    $('#btn-hero-packages').addEventListener('click', () => setActiveView('store'));
-    $('#btn-see-store-home')?.addEventListener('click', () => setActiveView('store'));
-    $('#btn-profile-buy-pack').addEventListener('click', () => setActiveView('store'));
+    $('#btn-hero-packages').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
+    $('#btn-see-store-home')?.addEventListener('click', () => { setActiveView('store'); setStoreTab('gifts'); });
+    $('#btn-profile-buy-pack').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
     $('#btn-open-outbox').addEventListener('click', openOutboxDialog);
     $('#btn-open-outbox-profile').addEventListener('click', openOutboxDialog);
 
@@ -1425,6 +1433,268 @@
     });
   }
 
+  const THEME_META = {
+    femenino: { label: 'Femenino · Rosa', color: '#E9C8E4' },
+    masculino: { label: 'Masculino · Azul', color: '#DCEBFF' },
+    lavanda: { label: 'Lavanda · Violeta', color: '#E5DCFA' },
+    esmeralda: { label: 'Esmeralda · Menta', color: '#D7F3EE' },
+  };
+
+  function applyTheme(themeName, { persistRemote = false, gender = null } = {}) {
+    const valid = THEME_META[themeName] ? themeName : 'femenino';
+    document.documentElement.dataset.theme = valid;
+    try { localStorage.setItem('lati2_theme', valid); } catch { /* ok */ }
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_META[valid].color);
+
+    const badge = $('#active-theme-badge');
+    if (badge) badge.textContent = THEME_META[valid].label.split(' · ')[0];
+
+    $$('[data-set-theme]').forEach((btn) => {
+      const active = btn.dataset.setTheme === valid;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
+
+    const resolvedGender = gender || (valid === 'masculino' ? 'hombre' : 'mujer');
+    const regGender = $('#reg-gender');
+    const regTheme = $('#reg-theme');
+    if (regGender && (valid === 'femenino' || valid === 'masculino')) {
+      regGender.value = resolvedGender;
+      if (regTheme) regTheme.value = valid;
+      $$('[data-pick-gender]').forEach((btn) => {
+        const isOn = btn.dataset.pickGender === resolvedGender;
+        btn.classList.toggle('is-active', isOn);
+        btn.setAttribute('aria-pressed', String(isOn));
+      });
+    }
+
+    if (persistRemote && state.me) {
+      api('/api/profile/theme', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ themePalette: valid, gender: resolvedGender }),
+      })
+        .then((res) => {
+          state.me = res.user;
+        })
+        .catch(() => {});
+    }
+  }
+
+  function setStoreTab(tabName) {
+    const isPackages = tabName === 'packages';
+    const giftsPane = $('#store-pane-gifts');
+    const packsPane = $('#store-pane-packages');
+    if (giftsPane) giftsPane.hidden = isPackages;
+    if (packsPane) packsPane.hidden = !isPackages;
+    $$('[data-store-tab]').forEach((btn) => {
+      const active = btn.dataset.storeTab === (isPackages ? 'packages' : 'gifts');
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  // =========================================================================
+  // INTERACTIVE FULL-SIZE HEART ZOOM + PHONE TILT / GYROSCOPE LIQUID PHYSICS
+  // =========================================================================
+  const heartPhysics = {
+    rafId: null,
+    targetAngle: 0,
+    currentAngle: 0,
+    velocity: 0,
+    pitchOffset: 0,
+    wavePhase: 0,
+    gyroActive: false,
+    dragging: false,
+    dragStartX: 0,
+    onOrientation: null,
+  };
+
+  function updateHeartTiltReadout() {
+    const pill = $('#heart-tilt-status');
+    if (!pill) return;
+    const deg = Math.round(heartPhysics.currentAngle);
+    pill.textContent = heartPhysics.gyroActive
+      ? `Sensor activo · Inclinación ${deg}°`
+      : `Inclina tu celular o desliza el corazón · ${deg}°`;
+  }
+
+  function startHeartPhysicsLoop() {
+    if (heartPhysics.rafId) cancelAnimationFrame(heartPhysics.rafId);
+    const tiltEl = $('#zoom-liquid-tilt');
+    const levelEl = $('#zoom-liquid-level');
+    const waveFront = $('#zoom-wave-front');
+    const waveBack = $('#zoom-wave-back');
+
+    const p = state.featured || { giftsReceived: 198 };
+    const goal = state.brand.heartGoal || 200;
+    const pct = Math.min(100, (p.giftsReceived / goal) * 100);
+    // Keep slightly below top cap inside zoom so sloshing wave is visibly dramatic even at 99-100%!
+    const visualPct = Math.min(86, Math.max(18, pct * 0.86));
+    const baseY = Math.round(256 - (visualPct / 100) * 212);
+
+    const step = () => {
+      const force = (heartPhysics.targetAngle - heartPhysics.currentAngle) * 0.12;
+      heartPhysics.velocity = (heartPhysics.velocity + force) * 0.82;
+      heartPhysics.currentAngle += heartPhysics.velocity;
+      heartPhysics.wavePhase += 0.045 + Math.abs(heartPhysics.velocity) * 0.035;
+
+      const clampedAngle = Math.max(-42, Math.min(42, heartPhysics.currentAngle));
+      const sloshX = Math.sin(heartPhysics.wavePhase) * (16 + Math.abs(heartPhysics.velocity) * 6);
+      const sloshXBack = Math.cos(heartPhysics.wavePhase * 0.78) * (14 + Math.abs(heartPhysics.velocity) * 5);
+      const yShift = baseY + heartPhysics.pitchOffset;
+
+      if (tiltEl) tiltEl.setAttribute('transform', `rotate(${clampedAngle.toFixed(2)} 160 150)`);
+      if (levelEl) levelEl.setAttribute('transform', `translate(0, ${yShift.toFixed(1)})`);
+      if (waveFront) waveFront.setAttribute('transform', `translate(${sloshX.toFixed(1)}, 0)`);
+      if (waveBack) waveBack.setAttribute('transform', `translate(${sloshXBack.toFixed(1)}, 0)`);
+
+      updateHeartTiltReadout();
+      heartPhysics.rafId = requestAnimationFrame(step);
+    };
+    heartPhysics.rafId = requestAnimationFrame(step);
+  }
+
+  function stopHeartPhysicsLoop() {
+    if (heartPhysics.rafId) {
+      cancelAnimationFrame(heartPhysics.rafId);
+      heartPhysics.rafId = null;
+    }
+    if (heartPhysics.onOrientation) {
+      window.removeEventListener('deviceorientation', heartPhysics.onOrientation);
+      heartPhysics.onOrientation = null;
+    }
+    heartPhysics.gyroActive = false;
+    heartPhysics.targetAngle = 0;
+    heartPhysics.pitchOffset = 0;
+  }
+
+  function attachOrientationListener() {
+    if (heartPhysics.onOrientation) return;
+    heartPhysics.onOrientation = (ev) => {
+      if (typeof ev.gamma !== 'number' && typeof ev.beta !== 'number') return;
+      heartPhysics.gyroActive = true;
+      const gamma = Number(ev.gamma || 0); // left-right tilt (-90..90)
+      const beta = Number(ev.beta || 45);  // front-back pitch
+      // Tilt liquid opposite to phone roll so gravity keeps liquid level horizontally!
+      heartPhysics.targetAngle = Math.max(-42, Math.min(42, -gamma * 0.85));
+      heartPhysics.pitchOffset = Math.max(-18, Math.min(18, (beta - 45) * 0.28));
+      const btn = $('#btn-enable-gyro');
+      if (btn) btn.hidden = true;
+    };
+    window.addEventListener('deviceorientation', heartPhysics.onOrientation, true);
+  }
+
+  async function requestGyroAccess() {
+    if (typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const perm = await window.DeviceOrientationEvent.requestPermission();
+        if (perm === 'granted') {
+          attachOrientationListener();
+          showToast('Sensor de inclinación activado. Mueve tu celular.');
+        } else {
+          showToast('Puedes deslizar el dedo sobre el corazón para mover el líquido.');
+        }
+      } catch {
+        const btn = $('#btn-enable-gyro');
+        if (btn) btn.hidden = false;
+      }
+    } else if ('DeviceOrientationEvent' in window) {
+      attachOrientationListener();
+    }
+  }
+
+  function openHeartZoomModal() {
+    const p = state.featured;
+    if (!p) return;
+    const goal = state.brand.heartGoal || 200;
+    $('#heart-zoom-title').textContent = p.displayName;
+    $('#heart-zoom-alias').textContent = `@${p.alias} · ${p.giftsReceived.toLocaleString('es-VE')} / ${goal} regalos`;
+    const btnSend = $('#btn-zoom-send-gift');
+    if (btnSend) btnSend.textContent = `Enviar Regalo a @${p.alias} ($${formatUsd(state.brand.giftPriceUsd)})`;
+
+    const enableBtn = $('#btn-enable-gyro');
+    const needsIosPrompt =
+      typeof window.DeviceOrientationEvent !== 'undefined' &&
+      typeof window.DeviceOrientationEvent.requestPermission === 'function';
+    if (enableBtn) enableBtn.hidden = !needsIosPrompt;
+
+    openDialog('dialog-heart-zoom');
+    startHeartPhysicsLoop();
+
+    // Try enabling sensor immediately inside the user click gesture!
+    if (needsIosPrompt) {
+      requestGyroAccess();
+    } else {
+      attachOrientationListener();
+    }
+  }
+
+  function bindV6Controls() {
+    // Store segmented tabs
+    $$('[data-store-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => setStoreTab(btn.dataset.storeTab));
+    });
+
+    // Registration Gender -> Live Feminine/Masculine palette preview!
+    $$('[data-pick-gender]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = btn.dataset.pickGender;
+        const theme = btn.dataset.pickTheme;
+        applyTheme(theme, { persistRemote: false, gender: g });
+      });
+    });
+
+    // Mi Cuenta Theme Swatches
+    $$('[data-set-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const theme = btn.dataset.setTheme;
+        const g = btn.dataset.themeGender || null;
+        applyTheme(theme, { persistRemote: true, gender: g });
+        showToast(`Tema ${THEME_META[theme]?.label || theme} aplicado.`);
+      });
+    });
+
+    // Mi Cuenta Gender dropdown sync
+    $('#edit-gender')?.addEventListener('change', (e) => {
+      const g = e.target.value;
+      const mapped = g === 'hombre' ? 'masculino' : 'femenino';
+      applyTheme(mapped, { persistRemote: true, gender: g });
+    });
+
+    // Heart Zoom dialog lifecycle + drag fallback + iOS gyro button
+    const zoomDlg = $('#dialog-heart-zoom');
+    zoomDlg?.addEventListener('close', stopHeartPhysicsLoop);
+    $('#btn-enable-gyro')?.addEventListener('click', requestGyroAccess);
+    $('#btn-zoom-send-gift')?.addEventListener('click', () => {
+      closeDialog('dialog-heart-zoom');
+      openCheckoutForGift(state.gifts[0], state.featured?.alias);
+    });
+
+    const stage = $('#heart-zoom-stage');
+    if (stage) {
+      stage.addEventListener('pointerdown', (e) => {
+        heartPhysics.dragging = true;
+        heartPhysics.dragStartX = e.clientX;
+        stage.setPointerCapture?.(e.pointerId);
+      });
+      stage.addEventListener('pointermove', (e) => {
+        if (!heartPhysics.dragging) return;
+        const dx = e.clientX - heartPhysics.dragStartX;
+        heartPhysics.targetAngle = Math.max(-38, Math.min(38, dx * 0.35));
+      });
+      const endDrag = () => {
+        if (!heartPhysics.dragging) return;
+        heartPhysics.dragging = false;
+        if (!heartPhysics.gyroActive) heartPhysics.targetAngle = 0;
+      };
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+    }
+  }
+
   function initMascotSplashIntro() {
     const splash = $('#splash-intro');
     if (!splash) return;
@@ -1442,9 +1712,16 @@
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   }
 
+  // Apply persisted theme immediately before paint!
+  try {
+    const savedTheme = localStorage.getItem('lati2_theme');
+    if (savedTheme) applyTheme(savedTheme, { persistRemote: false });
+  } catch { /* ok */ }
+
   initMascotSplashIntro();
   hydrateIcons(document);
   initModernWebProgressiveEnhancements();
   bindEvents();
+  bindV6Controls();
   bootstrap().catch((err) => showToast(err.message));
 })();

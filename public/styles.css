@@ -4,19 +4,35 @@
  * Copyright (c) 2026 Marlon Julio Pérez Gómez. Todos los derechos reservados.
  */
 
-:root {
+:root,
+html[data-theme="femenino"] {
   --ink: #1C1926;
   --ink-muted: #5B566C;
   --ink-subtle: #8A849D;
   --rose: #E84B8A;
   --rose-deep: #CC2B6E;
   --rose-glow: rgba(232, 75, 138, 0.28);
+  --accent-soft: rgba(232, 75, 138, 0.13);
+  --cta-grad: linear-gradient(135deg, #F05292, #DC3378);
+  --hero-grad: linear-gradient(135deg, rgba(244, 142, 196, 0.86) 0%, rgba(224, 118, 192, 0.82) 55%, rgba(248, 162, 192, 0.86) 100%);
+  --hero-shadow: 0 14px 36px rgba(214, 51, 116, 0.2);
+  --page-bg: #EFE7F4;
+  --aurora-a: rgba(255, 255, 255, 0.76);
+  --aurora-b: rgba(214, 232, 255, 0.68);
+  --aurora-c: rgba(249, 200, 229, 0.58);
+  --heart-liq-1: #FF6B9D;
+  --heart-liq-2: #F43F5E;
+  --heart-liq-3: #BE123C;
+  --heart-liq-a: #FF477E;
+  --heart-liq-b: #E11D48;
+  --heart-liq-c: #9F1239;
+
   --emerald: #059669;
   --emerald-soft: rgba(16, 185, 129, 0.14);
 
   --glass-bg: rgba(255, 255, 255, 0.56);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.88);
   --glass-shadow: 0 8px 28px rgba(132, 114, 152, 0.11);
   --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.92);
 
@@ -25,6 +41,69 @@
   --r-md: 16px;
   --r-sm: 12px;
   --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+}
+
+/* MASCULINO — Ice Sapphire & Cobalt Liquid Glass */
+html[data-theme="masculino"] {
+  --rose: #2563EB;
+  --rose-deep: #1D4ED8;
+  --rose-glow: rgba(37, 99, 235, 0.28);
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --cta-grad: linear-gradient(135deg, #3B82F6, #1D4ED8);
+  --hero-grad: linear-gradient(135deg, rgba(59, 130, 246, 0.88) 0%, rgba(29, 78, 216, 0.84) 55%, rgba(14, 165, 233, 0.84) 100%);
+  --hero-shadow: 0 14px 36px rgba(29, 78, 216, 0.24);
+  --page-bg: #E6EFFA;
+  --aurora-a: rgba(255, 255, 255, 0.78);
+  --aurora-b: rgba(186, 224, 255, 0.82);
+  --aurora-c: rgba(199, 210, 254, 0.74);
+  --heart-liq-1: #60A5FA;
+  --heart-liq-2: #2563EB;
+  --heart-liq-3: #1E3A8A;
+  --heart-liq-a: #38BDF8;
+  --heart-liq-b: #1D4ED8;
+  --heart-liq-c: #1E40AF;
+}
+
+/* LAVANDA — Amethyst & Silk Violet Liquid Glass */
+html[data-theme="lavanda"] {
+  --rose: #8B5CF6;
+  --rose-deep: #6D28D9;
+  --rose-glow: rgba(139, 92, 246, 0.28);
+  --accent-soft: rgba(139, 92, 246, 0.13);
+  --cta-grad: linear-gradient(135deg, #A78BFA, #7C3AED);
+  --hero-grad: linear-gradient(135deg, rgba(167, 139, 250, 0.88) 0%, rgba(124, 58, 237, 0.82) 58%, rgba(217, 70, 239, 0.76) 100%);
+  --hero-shadow: 0 14px 36px rgba(109, 40, 217, 0.22);
+  --page-bg: #EFE9FA;
+  --aurora-a: rgba(255, 255, 255, 0.78);
+  --aurora-b: rgba(221, 214, 254, 0.82);
+  --aurora-c: rgba(245, 208, 254, 0.68);
+  --heart-liq-1: #C084FC;
+  --heart-liq-2: #9333EA;
+  --heart-liq-3: #581C87;
+  --heart-liq-a: #E879F9;
+  --heart-liq-b: #7C3AED;
+  --heart-liq-c: #4C1D95;
+}
+
+/* ESMERALDA — Mint & Jade Aurora Liquid Glass */
+html[data-theme="esmeralda"] {
+  --rose: #0D9488;
+  --rose-deep: #0F766E;
+  --rose-glow: rgba(13, 148, 136, 0.28);
+  --accent-soft: rgba(13, 148, 136, 0.12);
+  --cta-grad: linear-gradient(135deg, #14B8A6, #0F766E);
+  --hero-grad: linear-gradient(135deg, rgba(45, 212, 191, 0.86) 0%, rgba(13, 148, 136, 0.84) 55%, rgba(16, 185, 129, 0.82) 100%);
+  --hero-shadow: 0 14px 36px rgba(15, 118, 110, 0.22);
+  --page-bg: #E6F6F3;
+  --aurora-a: rgba(255, 255, 255, 0.8);
+  --aurora-b: rgba(186, 244, 232, 0.78);
+  --aurora-c: rgba(196, 235, 255, 0.72);
+  --heart-liq-1: #5EEAD4;
+  --heart-liq-2: #14B8A6;
+  --heart-liq-3: #115E59;
+  --heart-liq-a: #34D399;
+  --heart-liq-b: #0D9488;
+  --heart-liq-c: #065F46;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -39,22 +118,32 @@ html, body {
   font-size: 14px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
-  background: #EFE7F4;
+  background: var(--page-bg);
   overflow-x: hidden;
+  transition: background-color 0.35s ease;
 }
 
-/* Ethereal Pastel Aurora Silk Wallpaper */
+/* Ethereal Pastel Aurora Silk Wallpaper (Adapts smoothly to active theme!) */
 .aurora-backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(circle at 14% 12%, rgba(255, 255, 255, 0.76) 0%, transparent 48%),
-    radial-gradient(circle at 86% 14%, rgba(214, 232, 255, 0.68) 0%, transparent 46%),
-    radial-gradient(circle at 52% 48%, rgba(249, 200, 229, 0.54) 0%, transparent 56%),
+    radial-gradient(circle at 14% 12%, var(--aurora-a) 0%, transparent 48%),
+    radial-gradient(circle at 86% 14%, var(--aurora-b) 0%, transparent 46%),
+    radial-gradient(circle at 52% 48%, var(--aurora-c) 0%, transparent 56%),
     url('/assets/brand/aurora-bg.jpg') center / cover no-repeat;
   filter: saturate(1.04) brightness(1.03);
   transform: scale(1.03);
+}
+html[data-theme="masculino"] .aurora-backdrop,
+html[data-theme="lavanda"] .aurora-backdrop,
+html[data-theme="esmeralda"] .aurora-backdrop {
+  background:
+    radial-gradient(circle at 14% 12%, var(--aurora-a) 0%, transparent 50%),
+    radial-gradient(circle at 86% 14%, var(--aurora-b) 0%, transparent 50%),
+    radial-gradient(circle at 48% 58%, var(--aurora-c) 0%, transparent 58%),
+    linear-gradient(155deg, var(--page-bg) 0%, #FFFFFF 55%, var(--page-bg) 100%);
 }
 
 a { color: inherit; text-decoration: none; }
@@ -1400,5 +1489,265 @@ input:user-valid, input.user-valid-fallback { border-color: var(--emerald); }
 
 @media (max-width: 520px) {
   .bcv-chip { display: none; }
+  .field-row { grid-template-columns: 1fr; }
+}
+
+
+/* ============================================================================
+   10. V6 THEME-AWARE OVERRIDES, STORE REDESIGN, AUTH FIX & GYRO HEART ZOOM
+   ============================================================================ */
+.rose-glass-hero {
+  background: var(--hero-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76), var(--hero-shadow);
+  transition: background 0.35s ease, box-shadow 0.35s ease;
+}
+.btn-rose,
+.btn-rose-pill,
+.dock-item.is-active .dock-ico,
+.seg-tab.is-active,
+.method-tab.is-active {
+  background: var(--cta-grad);
+}
+.package-card.is-best,
+.podium-card.is-first {
+  background: var(--hero-grad);
+}
+.pack-badge,
+.gift-cat {
+  background: var(--accent-soft);
+  color: var(--rose-deep);
+}
+.mini-progress i { background: var(--cta-grad); }
+.gallery-slot img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+
+/* CRITICAL iOS Safari Fix: >= 16px on modal inputs prevents auto pinch-zoom! */
+dialog.modal-dialog {
+  max-width: calc(100vw - 20px);
+  overflow-x: hidden;
+  padding: 18px 16px;
+}
+.field input,
+.field select,
+.field textarea {
+  font-size: 16px;
+  line-height: 1.3;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.field-row {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Sleek Redesigned Auth Modal */
+.auth-modal { width: min(420px, calc(100vw - 20px)); }
+.auth-head { align-items: center; margin-bottom: 12px; }
+.auth-head-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.auth-mini-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(132, 114, 152, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  flex-shrink: 0;
+}
+.auth-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--ink-muted); font-weight: 500; }
+.auth-clean-form { gap: 10px; }
+
+/* Gender / Theme Picker Pills inside Registration */
+.gender-pill-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gender-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(28, 25, 38, 0.12);
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.gender-pill.is-active {
+  border-color: var(--rose);
+  background: var(--accent-soft);
+  color: var(--rose-deep);
+  box-shadow: 0 4px 14px var(--rose-glow);
+}
+.swatch-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-femenino { background: linear-gradient(135deg, #F472B6, #E11D48); }
+.dot-masculino { background: linear-gradient(135deg, #38BDF8, #1D4ED8); }
+
+/* Mi Cuenta — Theme Customizer Swatches */
+.theme-swatches-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.theme-swatch-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 11px;
+  border-radius: 15px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s ease, border-color 0.2s, box-shadow 0.2s;
+}
+.theme-swatch-btn:active { transform: scale(0.97); }
+.theme-swatch-btn.is-active {
+  border-color: var(--rose);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px var(--rose-glow);
+}
+.theme-swatch-btn strong { font-size: 12.5px; font-weight: 800; color: var(--ink); margin-top: 4px; }
+.theme-swatch-btn small { font-size: 10.5px; color: var(--ink-subtle); }
+.swatch-orb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 3px 10px rgba(28, 25, 38, 0.14);
+}
+.orb-femenino { background: linear-gradient(135deg, #F9A8D4, #E11D48); }
+.orb-masculino { background: linear-gradient(135deg, #38BDF8, #1D4ED8); }
+.orb-lavanda { background: linear-gradient(135deg, #C4B5FD, #7C3AED); }
+.orb-esmeralda { background: linear-gradient(135deg, #5EEAD4, #0F766E); }
+
+/* Clean Redesigned Store View */
+.store-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.store-sub-line {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.recipient-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.recipient-left strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.store-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pack-badge {
+  white-space: nowrap;
+  font-size: 10px;
+}
+.pack-count { white-space: nowrap; }
+.gift-card {
+  align-items: stretch;
+  padding: 10px;
+  gap: 6px;
+}
+.gift-card h3 {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gift-card p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+/* Interactive Full-Size Heart Zoom + Phone Tilt Gyroscope Modal */
+.heart-zoom-dialog {
+  width: min(410px, calc(100vw - 20px));
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.86));
+  text-align: center;
+}
+.heart-zoom-stage {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  display: grid;
+  place-items: center;
+  margin: 6px 0 10px;
+  border-radius: var(--r-xl);
+  background: var(--hero-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), var(--hero-shadow);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.heart-zoom-stage:active { cursor: grabbing; }
+
+.zoom-pulse-rings {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.zoom-pulse-rings .zring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.45);
+}
+.zoom-pulse-rings .zr1 { width: 258px; height: 258px; animation: spinSlow 46s linear infinite; }
+.zoom-pulse-rings .zr2 { width: 214px; height: 214px; border-style: dotted; border-color: rgba(255, 255, 255, 0.65); animation: spinSlow 30s linear infinite reverse; }
+
+.zoom-heart-svg {
+  position: relative;
+  z-index: 2;
+  width: 222px;
+  height: 208px;
+  filter: drop-shadow(0 16px 28px rgba(28, 25, 38, 0.24));
+}
+
+.heart-zoom-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.tilt-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--rose-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 360px) {
   .field-row { grid-template-columns: 1fr; }
 }
