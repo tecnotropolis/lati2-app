@@ -1,9 +1,10 @@
-/* Lati2 — Service Worker (v6 Minimalist + Themes + Gyro Heart) */
-const CACHE_NAME = 'lati2-v6-themes';
+/* Lati2 — Service Worker (v7 Clean UI + Sounds + Dual Sensor Tilt) */
+const CACHE_NAME = 'lati2-v7-audio-clean';
 const STATIC_ASSETS = [
   '/',
   '/styles.css',
   '/icons.js',
+  '/sounds.js',
   '/app.js',
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

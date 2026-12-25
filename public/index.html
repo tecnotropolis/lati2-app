@@ -75,6 +75,9 @@
           <span class="svg-ico" data-ico="wallet"></span>
           <strong id="header-credits-count">0</strong>
         </button>
+        <button type="button" class="glass-circle-btn" id="btn-toggle-sound" title="Sonidos activados" aria-label="Activar o silenciar sonidos" aria-pressed="true">
+          <span class="svg-ico" data-ico="volumeOn"></span>
+        </button>
         <button type="button" class="glass-circle-btn" id="btn-open-outbox" title="Notificaciones" aria-label="Notificaciones">
           <span class="svg-ico" data-ico="mail"></span>
         </button>
@@ -224,7 +227,7 @@
         <p class="hero-bio-line" id="owner-bio-text" hidden></p>
       </article>
 
-      <!-- 3-COLUMN MINIMALIST FROSTED ACTION TILES (Exact visual grid of reference IMG_7523.png) -->
+      <!-- 3-COLUMN ULTRA-CLEAN FROSTED ACTION ROW -->
       <div class="quick-glass-grid">
         <button type="button" class="quick-glass-tile" id="btn-share-whatsapp">
           <span class="tile-ico"><span class="svg-ico" data-ico="whatsapp"></span></span>
@@ -238,38 +241,21 @@
           <span class="tile-ico"><span class="svg-ico" data-ico="wallet"></span></span>
           <span class="tile-title">Paquetes</span>
         </button>
-        <button type="button" class="quick-glass-tile" id="btn-copy-alias-link">
-          <span class="tile-ico"><span class="svg-ico" data-ico="copy"></span></span>
-          <span class="tile-title">Link Directo</span>
-        </button>
-        <button type="button" class="quick-glass-tile" id="btn-share-native">
-          <span class="tile-ico"><span class="svg-ico" data-ico="share"></span></span>
-          <span class="tile-title">Compartir</span>
-        </button>
-        <button type="button" class="quick-glass-tile" id="btn-hero-join">
-          <span class="tile-ico"><span class="svg-ico" data-ico="heart"></span></span>
-          <span class="tile-title">Mi Corazón</span>
-        </button>
       </div>
 
-      <!-- COMPACT LOWER CARDS (Private Senders + Compact 2x2 Packages) -->
+      <!-- COMPACT PRIVATE GIFTS CARD (Zero clutter below fold) -->
       <section class="glass-card compact-card">
         <div class="card-head-row">
           <h2>Obsequios recibidos</h2>
-          <span class="glass-tag" id="gifts-privacy-badge">
-            <span class="svg-ico" data-ico="lock"></span>
-            <span>Solo dueño</span>
-          </span>
+          <div class="card-head-tools">
+            <button type="button" class="link-btn" id="btn-copy-alias-link">Copiar link</button>
+            <span class="glass-tag" id="gifts-privacy-badge">
+              <span class="svg-ico" data-ico="lock"></span>
+              <span>Solo dueño</span>
+            </span>
+          </div>
         </div>
         <div id="owner-recent-gifts-container"></div>
-      </section>
-
-      <section class="glass-section-block">
-        <div class="glass-section-head">
-          <h2>Paquetes con Descuento</h2>
-          <button type="button" class="link-btn" id="btn-see-store-home">Ver tienda</button>
-        </div>
-        <div class="packages-grid" id="landing-packages-grid"></div>
       </section>
     </section>
 
@@ -949,14 +935,20 @@
     </div>
 
     <div class="heart-zoom-controls">
-      <div class="tilt-status-pill" id="heart-tilt-status">Inclina tu celular o desliza sobre el corazón · 0°</div>
-      <button type="button" class="btn-glass-outline btn-sm" id="btn-enable-gyro" hidden>Activar sensor de inclinación</button>
+      <div class="tilt-status-pill" id="heart-tilt-status">Inclina tu celular o mueve el control · 0°</div>
+      <div class="tilt-slider-wrap">
+        <span aria-hidden="true">Izq</span>
+        <input type="range" id="heart-tilt-slider" class="tilt-slider" min="-42" max="42" step="1" value="0" aria-label="Inclinación del líquido del corazón">
+        <span aria-hidden="true">Der</span>
+      </div>
+      <button type="button" class="btn-glass-outline btn-sm" id="btn-enable-gyro" hidden>Activar sensor del celular</button>
       <button type="button" class="btn-rose btn-full" id="btn-zoom-send-gift">Enviar Regalo ($0,99)</button>
     </div>
   </dialog>
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js" defer></script>
+  <script src="/sounds.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

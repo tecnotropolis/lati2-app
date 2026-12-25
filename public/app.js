@@ -430,21 +430,11 @@
     $('#gifts-catalog-grid').innerHTML = filtered
       .map(
         (g) => `
-        <article class="gift-card">
-          <div class="gift-card-top">
-            <div class="gift-svg-box" aria-hidden="true">${ICONS.gift(g.slug)}</div>
-            <span class="gift-cat">${escapeHtml(g.category)}</span>
-          </div>
-          <h3>${escapeHtml(g.name)}</h3>
-          <p>${escapeHtml(g.description)}</p>
-          <div class="gift-card-foot">
-            <div class="gift-price">
-              <strong>$${formatUsd(g.price_usd)} USD</strong>
-              <span>Bs. ${bsUnit}</span>
-            </div>
-            <button type="button" class="btn-rose btn-sm" data-buy-gift="${escapeHtml(g.slug)}">Enviar</button>
-          </div>
-        </article>`
+        <button type="button" class="gift-card-clean" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Enviar ${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
+          <span class="gift-svg-clean" aria-hidden="true">${ICONS.gift(g.slug)}</span>
+          <strong class="gift-name-clean">${escapeHtml(g.name)}</strong>
+          <span class="gift-price-clean">$${formatUsd(g.price_usd)}</span>
+        </button>`
       )
       .join('');
   }
@@ -1077,23 +1067,25 @@
       }
     });
 
-    $('#btn-quick-ranking').addEventListener('click', () => setActiveView('ranking'));
+    $('#btn-quick-ranking').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('ranking'); });
     $('#heart-interactive').addEventListener('click', () => {
+      window.Lati2Sound?.heartbeat();
       triggerHeartCelebration();
       openHeartZoomModal();
     });
-    $('#btn-sync-bcv').addEventListener('click', syncBcvRateLive);
+    $('#btn-sync-bcv').addEventListener('click', () => { window.Lati2Sound?.tap(); syncBcvRateLive(); });
     $('#btn-admin-sync-bcv').addEventListener('click', async () => { await syncBcvRateLive(); loadAdminOverview(); });
-    $('#btn-header-auth').addEventListener('click', () => (state.me ? setActiveView('profile') : openAuthDialog('register')));
-    $('#btn-header-credits').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
-    $('#btn-hero-join').addEventListener('click', () => (state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register')));
-    $('#btn-hero-packages').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
-    $('#btn-see-store-home')?.addEventListener('click', () => { setActiveView('store'); setStoreTab('gifts'); });
-    $('#btn-profile-buy-pack').addEventListener('click', () => { setActiveView('store'); setStoreTab('packages'); });
-    $('#btn-open-outbox').addEventListener('click', openOutboxDialog);
-    $('#btn-open-outbox-profile').addEventListener('click', openOutboxDialog);
+    $('#btn-header-auth').addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? setActiveView('profile') : openAuthDialog('register'); });
+    $('#btn-header-credits').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
+    $('#btn-hero-join')?.addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register'); });
+    $('#btn-hero-packages').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
+    $('#btn-see-store-home')?.addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
+    $('#btn-profile-buy-pack').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
+    $('#btn-open-outbox').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog(); });
+    $('#btn-open-outbox-profile').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog(); });
 
     $('#btn-quick-avatar').addEventListener('click', () => {
+      window.Lati2Sound?.tap();
       if (!state.me) {
         showToast('Regístrate gratis para subir tu foto de perfil y galería de 4 fotos.');
         openAuthDialog('register');
@@ -1119,6 +1111,7 @@
         state.me = res.user;
         if (state.featured?.alias === state.me.alias) { state.featured.avatarUrl = res.avatarUrl; renderHeartProfile(); }
         renderAuthChrome();
+        window.Lati2Sound?.success();
         showToast('Foto de perfil actualizada.');
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
@@ -1132,11 +1125,12 @@
         state.me = res.user;
         if (state.featured?.alias === state.me.alias) { state.featured.gallery = res.gallery; renderHeartProfile(); }
         renderAuthChrome();
+        window.Lati2Sound?.success();
         showToast(`Foto agregada (${res.gallery.length}/4).`);
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
-    $('#btn-send-gift-hero').addEventListener('click', () => openCheckoutForGift(state.gifts[0], state.featured?.alias));
+    $('#btn-send-gift-hero').addEventListener('click', () => { window.Lati2Sound?.tap(); openCheckoutForGift(state.gifts[0], state.featured?.alias); });
 
     $('#btn-follow-owner').addEventListener('click', async () => {
       if (!state.me) { openAuthDialog('register'); return; }
@@ -1146,15 +1140,18 @@
         state.featured.isFollowing = res.following;
         state.featured.followersCount = res.followersCount;
         renderHeartProfile();
+        window.Lati2Sound?.success();
         showToast(res.following ? `Siguiendo a @${state.featured.alias}` : 'Dejaste de seguir');
       } catch (err) { showToast(err.message); }
     });
 
-    $('#btn-copy-alias-link').addEventListener('click', () => {
+    $('#btn-copy-alias-link')?.addEventListener('click', () => {
+      window.Lati2Sound?.success();
       if (state.featured) copyText(getProfileShareUrl(state.featured.alias), 'Enlace directo copiado');
     });
 
     const openWhatsAppShare = () => {
+      window.Lati2Sound?.tap();
       if (!state.featured) return;
       const url = getProfileShareUrl(state.featured.alias);
       const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para el Ranking Nacional (${state.featured.giftsReceived}/200). Toca aquí para ir directo a mi perfil: ${url}`;
@@ -1163,9 +1160,10 @@
 
     $('#btn-share-whatsapp').addEventListener('click', openWhatsAppShare);
     $('#btn-story-whatsapp').addEventListener('click', openWhatsAppShare);
-    $('#btn-generate-story').addEventListener('click', generateStoryCard);
+    $('#btn-generate-story').addEventListener('click', () => { window.Lati2Sound?.tap(); generateStoryCard(); });
 
     $('#btn-download-story').addEventListener('click', () => {
+      window.Lati2Sound?.success();
       const a = document.createElement('a');
       a.download = `lati2-${state.featured?.alias || 'corazon'}-qr.png`;
       a.href = $('#story-canvas').toDataURL('image/png');
@@ -1175,7 +1173,8 @@
       }
     });
 
-    $('#btn-share-native').addEventListener('click', async () => {
+    $('#btn-share-native')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
       if (!state.featured) return;
       const url = getProfileShareUrl(state.featured.alias);
       const text = `Toca para enviar un regalo directo a @${state.featured.alias} en ${state.brand.name}`;
@@ -1183,7 +1182,7 @@
       else copyText(`${text} ${url}`, 'Enlace directo copiado');
     });
 
-    $('#btn-change-recipient').addEventListener('click', () => setActiveView('ranking'));
+    $('#btn-change-recipient').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('ranking'); });
 
     $('#ranking-search-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1283,8 +1282,9 @@
         await loadProfileByAlias(res.recipient.alias, true);
         renderAuthChrome();
         triggerHeartCelebration();
+        window.Lati2Sound?.giftSent();
         showToast(`Tu 1er regalo gratis llegó a @${res.recipient.alias}`);
-      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+      } catch (err) { window.Lati2Sound?.error(); $('#checkout-feedback').textContent = err.message; }
     });
 
     $('#btn-send-with-credits').addEventListener('click', async () => {
@@ -1305,8 +1305,9 @@
         await loadProfileByAlias(res.recipient.alias, true);
         renderAuthChrome();
         triggerHeartCelebration();
+        window.Lati2Sound?.giftSent();
         showToast(`Enviado desde tu saldo. Te quedan ${state.me.giftCredits} obsequios.`);
-      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+      } catch (err) { window.Lati2Sound?.error(); $('#checkout-feedback').textContent = err.message; }
     });
 
     $('#form-checkout').addEventListener('submit', async (e) => {
@@ -1328,6 +1329,7 @@
       } else if (state.checkoutMethod === 'card_usd') {
         const digits = $('#cc-number').value.replace(/\D/g, '');
         if (digits.length < 13) {
+          window.Lati2Sound?.error();
           $('#checkout-feedback').textContent = 'Ingresa un número de tarjeta válido para este pago único.';
           return;
         }
@@ -1344,6 +1346,7 @@
           closeDialog('dialog-checkout');
           renderAuthChrome();
           renderHeartProfile();
+          window.Lati2Sound?.success();
           showToast(
             res.status === 'approved'
               ? `${res.package.name} acreditado (+${res.package.credits} obsequios).`
@@ -1363,16 +1366,19 @@
           if (res.status === 'approved' && res.credited) {
             await loadProfileByAlias(res.credited.recipient.alias, true);
             triggerHeartCelebration();
+            if (res.credited.justEnteredRanking) window.Lati2Sound?.rankUp();
+            else window.Lati2Sound?.giftSent();
             showToast(
               res.credited.justEnteredRanking
                 ? `¡Corazón lleno! @${res.credited.recipient.alias} entró al Ranking Nacional.`
                 : `Pago ${res.orderCode} validado (${res.agentVerdict?.verdict || 'OK'}).`
             );
           } else {
+            window.Lati2Sound?.success();
             showToast(`Orden ${res.orderCode}: ${res.agentVerdict?.reasoning || 'en verificación IA'}`);
           }
         }
-      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+      } catch (err) { window.Lati2Sound?.error(); $('#checkout-feedback').textContent = err.message; }
     });
 
     $('#form-sim-bank-alert').addEventListener('submit', async (e) => {
@@ -1497,28 +1503,36 @@
   }
 
   // =========================================================================
-  // INTERACTIVE FULL-SIZE HEART ZOOM + PHONE TILT / GYROSCOPE LIQUID PHYSICS
+  // INTERACTIVE FULL-SIZE HEART ZOOM + DUAL SENSOR (ACCELEROMETER + GYRO) + SLIDER
   // =========================================================================
   const heartPhysics = {
     rafId: null,
     targetAngle: 0,
     currentAngle: 0,
+    lastSoundAngle: 0,
     velocity: 0,
     pitchOffset: 0,
     wavePhase: 0,
-    gyroActive: false,
+    sensorActive: false,
+    sensorBlockedHint: false,
     dragging: false,
     dragStartX: 0,
     onOrientation: null,
+    onMotion: null,
+    detectTimer: null,
   };
 
   function updateHeartTiltReadout() {
     const pill = $('#heart-tilt-status');
     if (!pill) return;
     const deg = Math.round(heartPhysics.currentAngle);
-    pill.textContent = heartPhysics.gyroActive
-      ? `Sensor activo · Inclinación ${deg}°`
-      : `Inclina tu celular o desliza el corazón · ${deg}°`;
+    if (heartPhysics.sensorActive) {
+      pill.textContent = `Sensor activo · Inclinación ${deg}°`;
+    } else if (heartPhysics.sensorBlockedHint) {
+      pill.textContent = `Vista previa: desliza el control (${deg}°) · En HTTPS usa el celular`;
+    } else {
+      pill.textContent = `Inclina tu celular o mueve el control · ${deg}°`;
+    }
   }
 
   function startHeartPhysicsLoop() {
@@ -1527,29 +1541,39 @@
     const levelEl = $('#zoom-liquid-level');
     const waveFront = $('#zoom-wave-front');
     const waveBack = $('#zoom-wave-back');
+    const slider = $('#heart-tilt-slider');
 
     const p = state.featured || { giftsReceived: 198 };
     const goal = state.brand.heartGoal || 200;
     const pct = Math.min(100, (p.giftsReceived / goal) * 100);
-    // Keep slightly below top cap inside zoom so sloshing wave is visibly dramatic even at 99-100%!
-    const visualPct = Math.min(86, Math.max(18, pct * 0.86));
-    const baseY = Math.round(256 - (visualPct / 100) * 212);
+    // Keep slightly below top cap inside zoom so sloshing liquid tilts dramatically even at 99-100%!
+    const visualPct = Math.min(78, Math.max(22, pct * 0.78));
+    const baseY = Math.round(256 - (visualPct / 100) * 204);
 
     const step = () => {
-      const force = (heartPhysics.targetAngle - heartPhysics.currentAngle) * 0.12;
-      heartPhysics.velocity = (heartPhysics.velocity + force) * 0.82;
+      const force = (heartPhysics.targetAngle - heartPhysics.currentAngle) * 0.14;
+      heartPhysics.velocity = (heartPhysics.velocity + force) * 0.8;
       heartPhysics.currentAngle += heartPhysics.velocity;
-      heartPhysics.wavePhase += 0.045 + Math.abs(heartPhysics.velocity) * 0.035;
+      heartPhysics.wavePhase += 0.05 + Math.abs(heartPhysics.velocity) * 0.04;
 
-      const clampedAngle = Math.max(-42, Math.min(42, heartPhysics.currentAngle));
-      const sloshX = Math.sin(heartPhysics.wavePhase) * (16 + Math.abs(heartPhysics.velocity) * 6);
-      const sloshXBack = Math.cos(heartPhysics.wavePhase * 0.78) * (14 + Math.abs(heartPhysics.velocity) * 5);
+      const clampedAngle = Math.max(-44, Math.min(44, heartPhysics.currentAngle));
+      const sloshX = Math.sin(heartPhysics.wavePhase) * (18 + Math.abs(heartPhysics.velocity) * 7);
+      const sloshXBack = Math.cos(heartPhysics.wavePhase * 0.76) * (15 + Math.abs(heartPhysics.velocity) * 6);
       const yShift = baseY + heartPhysics.pitchOffset;
 
       if (tiltEl) tiltEl.setAttribute('transform', `rotate(${clampedAngle.toFixed(2)} 160 150)`);
       if (levelEl) levelEl.setAttribute('transform', `translate(0, ${yShift.toFixed(1)})`);
       if (waveFront) waveFront.setAttribute('transform', `translate(${sloshX.toFixed(1)}, 0)`);
       if (waveBack) waveBack.setAttribute('transform', `translate(${sloshXBack.toFixed(1)}, 0)`);
+
+      if (heartPhysics.sensorActive && slider && !heartPhysics.dragging) {
+        slider.value = String(Math.round(clampedAngle));
+      }
+
+      if (Math.abs(clampedAngle - heartPhysics.lastSoundAngle) > 10 && Math.abs(heartPhysics.velocity) > 0.65) {
+        heartPhysics.lastSoundAngle = clampedAngle;
+        window.Lati2Sound?.slosh(Math.min(1, Math.abs(heartPhysics.velocity) / 4));
+      }
 
       updateHeartTiltReadout();
       heartPhysics.rafId = requestAnimationFrame(step);
@@ -1562,47 +1586,84 @@
       cancelAnimationFrame(heartPhysics.rafId);
       heartPhysics.rafId = null;
     }
+    if (heartPhysics.detectTimer) {
+      clearTimeout(heartPhysics.detectTimer);
+      heartPhysics.detectTimer = null;
+    }
     if (heartPhysics.onOrientation) {
-      window.removeEventListener('deviceorientation', heartPhysics.onOrientation);
+      window.removeEventListener('deviceorientation', heartPhysics.onOrientation, true);
       heartPhysics.onOrientation = null;
     }
-    heartPhysics.gyroActive = false;
+    if (heartPhysics.onMotion) {
+      window.removeEventListener('devicemotion', heartPhysics.onMotion, true);
+      heartPhysics.onMotion = null;
+    }
+    heartPhysics.sensorActive = false;
+    heartPhysics.sensorBlockedHint = false;
     heartPhysics.targetAngle = 0;
     heartPhysics.pitchOffset = 0;
   }
 
-  function attachOrientationListener() {
-    if (heartPhysics.onOrientation) return;
-    heartPhysics.onOrientation = (ev) => {
-      if (typeof ev.gamma !== 'number' && typeof ev.beta !== 'number') return;
-      heartPhysics.gyroActive = true;
-      const gamma = Number(ev.gamma || 0); // left-right tilt (-90..90)
-      const beta = Number(ev.beta || 45);  // front-back pitch
-      // Tilt liquid opposite to phone roll so gravity keeps liquid level horizontally!
-      heartPhysics.targetAngle = Math.max(-42, Math.min(42, -gamma * 0.85));
-      heartPhysics.pitchOffset = Math.max(-18, Math.min(18, (beta - 45) * 0.28));
-      const btn = $('#btn-enable-gyro');
-      if (btn) btn.hidden = true;
-    };
-    window.addEventListener('deviceorientation', heartPhysics.onOrientation, true);
+  function attachMotionAndOrientationListeners() {
+    // 1. Accelerometer (DeviceMotionEvent) — most reliable left/right gravity tilt on iPhone & Android!
+    if (!heartPhysics.onMotion && 'DeviceMotionEvent' in window) {
+      heartPhysics.onMotion = (ev) => {
+        const acc = ev.accelerationIncludingGravity;
+        if (!acc || typeof acc.x !== 'number' || acc.x === null) return;
+        if (Math.abs(acc.x) < 0.0001 && Math.abs(acc.y || 0) < 0.0001) return;
+        heartPhysics.sensorActive = true;
+        heartPhysics.sensorBlockedHint = false;
+        // Gravity vector on X axis: tilting phone right -> liquid levels to the left (smooth natural physics)
+        const angleFromGravity = Math.atan2(acc.x, -(acc.y || -9.8)) * (180 / Math.PI);
+        heartPhysics.targetAngle = Math.max(-44, Math.min(44, angleFromGravity * 0.95));
+        const btn = $('#btn-enable-gyro');
+        if (btn) btn.hidden = true;
+      };
+      window.addEventListener('devicemotion', heartPhysics.onMotion, true);
+    }
+
+    // 2. Gyroscope (DeviceOrientationEvent) — complementary roll/pitch
+    if (!heartPhysics.onOrientation && 'DeviceOrientationEvent' in window) {
+      heartPhysics.onOrientation = (ev) => {
+        if (typeof ev.gamma !== 'number' || ev.gamma === null) return;
+        heartPhysics.sensorActive = true;
+        heartPhysics.sensorBlockedHint = false;
+        const gamma = Number(ev.gamma || 0);
+        const beta = Number(ev.beta || 45);
+        heartPhysics.targetAngle = Math.max(-44, Math.min(44, -gamma * 0.9));
+        heartPhysics.pitchOffset = Math.max(-18, Math.min(18, (beta - 45) * 0.28));
+        const btn = $('#btn-enable-gyro');
+        if (btn) btn.hidden = true;
+      };
+      window.addEventListener('deviceorientation', heartPhysics.onOrientation, true);
+    }
   }
 
   async function requestGyroAccess() {
-    if (typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      try {
-        const perm = await window.DeviceOrientationEvent.requestPermission();
-        if (perm === 'granted') {
-          attachOrientationListener();
-          showToast('Sensor de inclinación activado. Mueve tu celular.');
-        } else {
-          showToast('Puedes deslizar el dedo sobre el corazón para mover el líquido.');
-        }
-      } catch {
-        const btn = $('#btn-enable-gyro');
-        if (btn) btn.hidden = false;
+    window.Lati2Sound?.tap();
+    let grantedAny = false;
+    const isSecure = window.isSecureContext || location.protocol === 'https:';
+    const inIframe = window.self !== window.top;
+
+    try {
+      if (typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission === 'function') {
+        const res = await window.DeviceMotionEvent.requestPermission();
+        if (res === 'granted') grantedAny = true;
       }
-    } else if ('DeviceOrientationEvent' in window) {
-      attachOrientationListener();
+      if (typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await window.DeviceOrientationEvent.requestPermission();
+        if (res === 'granted') grantedAny = true;
+      }
+    } catch { /* iOS blocks permission inside preview iframe or non-HTTPS */ }
+
+    attachMotionAndOrientationListeners();
+
+    if (grantedAny) {
+      window.Lati2Sound?.success();
+      showToast('Sensor del celular activado. Inclínalo a izquierda o derecha.');
+    } else if (!isSecure || inIframe) {
+      heartPhysics.sensorBlockedHint = true;
+      showToast('iOS bloquea el giroscopio dentro de la vista previa. Usa el deslizador aquí o ábrelo en tu link HTTPS.');
     }
   }
 
@@ -1615,35 +1676,68 @@
     const btnSend = $('#btn-zoom-send-gift');
     if (btnSend) btnSend.textContent = `Enviar Regalo a @${p.alias} ($${formatUsd(state.brand.giftPriceUsd)})`;
 
+    const slider = $('#heart-tilt-slider');
+    if (slider) slider.value = '0';
+
     const enableBtn = $('#btn-enable-gyro');
     const needsIosPrompt =
-      typeof window.DeviceOrientationEvent !== 'undefined' &&
-      typeof window.DeviceOrientationEvent.requestPermission === 'function';
+      (typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission === 'function') ||
+      (typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function');
     if (enableBtn) enableBtn.hidden = !needsIosPrompt;
 
     openDialog('dialog-heart-zoom');
     startHeartPhysicsLoop();
+    attachMotionAndOrientationListeners();
 
-    // Try enabling sensor immediately inside the user click gesture!
-    if (needsIosPrompt) {
-      requestGyroAccess();
-    } else {
-      attachOrientationListener();
-    }
+    // Detect if preview iframe blocks hardware sensor after 800ms
+    heartPhysics.detectTimer = setTimeout(() => {
+      if (!heartPhysics.sensorActive && (window.self !== window.top || location.protocol !== 'https:')) {
+        heartPhysics.sensorBlockedHint = true;
+      }
+    }, 800);
+  }
+
+  function updateSoundToggleUi() {
+    const btn = $('#btn-toggle-sound');
+    if (!btn) return;
+    const on = window.Lati2Sound ? window.Lati2Sound.isEnabled() : true;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.title = on ? 'Sonidos activados' : 'Sonidos silenciados';
+    btn.innerHTML = `<span class="svg-ico">${ICONS.ui(on ? 'volumeOn' : 'volumeOff')}</span>`;
   }
 
   function bindV6Controls() {
-    // Store segmented tabs
-    $$('[data-store-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => setStoreTab(btn.dataset.storeTab));
+    // Sound toggle in header
+    updateSoundToggleUi();
+    $('#btn-toggle-sound')?.addEventListener('click', () => {
+      const on = window.Lati2Sound?.toggle();
+      updateSoundToggleUi();
+      showToast(on ? 'Sonidos de Lati2 activados' : 'Sonidos silenciados');
     });
 
-    // Registration Gender -> Live Feminine/Masculine palette preview!
+    // Subtle glass tap sound on floating bottom dock & gift tiles
+    $$('.dock-item').forEach((btn) => btn.addEventListener('click', () => window.Lati2Sound?.tap()));
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-buy-gift], [data-buy-package], [data-gift-cat]')) {
+        window.Lati2Sound?.tap();
+      }
+    });
+
+    // Store segmented tabs
+    $$('[data-store-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        setStoreTab(btn.dataset.storeTab);
+      });
+    });
+
+    // Registration Gender -> Live Feminine/Masculine palette preview + harmonic chime!
     $$('[data-pick-gender]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const g = btn.dataset.pickGender;
         const theme = btn.dataset.pickTheme;
         applyTheme(theme, { persistRemote: false, gender: g });
+        window.Lati2Sound?.themeSwitch(theme);
       });
     });
 
@@ -1653,6 +1747,7 @@
         const theme = btn.dataset.setTheme;
         const g = btn.dataset.themeGender || null;
         applyTheme(theme, { persistRemote: true, gender: g });
+        window.Lati2Sound?.themeSwitch(theme);
         showToast(`Tema ${THEME_META[theme]?.label || theme} aplicado.`);
       });
     });
@@ -1662,15 +1757,23 @@
       const g = e.target.value;
       const mapped = g === 'hombre' ? 'masculino' : 'femenino';
       applyTheme(mapped, { persistRemote: true, gender: g });
+      window.Lati2Sound?.themeSwitch(mapped);
     });
 
-    // Heart Zoom dialog lifecycle + drag fallback + iOS gyro button
+    // Heart Zoom dialog lifecycle + interactive slider + drag fallback + iOS sensor button
     const zoomDlg = $('#dialog-heart-zoom');
     zoomDlg?.addEventListener('close', stopHeartPhysicsLoop);
     $('#btn-enable-gyro')?.addEventListener('click', requestGyroAccess);
     $('#btn-zoom-send-gift')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
       closeDialog('dialog-heart-zoom');
       openCheckoutForGift(state.gifts[0], state.featured?.alias);
+    });
+
+    const slider = $('#heart-tilt-slider');
+    slider?.addEventListener('input', (e) => {
+      const val = Number(e.target.value || 0);
+      heartPhysics.targetAngle = Math.max(-42, Math.min(42, val));
     });
 
     const stage = $('#heart-zoom-stage');
@@ -1683,12 +1786,17 @@
       stage.addEventListener('pointermove', (e) => {
         if (!heartPhysics.dragging) return;
         const dx = e.clientX - heartPhysics.dragStartX;
-        heartPhysics.targetAngle = Math.max(-38, Math.min(38, dx * 0.35));
+        const angle = Math.max(-42, Math.min(42, dx * 0.42));
+        heartPhysics.targetAngle = angle;
+        if (slider) slider.value = String(Math.round(angle));
       });
       const endDrag = () => {
         if (!heartPhysics.dragging) return;
         heartPhysics.dragging = false;
-        if (!heartPhysics.gyroActive) heartPhysics.targetAngle = 0;
+        if (!heartPhysics.sensorActive) {
+          heartPhysics.targetAngle = 0;
+          if (slider) slider.value = '0';
+        }
       };
       stage.addEventListener('pointerup', endDrag);
       stage.addEventListener('pointercancel', endDrag);
@@ -1703,7 +1811,7 @@
       splash.classList.add('is-leaving');
       setTimeout(() => { splash.hidden = true; }, 380);
     };
-    splash.addEventListener('click', dismiss, { once: true });
+    splash.addEventListener('click', () => { window.Lati2Sound?.splash(); dismiss(); }, { once: true });
     // Exactly 2.0 seconds total (1640ms showcase + 360ms cross-fade)
     setTimeout(dismiss, 1640);
   }

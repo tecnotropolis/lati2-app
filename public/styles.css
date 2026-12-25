@@ -1751,3 +1751,92 @@ dialog.modal-dialog {
 @media (max-width: 360px) {
   .field-row { grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================================
+   11. V7 ULTRA-CLEAN STORE TILES, HOME AIRINESS & INTERACTIVE TILT SLIDER
+   ============================================================================ */
+.card-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gifts-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.gift-card-clean {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-lg);
+  padding: 16px 12px 14px;
+  box-shadow: var(--glass-inset), var(--glass-shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.gift-card-clean:active {
+  transform: scale(0.96);
+  background: var(--glass-bg-strong);
+}
+
+.gift-svg-clean {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.gift-svg-clean svg {
+  width: 46px;
+  height: 46px;
+  display: block;
+}
+
+.gift-name-clean {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gift-price-clean {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rose-deep);
+  background: var(--accent-soft);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+/* Interactive Liquid Tilt Slider inside Heart Zoom */
+.tilt-slider-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-subtle);
+}
+.tilt-slider {
+  flex: 1;
+  accent-color: var(--rose);
+  height: 6px;
+  cursor: pointer;
+}
