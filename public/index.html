@@ -375,6 +375,18 @@
         </div>
       </div>
 
+      <!-- INSTALAR APP EN ANDROID / IPHONE (PWA) -->
+      <div class="glass-card install-app-card" id="install-app-card">
+        <div class="install-app-row">
+          <img src="/assets/brand/app-icon.jpg" alt="Ícono Lati2" class="app-icon-sm" width="38" height="38">
+          <div style="flex:1;min-width:0;">
+            <strong style="display:block;font-size:13.5px;">Instalar App Lati2</strong>
+            <span class="muted-copy" id="install-app-hint">Acceso directo en Android e iPhone</span>
+          </div>
+          <button type="button" class="btn-rose btn-xs" id="btn-install-pwa">Instalar</button>
+        </div>
+      </div>
+
       <div class="glass-card" id="profile-guest-card">
         <h3>Activa tu corazón gratis</h3>
         <p class="muted-copy">Solo tú verás quién te envía regalos, tus pagos nunca se guardan y recibes tu 1er regalo gratis al confirmar.</p>
@@ -779,58 +791,76 @@
       </fieldset>
 
       <div class="pay-panel" id="panel-pago-movil">
+        <ol class="pay-steps-mini">
+          <li>Abre tu banco y elige <strong>Pago Móvil</strong> con los datos abajo (no expone tu nombre).</li>
+          <li>Transfiere el <strong>monto exacto en Bs.</strong> calculado a tasa oficial BCV.</li>
+          <li>Escribe la <strong>referencia</strong> y adjunta la <strong>captura</strong> para validación IA.</li>
+        </ol>
         <div class="bank-details-box" id="pm-details-box"></div>
         <div class="field-row">
           <div class="field">
-            <label for="pm-reference">Número de referencia</label>
-            <input type="text" id="pm-reference" inputmode="numeric" placeholder="Ej: 48291034">
+            <label for="pm-reference">Referencia Pago Móvil</label>
+            <input type="text" id="pm-reference" inputmode="numeric" placeholder="Últimos 6–8 dígitos">
           </div>
           <div class="field">
-            <label for="pm-receipt">Captura para lectura IA</label>
+            <label for="pm-receipt">Captura (Lectura IA)</label>
             <input type="file" id="pm-receipt" accept="image/*">
           </div>
         </div>
       </div>
 
       <div class="pay-panel" id="panel-binance-usdt" hidden>
+        <ol class="pay-steps-mini">
+          <li>En <strong>Binance</strong> toca <em>Billetera → Retirar → USDT → Enviar por red cripto</em>.</li>
+          <li>Elige <strong>BEP-20</strong> (comisión ~$0,10) o <strong>TRC-20</strong> y escanea el QR o copia la wallet.</li>
+          <li>Envía el <strong>monto exacto</strong> y pega abajo el <strong>TxID</strong> para verificación automática.</li>
+        </ol>
         <div class="field">
-          <label for="binance-network">Red USDT (privada — sin mostrar usuario Binance)</label>
+          <label for="binance-network">Red USDT (100% privada · sin usuario Binance)</label>
           <select id="binance-network">
-            <option value="TRC20">USDT Red Tron (TRC-20 · Verificación blockchain)</option>
-            <option value="BEP20">USDT BNB Smart Chain (BEP-20 · Comisión baja)</option>
+            <option value="BEP20">BNB Smart Chain (BEP-20 · Recomendada, comisión ~$0,10)</option>
+            <option value="TRC20">Red Tron (TRC-20 · Verificación TronScan en vivo)</option>
           </select>
         </div>
         <div class="bank-details-box" id="binance-details-box"></div>
         <div class="field">
-          <label for="binance-reference">Hash TxID de la transferencia USDT</label>
-          <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega el TxID para verificación automática">
+          <label for="binance-reference">TxID / Hash de la transacción USDT</label>
+          <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega aquí el TxID de Binance">
         </div>
       </div>
 
       <div class="pay-panel" id="panel-card-usd" hidden>
-        <div class="field">
-          <label for="cc-name">Titular de la tarjeta</label>
-          <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre exacto">
+        <div class="card-brands-row" id="card-gateway-status">
+          <span class="glass-tag">Visa</span>
+          <span class="glass-tag">Mastercard</span>
+          <span class="glass-tag">Wally / Zinli</span>
+          <span class="glass-tag" id="stripe-mode-pill">Pago único PCI</span>
         </div>
-        <div class="field">
-          <label for="cc-number">Número de tarjeta (USD · no se guarda)</label>
-          <input id="cc-number" type="text" autocomplete="off" inputmode="numeric" maxlength="25" placeholder="4242 4242 4242 4242">
-        </div>
-        <div class="field-row">
+        <div id="card-manual-fields">
           <div class="field">
-            <label for="cc-exp">Vencimiento (MM/AA)</label>
-            <input id="cc-exp" type="text" autocomplete="off" maxlength="5" placeholder="08/29">
+            <label for="cc-name">Titular de la tarjeta</label>
+            <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre exacto">
           </div>
           <div class="field">
-            <label for="cc-csc">CVV</label>
-            <input id="cc-csc" type="text" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="123">
+            <label for="cc-number">Número de tarjeta USD (no se guarda)</label>
+            <input id="cc-number" type="text" autocomplete="off" inputmode="numeric" maxlength="25" placeholder="4242 4242 4242 4242">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="cc-exp">Vencimiento</label>
+              <input id="cc-exp" type="text" autocomplete="off" maxlength="5" placeholder="08/29">
+            </div>
+            <div class="field">
+              <label for="cc-csc">CVV</label>
+              <input id="cc-csc" type="text" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="123">
+            </div>
           </div>
         </div>
       </div>
 
       <label class="checkbox-field" id="sandbox-toggle-row">
-        <input type="checkbox" id="chk-instant-sandbox" checked>
-        <span>Modo prueba instantáneo (desmarca para validar con Agente IA / Webhook bancario)</span>
+        <input type="checkbox" id="chk-instant-sandbox">
+        <span>Activar simulación rápida (déjalo desmarcado para <strong>pruebas reales</strong> con Agente IA / Blockchain / OCR)</span>
       </label>
 
       <p class="form-feedback" id="checkout-feedback" role="alert"></p>

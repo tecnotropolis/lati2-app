@@ -13,3 +13,11 @@ services:
         value: Lati2
       - key: BCV_RATE
         value: "948.9664"
+      - key: PAGO_MOVIL_BANK
+        value: "Banco de Venezuela (0102)"
+      - key: PAGO_MOVIL_PHONE
+        value: "0414-251-3869"
+      - key: PAGO_MOVIL_ID
+        value: "V-17440055"
+      - key: PAGO_MOVIL_HOLDER
+        value: "Lati2 Pagos Verificados"

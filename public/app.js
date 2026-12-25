@@ -604,31 +604,53 @@
     const totalBsFormatted = formatBs(totalUsd * rate);
     const totalUsdStr = totalUsd.toFixed(2);
     const pm = state.settings?.pagoMovil || {};
+    const pmPhoneRaw = String(pm.phone || '0414-251-3869').replace(/\D/g, '');
+    const pmIdRaw = String(pm.documentId || 'V-17440055').replace(/[^0-9]/g, '');
+    const pmCopyAll = `Pago Móvil Lati2 | ${pm.bank || 'Banco de Venezuela (0102)'} | Tel: ${pmPhoneRaw} | CI: ${pm.documentId || 'V-17440055'} | Monto: Bs. ${totalBsFormatted}`;
+
     $('#pm-details-box').innerHTML = `
+      <div class="detail-line"><span>Comercio</span><strong>${escapeHtml(pm.holder || 'Lati2 Pagos Verificados')}</strong></div>
       <div class="detail-line"><span>Monto exacto (BCV ${formatBs(rate)})</span><strong>Bs. ${totalBsFormatted}</strong></div>
       <div class="detail-line"><span>Banco</span><span>${escapeHtml(pm.bank)}</span></div>
-      <div class="detail-line"><span>Teléfono</span><span><code>${escapeHtml(pm.phone)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pm.phone)}">Copiar</button></span></div>
-      <div class="detail-line"><span>Cédula / RIF</span><span><code>${escapeHtml(pm.documentId)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pm.documentId)}">Copiar</button></span></div>`;
+      <div class="detail-line"><span>Teléfono</span><span><code>${escapeHtml(pm.phone)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmPhoneRaw)}">Copiar</button></span></div>
+      <div class="detail-line"><span>Cédula</span><span><code>${escapeHtml(pm.documentId)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmIdRaw)}">Copiar</button></span></div>
+      <div style="padding-top:4px;border-top:1px dashed rgba(28,25,38,0.12);text-align:right;">
+        <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmCopyAll)}">Copiar todos los datos</button>
+      </div>`;
 
     const net = $('#binance-network').value;
     const bin = state.settings?.binance || {};
-    const addrLabel = net === 'BEP20' ? 'Wallet USDT (BEP-20)' : 'Wallet USDT (TRC-20)';
+    const addrLabel = net === 'BEP20' ? 'Dirección BEP-20' : 'Dirección TRC-20';
     const addrVal = net === 'BEP20' ? bin.bep20Address : bin.trc20Address;
     $('#binance-details-box').innerHTML = `
-      <div class="detail-line"><span>Monto exacto</span><strong>${totalUsdStr} USDT</strong></div>
-      <div class="detail-line"><span>${addrLabel}</span><span><code>${escapeHtml(addrVal)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar</button></span></div>
-      <div style="font-size:11.5px;color:#059669;font-weight:600;">Verificación blockchain en tiempo real · Tu usuario personal de Binance nunca es visible.</div>`;
+      <div class="binance-qr-row">
+        <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="94" height="94">
+        <div class="binance-qr-meta">
+          <div class="detail-line"><span>Enviar exacto</span><strong>${totalUsdStr} USDT</strong></div>
+          <div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">${addrLabel}</div>
+          <code style="display:block;margin:3px 0 5px;">${escapeHtml(addrVal)}</code>
+          <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar dirección ${escapeHtml(net)}</button>
+        </div>
+      </div>`;
+
+    const stripeLive = Boolean(state.settings?.stripeEnabled);
+    const stripePill = $('#stripe-mode-pill');
+    const cardManual = $('#card-manual-fields');
+    if (stripePill) stripePill.textContent = stripeLive ? 'Stripe Live Activo' : 'Modo prueba · PCI';
+    if (cardManual) cardManual.hidden = stripeLive;
 
     $('#panel-pago-movil').hidden = state.checkoutMethod !== 'pago_movil';
     $('#panel-card-usd').hidden = state.checkoutMethod !== 'card_usd';
     $('#panel-binance-usdt').hidden = state.checkoutMethod !== 'binance_usdt';
-    $('#sandbox-toggle-row').hidden = state.checkoutMethod === 'card_usd';
+    $('#sandbox-toggle-row').hidden = state.checkoutMethod === 'card_usd' && stripeLive;
 
     $('#btn-submit-checkout').textContent =
       state.checkoutMethod === 'pago_movil'
-        ? `Confirmar Pago Móvil (Bs. ${totalBsFormatted})`
+        ? `Verificar Pago Móvil (Bs. ${totalBsFormatted})`
         : state.checkoutMethod === 'binance_usdt'
-        ? `Verificar y Enviar (${totalUsdStr} USDT)`
+        ? `Verificar en Blockchain (${totalUsdStr} USDT)`
+        : stripeLive
+        ? `Ir a Stripe Seguro ($${formatUsd(totalUsd)} USD)`
         : `Pagar $${formatUsd(totalUsd)} USD (Pago único)`;
   }
 
@@ -1327,6 +1349,34 @@
         fd.append('network', $('#binance-network').value);
         fd.append('referenceCode', $('#binance-reference').value.trim());
       } else if (state.checkoutMethod === 'card_usd') {
+        if (state.settings?.stripeEnabled) {
+          try {
+            const payload =
+              state.checkoutMode === 'package'
+                ? { mode: 'package', packageSlug: state.checkoutPackage.slug }
+                : {
+                    mode: 'gift',
+                    recipientAlias: $('#chk-recipient').value.trim(),
+                    giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
+                    quantity: Number($('#chk-qty').value || 1),
+                    senderName: $('#chk-sender-name').value.trim(),
+                    payerEmail: $('#chk-email').value.trim(),
+                    message: $('#chk-message').value.trim(),
+                    isAnonymous: $('#chk-anon').checked,
+                  };
+            const stripeRes = await api('/api/stripe/create-session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            window.location.href = stripeRes.checkoutUrl;
+            return;
+          } catch (err) {
+            window.Lati2Sound?.error();
+            $('#checkout-feedback').textContent = err.message;
+            return;
+          }
+        }
         const digits = $('#cc-number').value.replace(/\D/g, '');
         if (digits.length < 13) {
           window.Lati2Sound?.error();
@@ -1816,6 +1866,65 @@
     setTimeout(dismiss, 1640);
   }
 
+  // Handle return from Stripe Hosted Checkout (?stripe_session_id=cs_...)
+  async function checkStripeReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const sid = params.get('stripe_session_id');
+    if (sid) {
+      try {
+        const res = await api(`/api/stripe/verify-session?session_id=${encodeURIComponent(sid)}`);
+        window.history.replaceState({}, '', '/');
+        await bootstrap();
+        triggerHeartCelebration();
+        window.Lati2Sound?.giftSent();
+        showToast(res.orderType === 'package' ? `Paquete acreditado (+${res.credits} obsequios).` : `Pago ${res.orderCode} confirmado por Stripe.`);
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    } else if (params.get('stripe_cancelled') === '1') {
+      window.history.replaceState({}, '', '/');
+      showToast('Pago con tarjeta cancelado.');
+    }
+  }
+
+  // PWA Install App handler (Android 1-tap prompt + iPhone Safari guide)
+  let deferredInstallPrompt = null;
+  function initPwaInstallButton() {
+    const btn = $('#btn-install-pwa');
+    const hint = $('#install-app-hint');
+    if (!btn) return;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    if (isStandalone) {
+      btn.textContent = 'Instalada';
+      btn.disabled = true;
+      if (hint) hint.textContent = 'Ya estás usando Lati2 instalada';
+      return;
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (hint) hint.textContent = 'Lista para instalar en 1 toque';
+    });
+    btn.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          window.Lati2Sound?.success();
+          showToast('Instalando Lati2 en tu inicio...');
+        }
+        deferredInstallPrompt = null;
+      } else if (isIos) {
+        showToast('En iPhone: toca Compartir (↑) abajo y luego "Agregar a inicio".');
+      } else {
+        showToast('Abre el menú del navegador (⋮) y elige "Instalar app" o "Agregar a pantalla principal".');
+      }
+    });
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   }
@@ -1827,9 +1936,12 @@
   } catch { /* ok */ }
 
   initMascotSplashIntro();
+  initPwaInstallButton();
   hydrateIcons(document);
   initModernWebProgressiveEnhancements();
   bindEvents();
   bindV6Controls();
-  bootstrap().catch((err) => showToast(err.message));
+  bootstrap()
+    .then(() => checkStripeReturn())
+    .catch((err) => showToast(err.message));
 })();

@@ -1249,6 +1249,178 @@ app.post('/api/admin/drive-backup', requireAdmin, async (_req, res) => {
   }
 });
 
+// ---------- BINANCE USDT WALLET QR CODE (ON-CHAIN PRIVATE ADDRESS) ----------
+app.get('/api/qr-wallet', async (req, res) => {
+  try {
+    const network = String(req.query.network || 'BEP20').toUpperCase();
+    const settings = getAllSettings();
+    const address = network === 'TRC20' ? settings.binanceTrc20 : settings.binanceBep20;
+    if (!address) return res.status(404).send('Wallet no configurada');
+    const png = await QRCode.toBuffer(address, {
+      type: 'png',
+      width: 240,
+      margin: 1,
+      color: { dark: '#1C1926', light: '#FFFFFF' },
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(png);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
+
+// ---------- REAL STRIPE HOSTED CHECKOUT (ZERO CARD STORAGE / PCI COMPLIANT) ----------
+app.post('/api/stripe/create-session', async (req, res) => {
+  try {
+    if (!config.PAYMENTS.stripe.enabled) {
+      return res.status(503).json({
+        error: 'Stripe Live aún no tiene clave configurada. Agrega STRIPE_SECRET_KEY o usa la validación de prueba.',
+        stripeEnabled: false,
+      });
+    }
+
+    const mode = req.body.mode === 'package' ? 'package' : 'gift';
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+    const origin = `${proto}://${req.get('host')}`;
+    const exchangeRate = getCurrentBcvInfo().rate;
+    let amountUsd = 0.99;
+    let productName = 'Obsequio Lati2';
+    let recipientId = null;
+    let giftSlug = 'rosa-eterna';
+    let quantity = 1;
+    let packageSlug = '';
+    const senderName = String(req.body.senderName || req.user?.display_name || 'Admirador').trim().slice(0, 60);
+    const payerEmail = String(req.body.payerEmail || req.user?.email || '').trim().toLowerCase();
+    const message = String(req.body.message || '').trim().slice(0, 180);
+    const isAnonymous = Boolean(req.body.isAnonymous);
+
+    if (mode === 'package') {
+      if (!req.user) return res.status(401).json({ error: 'Inicia sesión para comprar paquetes.' });
+      const pkg = config.GIFT_PACKAGES.find((p) => p.slug === String(req.body.packageSlug || ''));
+      if (!pkg) return res.status(400).json({ error: 'Paquete no válido.' });
+      amountUsd = pkg.priceUsd;
+      productName = `Lati2 — ${pkg.name} (${pkg.credits} obsequios)`;
+      recipientId = req.user.id;
+      quantity = pkg.credits;
+      packageSlug = pkg.slug;
+    } else {
+      const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
+      if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+      const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
+      if (!gift) return res.status(400).json({ error: 'Regalo no encontrado.' });
+      quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
+      amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
+      productName = `Lati2 — ${quantity} × ${gift.name} para @${recipient.alias}`;
+      recipientId = recipient.id;
+      giftSlug = gift.slug;
+    }
+
+    const orderCode = `STR-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
+    const insertPay = db.prepare(
+      `INSERT INTO payments (
+        order_code, order_type, package_slug, user_id, payer_email, recipient_user_id,
+        gift_slug, quantity, amount_usd, amount_bs, exchange_rate, method, network,
+        reference_code, receipt_url, message, is_anonymous, status, verified_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'card_usd', 'STRIPE_CHECKOUT', ?, '', ?, ?, 'pending', NULL)`
+    ).run(
+      orderCode,
+      mode,
+      packageSlug,
+      req.user?.id || null,
+      payerEmail,
+      recipientId,
+      mode === 'package' ? '' : giftSlug,
+      quantity,
+      amountUsd,
+      amountBs,
+      exchangeRate,
+      orderCode,
+      message,
+      isAnonymous ? 1 : 0
+    );
+    const paymentId = Number(insertPay.lastInsertRowid);
+
+    const form = new URLSearchParams();
+    form.append('mode', 'payment');
+    form.append('payment_method_types[0]', 'card');
+    form.append('line_items[0][price_data][currency]', 'usd');
+    form.append('line_items[0][price_data][product_data][name]', productName);
+    form.append('line_items[0][price_data][unit_amount]', String(Math.round(amountUsd * 100)));
+    form.append('line_items[0][quantity]', '1');
+    form.append('client_reference_id', orderCode);
+    form.append('metadata[paymentId]', String(paymentId));
+    form.append('metadata[senderName]', senderName);
+    if (payerEmail) form.append('customer_email', payerEmail);
+    form.append('success_url', `${origin}/?stripe_session_id={CHECKOUT_SESSION_ID}`);
+    form.append('cancel_url', `${origin}/?stripe_cancelled=1`);
+
+    const stripeResp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.PAYMENTS.stripe.secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body: form.toString(),
+    });
+    const session = await stripeResp.json();
+    if (!stripeResp.ok || !session.url) {
+      return res.status(502).json({ error: session?.error?.message || 'No se pudo iniciar Stripe Checkout.' });
+    }
+
+    db.prepare('UPDATE payments SET reference_code = ? WHERE id = ?').run(session.id, paymentId);
+    res.json({ ok: true, checkoutUrl: session.url, sessionId: session.id, orderCode });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/stripe/verify-session', async (req, res) => {
+  try {
+    if (!config.PAYMENTS.stripe.enabled) return res.status(503).json({ error: 'Stripe no configurado.' });
+    const sessionId = String(req.query.session_id || '').trim();
+    if (!sessionId.startsWith('cs_')) return res.status(400).json({ error: 'Sesión inválida.' });
+
+    const stripeResp = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+      headers: { Authorization: `Bearer ${config.PAYMENTS.stripe.secretKey}` },
+    });
+    const session = await stripeResp.json();
+    if (!stripeResp.ok || session.payment_status !== 'paid') {
+      return res.status(402).json({ error: 'El pago aún no aparece confirmado en Stripe.' });
+    }
+
+    const pay = db.prepare('SELECT * FROM payments WHERE reference_code = ?').get(sessionId);
+    if (!pay) return res.status(404).json({ error: 'Orden no encontrada.' });
+    if (pay.status === 'approved') {
+      return res.json({ ok: true, alreadyCredited: true, orderCode: pay.order_code });
+    }
+
+    db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(pay.id);
+    if (pay.order_type === 'package') {
+      db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(pay.quantity, pay.user_id);
+      return res.json({ ok: true, orderType: 'package', credits: pay.quantity, orderCode: pay.order_code });
+    }
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(pay.gift_slug);
+    const senderUser = pay.user_id ? db.prepare('SELECT * FROM users WHERE id = ?').get(pay.user_id) : null;
+    const credited = await creditGiftsToRecipient({
+      senderUser,
+      senderName: session.metadata?.senderName || senderUser?.display_name || 'Admirador',
+      recipientId: pay.recipient_user_id,
+      gift,
+      quantity: pay.quantity,
+      message: pay.message,
+      isAnonymous: Boolean(pay.is_anonymous),
+      isFreeGift: false,
+      paymentId: pay.id,
+    });
+    res.json({ ok: true, orderType: 'gift', orderCode: pay.order_code, credited });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Static assets & Shareable /u/:alias OpenGraph route
 const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
 app.use(express.static(PUBLIC_DIR));

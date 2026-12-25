@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v7 Clean UI + Sounds + Dual Sensor Tilt) */
-const CACHE_NAME = 'lati2-v7-audio-clean';
+/* Lati2 — Service Worker (v8 Real Pago Movil + Binance QR + Stripe + PWA) */
+const CACHE_NAME = 'lati2-v8-payments';
 const STATIC_ASSETS = [
   '/',
   '/styles.css',

@@ -83,9 +83,9 @@ module.exports = {
     defaultBcvRate: Number(process.env.BCV_RATE || 948.9664),
     pagoMovil: {
       bank: process.env.PAGO_MOVIL_BANK || 'Banco de Venezuela (0102)',
-      phone: process.env.PAGO_MOVIL_PHONE || '0412-555-0199',
-      documentId: process.env.PAGO_MOVIL_ID || 'V-18456789',
-      holder: process.env.PAGO_MOVIL_HOLDER || 'Cuenta Personal Verificada',
+      phone: process.env.PAGO_MOVIL_PHONE || '0414-251-3869',
+      documentId: process.env.PAGO_MOVIL_ID || 'V-17440055',
+      holder: process.env.PAGO_MOVIL_HOLDER || 'Lati2 Pagos Verificados',
     },
     binance: {
       // On-chain USDT deposit addresses never expose your Binance username or personal name
