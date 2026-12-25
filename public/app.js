@@ -193,7 +193,7 @@
     const crown = $('#heart-crown');
     if (p.isRanked) {
       crown.hidden = false;
-      $('#heart-rank-label').textContent = `#${p.rankPosition} Nacional`;
+      $('#heart-rank-label').textContent = `#${p.rankPosition}`;
     } else {
       crown.hidden = true;
     }
@@ -202,30 +202,32 @@
     $('#heart-meter-fill').style.width = `${pct}%`;
     $('#heart-progressbar').setAttribute('aria-valuenow', String(Math.min(goal, p.giftsReceived)));
     $('#heart-status-caption').textContent = p.isRanked
-      ? `Corazón lleno · Puesto #${p.rankPosition} en el Ranking Nacional`
-      : `Faltan ${p.remainingToRank} regalos (${p.progressPct}%) para entrar al Ranking Nacional`;
+      ? `Corazón lleno · Top #${p.rankPosition}`
+      : `Faltan ${p.remainingToRank} para el Ranking`;
 
     $('#heart-page-title').textContent = p.displayName;
     $('#owner-alias-text').textContent = `@${p.alias}`;
     $('#owner-city-eyebrow').textContent = p.city || 'Venezuela';
     $('#owner-avatar-img').src = p.avatarUrl || '/assets/demo/camila.jpg';
-    $('#owner-bio-text').textContent =
-      p.bio || 'Comparte mi tarjeta en tu Estado de WhatsApp y ayúdame a llegar a 200 regalos.';
+    const bioEl = $('#owner-bio-text');
+    if (bioEl) {
+      bioEl.textContent = p.bio || '';
+    }
 
-    // 2-column frosted metric cards
+    // 2-column minimalist frosted metric tiles
     $('#owner-stat-gifts').textContent = `${p.giftsReceived.toLocaleString('es-VE')} / ${goal}`;
     $('#metric-gifts-sub').textContent = p.isRanked
-      ? `Corazón lleno · Puesto #${p.rankPosition}`
-      : `Faltan ${p.remainingToRank} regalos para el Ranking`;
-    $('#owner-stat-followers').textContent = `${p.followersCount.toLocaleString('es-VE')} seguidores`;
+      ? `Top #${p.rankPosition} Nacional`
+      : `Faltan ${p.remainingToRank} · ${p.progressPct}%`;
+    $('#owner-stat-followers').textContent = p.followersCount.toLocaleString('es-VE');
     $('#owner-stat-rank').textContent = p.isRanked
-      ? `Top #${p.rankPosition} Nacional · Activo`
-      : `Meta al ${p.progressPct}% · En camino`;
+      ? `Ranking activo`
+      : `Meta al ${p.progressPct}%`;
 
     const followBtn = $('#btn-follow-owner');
     const isOwnProfile = Boolean(state.me && state.me.alias === p.alias);
     if (isOwnProfile) {
-      followBtn.textContent = 'Tu corazón';
+      followBtn.textContent = 'Tuyo';
       followBtn.disabled = true;
     } else {
       followBtn.disabled = false;
@@ -235,10 +237,10 @@
     const canSendFreeHere = Boolean(state.me?.verified && state.me?.freeGiftAvailable && !isOwnProfile);
     const hasCredits = Number(state.me?.giftCredits || 0) > 0;
     $('#btn-send-gift-label').textContent = canSendFreeHere
-      ? 'Enviar 1er Regalo Gratis'
+      ? 'Regalo Gratis'
       : hasCredits
-      ? `Enviar Regalo (Saldo: ${state.me.giftCredits})`
-      : `Enviar Regalo ($${formatUsd(state.brand.giftPriceUsd)})`;
+      ? `Regalar (${state.me.giftCredits})`
+      : `Regalar ($${formatUsd(state.brand.giftPriceUsd)})`;
 
     $('#store-recipient-label').textContent = `@${p.alias} (${p.displayName})`;
 
@@ -380,16 +382,16 @@
         const bsTotal = formatBs(pk.priceUsd * rate);
         return `
         <article class="package-card ${pk.credits === 100 ? 'is-best' : ''}">
-          <span class="pack-badge">${escapeHtml(pk.badge)}</span>
-          <div class="pack-credits">${pk.credits} <span>obsequios</span></div>
-          <h3 style="margin:0;font-size:15px;">${escapeHtml(pk.name)}</h3>
-          <p class="muted-copy" style="flex:1;">${escapeHtml(pk.tagline)}</p>
+          <div class="pack-top-row">
+            <span class="pack-badge">${escapeHtml(pk.badge)}</span>
+            <span class="pack-count">${pk.credits} regalos</span>
+          </div>
           <div class="pack-pricing">
-            <strong>$${formatUsd(pk.priceUsd)} USD</strong>
+            <strong>$${formatUsd(pk.priceUsd)}</strong>
             <s>$${formatUsd(pk.regularUsd)}</s>
           </div>
-          <div class="pack-bs">Bs. ${bsTotal} (BCV ${formatBs(rate)})</div>
-          <button type="button" class="${pk.credits === 100 ? 'btn-white-solid' : 'btn-rose'} btn-full btn-sm" data-buy-package="${escapeHtml(pk.slug)}">Comprar Pack ${pk.credits}</button>
+          <div class="pack-bs">Bs. ${bsTotal}</div>
+          <button type="button" class="${pk.credits === 100 ? 'btn-white-solid' : 'btn-rose'} btn-full btn-xs" data-buy-package="${escapeHtml(pk.slug)}">Comprar</button>
         </article>`;
       })
       .join('');
@@ -398,11 +400,13 @@
   function renderPackagesAndStore() {
     const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
     const bsUnit = formatBs(state.brand.giftPriceUsd * rate);
-    $('#header-bcv-label').textContent = `BCV Bs. ${formatBs(rate)}`;
-    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} USD · Bs. ${bsUnit} (BCV)`;
+    const bcvLbl = $('#header-bcv-label');
+    if (bcvLbl) bcvLbl.textContent = `BCV ${formatBs(rate)}`;
+    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} · Bs. ${bsUnit}`;
 
     const packsHtml = renderPackagesHtml();
-    $('#landing-packages-grid').innerHTML = packsHtml;
+    const landingPacks = $('#landing-packages-grid');
+    if (landingPacks) landingPacks.innerHTML = packsHtml;
     $('#packages-grid').innerHTML = packsHtml;
 
     const categories = ['Todos', ...new Set(state.gifts.map((g) => g.category))];
@@ -1076,6 +1080,7 @@
     $('#btn-header-credits').addEventListener('click', () => setActiveView('store'));
     $('#btn-hero-join').addEventListener('click', () => (state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register')));
     $('#btn-hero-packages').addEventListener('click', () => setActiveView('store'));
+    $('#btn-see-store-home')?.addEventListener('click', () => setActiveView('store'));
     $('#btn-profile-buy-pack').addEventListener('click', () => setActiveView('store'));
     $('#btn-open-outbox').addEventListener('click', openOutboxDialog);
     $('#btn-open-outbox-profile').addEventListener('click', openOutboxDialog);
@@ -1420,10 +1425,24 @@
     });
   }
 
+  function initMascotSplashIntro() {
+    const splash = $('#splash-intro');
+    if (!splash) return;
+    const dismiss = () => {
+      if (splash.classList.contains('is-leaving')) return;
+      splash.classList.add('is-leaving');
+      setTimeout(() => { splash.hidden = true; }, 380);
+    };
+    splash.addEventListener('click', dismiss, { once: true });
+    // Exactly 2.0 seconds total (1640ms showcase + 360ms cross-fade)
+    setTimeout(dismiss, 1640);
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   }
 
+  initMascotSplashIntro();
   hydrateIcons(document);
   initModernWebProgressiveEnhancements();
   bindEvents();

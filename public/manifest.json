@@ -4,12 +4,12 @@
   "description": "Llena tu corazón con 200 regalos de San Valentín, comparte tu tarjeta con QR directo y conquista el Ranking Nacional.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5D7EB",
+  "background_color": "#EFE7F4",
   "theme_color": "#E9C8E4",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/assets/brand/mascot-icon.jpg",
+      "src": "/assets/brand/app-icon.jpg",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any maskable"

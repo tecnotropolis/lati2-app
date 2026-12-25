@@ -15,22 +15,51 @@
   <meta property="og:title" content="Lati2 — Ranking Nacional del Corazón">
   <meta property="og:description" content="Toca para ir directo al perfil y enviar un regalo de San Valentín en Lati2.">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/assets/brand/mascot-icon.jpg" type="image/jpeg">
-  <link rel="apple-touch-icon" href="/assets/brand/mascot-icon.jpg">
+  <link rel="icon" href="/assets/brand/app-icon.jpg" type="image/jpeg">
+  <link rel="apple-touch-icon" href="/assets/brand/app-icon.jpg">
+  <meta property="og:image" content="/assets/brand/app-icon.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <!-- 2-SECOND MASCOT STARTUP ANIMATION SPLASH -->
+  <div class="splash-intro" id="splash-intro" role="status" aria-label="Iniciando Lati2">
+    <div class="splash-stage">
+      <div class="splash-pulse-ring sp1" aria-hidden="true"></div>
+      <div class="splash-pulse-ring sp2" aria-hidden="true"></div>
+      <div class="splash-mascot-orbit">
+        <img src="/assets/brand/mascot-logo.jpg" alt="Mascota Lati2" class="splash-mascot-img" width="144" height="144">
+        <span class="splash-float-heart fh1" aria-hidden="true">♥</span>
+        <span class="splash-float-heart fh2" aria-hidden="true">♥</span>
+        <span class="splash-float-heart fh3" aria-hidden="true">✦</span>
+      </div>
+      <svg class="splash-ecg" viewBox="0 0 180 34" fill="none" aria-hidden="true">
+        <path class="splash-ecg-path" d="M4 18 H52 L64 6 L76 29 L88 4 L100 24 L110 18 H176" stroke="url(#ecgGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="ecgGrad" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F05292" stop-opacity="0.2"/>
+            <stop offset="50%" stop-color="#E84B8A"/>
+            <stop offset="100%" stop-color="#FF7B54"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="splash-brand-lockup">
+        <img src="/assets/brand/app-icon.jpg" alt="Ícono Lati2" class="splash-app-icon" width="28" height="28">
+        <strong>Lati2</strong>
+      </div>
+    </div>
+  </div>
+
   <!-- Ethereal Pastel Aurora Glass Wallpaper Layer -->
   <div class="aurora-backdrop" aria-hidden="true"></div>
 
-  <!-- Top Greeting & Quick Utility Row (Inspired by Liquid Glass Reference) -->
+  <!-- Compact Top Greeting & Actions (Exact Liquid Glass Proportions) -->
   <header class="glass-top-header">
     <div class="glass-header-inner">
-      <a href="/" class="greeting-brand" id="nav-brand">
-        <img src="/assets/brand/mascot-icon.jpg" alt="Mascota Lati2" class="mascot-avatar-sm" width="46" height="46">
+      <a href="/" class="greeting-brand" id="nav-brand" title="Toca para volver al inicio">
+        <img src="/assets/brand/app-icon.jpg" alt="Ícono Lati2" class="app-icon-sm" width="36" height="36">
         <div class="greeting-text">
           <strong id="header-greeting-name">Hola, Bienvenido</strong>
           <span>Bienvenido a <em id="brand-name-text">Lati2.</em></span>
@@ -38,18 +67,18 @@
       </a>
 
       <div class="header-actions">
-        <button type="button" class="glass-chip bcv-chip" id="btn-sync-bcv" title="Tasa oficial Banco Central de Venezuela (clic para actualizar)">
+        <button type="button" class="glass-chip bcv-chip" id="btn-sync-bcv" title="Tasa oficial BCV (tocar para actualizar)">
           <span class="bcv-dot" aria-hidden="true"></span>
-          <span id="header-bcv-label">BCV Bs. 948,97</span>
+          <span id="header-bcv-label">BCV 948,97</span>
         </button>
         <button type="button" class="glass-chip credits-pill" id="btn-header-credits" hidden title="Tu saldo de obsequios">
           <span class="svg-ico" data-ico="wallet"></span>
           <strong id="header-credits-count">0</strong>
         </button>
-        <button type="button" class="glass-circle-btn" id="btn-open-outbox" title="Notificaciones (Seudo-correo)" aria-label="Abrir notificaciones">
+        <button type="button" class="glass-circle-btn" id="btn-open-outbox" title="Notificaciones" aria-label="Notificaciones">
           <span class="svg-ico" data-ico="mail"></span>
         </button>
-        <button type="button" class="btn-rose btn-sm" id="btn-header-auth">Unirme</button>
+        <button type="button" class="btn-rose-pill" id="btn-header-auth">Unirme</button>
       </div>
     </div>
   </header>
@@ -58,219 +87,190 @@
   <div class="status-ribbon" id="status-ribbon" hidden></div>
 
   <main class="main-shell">
-    <!-- VIEW 1: LIQUID GLASS HOME & PROFILE HEART -->
+    <!-- VIEW 1: MINIMALIST LIQUID GLASS HOME & PROFILE HEART -->
     <section id="view-heart" class="view-section is-active" aria-labelledby="heart-page-title">
-      <!-- Frosted Search Bar Row (Just like reference) -->
+      <!-- Sleek Search Pill Row -->
       <div class="glass-search-row">
         <form class="glass-search-pill" id="home-search-form" role="search">
           <span class="svg-ico search-ico" data-ico="heart"></span>
-          <label for="home-search-input" class="visually-hidden">Buscar @alias o participante</label>
-          <input type="search" id="home-search-input" placeholder="Buscar @alias, nombre o ciudad..." enterkeyhint="search">
+          <label for="home-search-input" class="visually-hidden">Buscar @alias o ciudad</label>
+          <input type="search" id="home-search-input" placeholder="Buscar @alias o ciudad..." enterkeyhint="search">
         </form>
-        <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Ir al Ranking Nacional" aria-label="Ir al Ranking Nacional">
+        <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Ranking Nacional" aria-label="Ranking Nacional">
           <span class="svg-ico" data-ico="trophy"></span>
         </button>
       </div>
 
-      <!-- Quick Heart Switcher Pills -->
-      <div class="spotlight-chips" id="spotlight-chips"></div>
-
-      <!-- 2-Column Frosted Glass Summary Cards (Inspired by Nutrition / Workout glass tiles) -->
+      <!-- 2 Compact Frosted Glass Metric Tiles -->
       <div class="dual-glass-metrics">
         <div class="glass-metric-tile">
           <div class="metric-tile-top">
             <span class="glass-mini-ico"><span class="svg-ico" data-ico="gift"></span></span>
-            <span>Progreso del Corazón</span>
+            <span>Corazón</span>
           </div>
           <strong id="owner-stat-gifts">198 / 200</strong>
-          <small id="metric-gifts-sub">Faltan 2 regalos para el Ranking</small>
+          <small id="metric-gifts-sub">Faltan 2 · 99%</small>
         </div>
         <div class="glass-metric-tile">
           <div class="metric-tile-top">
             <span class="glass-mini-ico"><span class="svg-ico" data-ico="crown"></span></span>
-            <span>Seguidores y Nivel</span>
+            <span>Seguidores</span>
           </div>
-          <strong id="owner-stat-followers">615 seguidores</strong>
-          <small id="owner-stat-rank">Meta al 99% · Ranking Nacional</small>
+          <strong id="owner-stat-followers">615</strong>
+          <small id="owner-stat-rank">Meta al 99%</small>
         </div>
       </div>
 
-      <!-- SIGNATURE LUMINOUS ROSE-PINK FROSTED HERO CARD
-           1) Nombre de perfil arriba
-           2) Foto de perfil con ícono de cámara + Galería de 4 fotos
-           3) Corazón luminoso rodeado de anillos radiales de pulso abajo -->
+      <!-- COMPACT SIGNATURE ROSE-PINK LIQUID GLASS HERO CARD
+           Top: Profile Name + Avatar with Camera Icon
+           Center: Compact Progress + Send Gift CTA on Left | Glowing Heart inside Dotted Pulse Rings on Right
+           Bottom: Slim 4-Photo Gallery Strip -->
       <article class="rose-glass-hero">
-        <!-- 1. TOP: PROFILE NAME & ALIAS -->
         <header class="hero-top-row">
-          <div>
-            <div class="hero-title-wrap">
-              <h1 class="hero-owner-name" id="heart-page-title">Sofía Herrera</h1>
-              <span class="hero-rank-pill" id="heart-crown" hidden>
-                <span class="svg-ico" data-ico="crown"></span>
-                <span id="heart-rank-label">#1 Nacional</span>
-              </span>
-            </div>
-            <div class="hero-sub-meta">
-              <span id="owner-alias-text">@sofia_bqto</span>
-              <span aria-hidden="true">·</span>
-              <span id="owner-city-eyebrow">Barquisimeto</span>
-              <button type="button" class="glass-mini-btn" id="btn-copy-alias-link">
-                <span class="svg-ico" data-ico="copy"></span>
-                <span>Copiar link directo</span>
-              </button>
-            </div>
-          </div>
-          <button type="button" class="hero-follow-btn" id="btn-follow-owner">Seguir</button>
-        </header>
-
-        <!-- 2. MIDDLE: AVATAR WITH CAMERA UPLOAD ICON + 4-PHOTO GALLERY -->
-        <div class="hero-identity-grid">
-          <div class="hero-avatar-block">
+          <div class="hero-owner-left">
             <div class="avatar-uploader-wrap">
-              <img src="/assets/demo/camila.jpg" alt="Foto de perfil del dueño del corazón" class="owner-avatar" id="owner-avatar-img">
+              <img src="/assets/demo/camila.jpg" alt="Foto de perfil" class="owner-avatar" id="owner-avatar-img">
               <button type="button" class="avatar-edit-icon" id="btn-quick-avatar" title="Subir foto de perfil" aria-label="Subir foto de perfil">
                 <span class="svg-ico" data-ico="camera"></span>
               </button>
               <input type="file" id="input-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
             </div>
-            <p class="hero-bio" id="owner-bio-text">¡Solo me faltan 2 regalos para llenar mi corazón y entrar al Ranking Nacional!</p>
-          </div>
-
-          <div class="hero-gallery-block">
-            <div class="hero-gallery-head">
-              <span>Galería</span>
-              <span id="gallery-counter">2 / 4</span>
+            <div class="hero-name-col">
+              <div class="hero-title-wrap">
+                <h1 class="hero-owner-name" id="heart-page-title">Sofía Herrera</h1>
+                <span class="hero-rank-pill" id="heart-crown" hidden>
+                  <span class="svg-ico" data-ico="crown"></span>
+                  <span id="heart-rank-label">#1</span>
+                </span>
+              </div>
+              <div class="hero-sub-meta">
+                <span id="owner-alias-text">@sofia_bqto</span>
+                <span aria-hidden="true">·</span>
+                <span id="owner-city-eyebrow">Barquisimeto</span>
+              </div>
             </div>
-            <div class="gallery-grid" id="owner-gallery-grid"></div>
-            <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
           </div>
-        </div>
+          <button type="button" class="hero-follow-btn" id="btn-follow-owner">Seguir</button>
+        </header>
 
-        <!-- 3. BELOW: LUMINOUS LIQUID HEART INSIDE CONCENTRIC RADIAL PULSE RINGS -->
-        <div class="hero-heart-dial-stage">
-          <div class="radial-pulse-rings" aria-hidden="true">
-            <span class="ring r1"></span>
-            <span class="ring r2"></span>
-            <span class="ring r3"></span>
-          </div>
-
-          <div class="heart-svg-wrap" id="heart-interactive" role="img" aria-label="Corazón luminoso llenándose con regalos">
-            <svg class="crystal-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <clipPath id="heartClipPath">
-                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
-                </clipPath>
-                <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#FF6B9D"/>
-                  <stop offset="55%" stop-color="#F43F5E"/>
-                  <stop offset="100%" stop-color="#BE123C"/>
-                </linearGradient>
-                <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#FF477E"/>
-                  <stop offset="50%" stop-color="#E11D48"/>
-                  <stop offset="100%" stop-color="#9F1239"/>
-                </linearGradient>
-                <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
-                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-                </linearGradient>
-                <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
-                  <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
-                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-                </linearGradient>
-                <filter id="softRoseGlow" x="-20%" y="-15%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#BE123C" flood-opacity="0.28"/>
-                </filter>
-              </defs>
-
-              <g filter="url(#softRoseGlow)">
-                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
-              </g>
-
-              <g clip-path="url(#heartClipPath)">
-                <g id="heart-liquid-group" style="transform: translateY(275px);">
-                  <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.76"/>
-                  <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
-                  <circle class="sparkle-dot s1" cx="92" cy="48" r="3.6" fill="#FFFFFF" opacity="0.9"/>
-                  <circle class="sparkle-dot s2" cx="164" cy="80" r="2.8" fill="#FEF3C7" opacity="0.8"/>
-                  <circle class="sparkle-dot s3" cx="220" cy="58" r="3.2" fill="#FFFFFF" opacity="0.85"/>
-                </g>
-                <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
-                <ellipse cx="232" cy="70" rx="22" ry="11" transform="rotate(28 232 70)" fill="#FFFFFF" opacity="0.34"/>
-              </g>
-
-              <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="3.5"/>
-            </svg>
-            <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
-          </div>
-
-          <div class="hero-heart-counter">
+        <div class="hero-main-split">
+          <div class="hero-left-col">
             <div class="meter-numbers">
               <strong id="heart-gifts-count">198</strong>
-              <span>/ 200 regalos</span>
+              <span>/ 200</span>
             </div>
             <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="198" id="heart-progressbar">
               <div class="meter-fill" id="heart-meter-fill" style="width: 99%"></div>
             </div>
-            <p class="meter-caption" id="heart-status-caption">Faltan 2 regalos para entrar al Ranking Nacional</p>
-          </div>
-
-          <!-- Primary Frosted Pill CTAs -->
-          <div class="hero-cta-row">
+            <p class="meter-caption" id="heart-status-caption">Faltan 2 para el Ranking</p>
             <button type="button" class="btn-white-solid" id="btn-send-gift-hero">
               <span class="svg-ico" data-ico="gift"></span>
               <span id="btn-send-gift-label">Enviar Regalo ($0,99)</span>
             </button>
-            <button type="button" class="btn-frosted-light" id="btn-share-whatsapp">
-              <span class="svg-ico" data-ico="whatsapp"></span>
-              <span>Estado de WhatsApp</span>
-            </button>
           </div>
 
-          <div class="hero-util-row">
-            <button type="button" class="hero-pill-mini" id="btn-generate-story">
-              <span class="svg-ico" data-ico="imageCard"></span>
-              <span>Tarjeta 9:16 + QR directo</span>
-            </button>
-            <button type="button" class="hero-pill-mini" id="btn-share-native">
-              <span class="svg-ico" data-ico="share"></span>
-              <span>Compartir en RRSS</span>
-            </button>
+          <div class="hero-dial-col">
+            <div class="radial-pulse-rings" aria-hidden="true">
+              <span class="ring r1"></span>
+              <span class="ring r2"></span>
+            </div>
+            <div class="heart-svg-wrap" id="heart-interactive" role="img" aria-label="Corazón llenándose con regalos">
+              <svg class="crystal-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <clipPath id="heartClipPath">
+                    <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
+                  </clipPath>
+                  <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#FF6B9D"/>
+                    <stop offset="55%" stop-color="#F43F5E"/>
+                    <stop offset="100%" stop-color="#BE123C"/>
+                  </linearGradient>
+                  <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FF477E"/>
+                    <stop offset="50%" stop-color="#E11D48"/>
+                    <stop offset="100%" stop-color="#9F1239"/>
+                  </linearGradient>
+                  <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                  </linearGradient>
+                  <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+                    <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
+                <g clip-path="url(#heartClipPath)">
+                  <g id="heart-liquid-group" style="transform: translateY(275px);">
+                    <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.76"/>
+                    <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
+                  </g>
+                  <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
+                </g>
+                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="4"/>
+              </svg>
+              <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
+            </div>
           </div>
         </div>
+
+        <!-- Slim 4-Photo Gallery Strip inside Hero -->
+        <div class="hero-gallery-strip">
+          <span class="hero-gallery-label">Galería <strong id="gallery-counter">2 / 4</strong></span>
+          <div class="gallery-grid" id="owner-gallery-grid"></div>
+          <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        </div>
+        <p class="hero-bio-line" id="owner-bio-text" hidden></p>
       </article>
 
-      <!-- FROSTED GLASS SERVICE TILES (Packages + Mascot Welcome + Private Senders) -->
+      <!-- 3-COLUMN MINIMALIST FROSTED ACTION TILES (Exact visual grid of reference IMG_7523.png) -->
+      <div class="quick-glass-grid">
+        <button type="button" class="quick-glass-tile" id="btn-share-whatsapp">
+          <span class="tile-ico"><span class="svg-ico" data-ico="whatsapp"></span></span>
+          <span class="tile-title">Estado WA</span>
+        </button>
+        <button type="button" class="quick-glass-tile" id="btn-generate-story">
+          <span class="tile-ico"><span class="svg-ico" data-ico="imageCard"></span></span>
+          <span class="tile-title">Tarjeta QR</span>
+        </button>
+        <button type="button" class="quick-glass-tile" id="btn-hero-packages">
+          <span class="tile-ico"><span class="svg-ico" data-ico="wallet"></span></span>
+          <span class="tile-title">Paquetes</span>
+        </button>
+        <button type="button" class="quick-glass-tile" id="btn-copy-alias-link">
+          <span class="tile-ico"><span class="svg-ico" data-ico="copy"></span></span>
+          <span class="tile-title">Link Directo</span>
+        </button>
+        <button type="button" class="quick-glass-tile" id="btn-share-native">
+          <span class="tile-ico"><span class="svg-ico" data-ico="share"></span></span>
+          <span class="tile-title">Compartir</span>
+        </button>
+        <button type="button" class="quick-glass-tile" id="btn-hero-join">
+          <span class="tile-ico"><span class="svg-ico" data-ico="heart"></span></span>
+          <span class="tile-title">Mi Corazón</span>
+        </button>
+      </div>
+
+      <!-- COMPACT LOWER CARDS (Private Senders + Compact 2x2 Packages) -->
+      <section class="glass-card compact-card">
+        <div class="card-head-row">
+          <h2>Obsequios recibidos</h2>
+          <span class="glass-tag" id="gifts-privacy-badge">
+            <span class="svg-ico" data-ico="lock"></span>
+            <span>Solo dueño</span>
+          </span>
+        </div>
+        <div id="owner-recent-gifts-container"></div>
+      </section>
+
       <section class="glass-section-block">
         <div class="glass-section-head">
           <h2>Paquetes con Descuento</h2>
-          <button type="button" class="link-btn" id="btn-hero-packages">Ver los 20 regalos</button>
+          <button type="button" class="link-btn" id="btn-see-store-home">Ver tienda</button>
         </div>
         <div class="packages-grid" id="landing-packages-grid"></div>
       </section>
-
-      <div class="dual-glass-lower">
-        <section class="glass-card">
-          <div class="card-head-row">
-            <h2>Obsequios recibidos</h2>
-            <span class="glass-tag" id="gifts-privacy-badge">
-              <span class="svg-ico" data-ico="lock"></span>
-              <span>Solo dueño</span>
-            </span>
-          </div>
-          <div id="owner-recent-gifts-container"></div>
-        </section>
-
-        <section class="glass-card mascot-promo-card">
-          <img src="/assets/brand/mascot-logo.jpg" alt="Mascota oficial de Lati2" class="mascot-card-img">
-          <div>
-            <h3>Tu 1er regalo es gratis</h3>
-            <p class="muted-copy">Regístrate, comparte tu tarjeta con QR en Estados de WhatsApp y cuando toquen el enlace irán directo a tu perfil para regalarte.</p>
-            <button type="button" class="btn-rose btn-sm" id="btn-hero-join" style="margin-top:10px;">Crear mi corazón gratis</button>
-          </div>
-        </section>
-      </div>
     </section>
 
     <!-- VIEW 2: NATIONAL RANKING (100,000 CAPACITY) -->
