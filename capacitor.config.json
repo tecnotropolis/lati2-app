@@ -1,0 +1,15 @@
+{
+  "appId": "app.lati2.nacional",
+  "appName": "Lati2",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1600,
+      "backgroundColor": "#FFF9FA"
+    }
+  }
+}

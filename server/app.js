@@ -1,0 +1,1277 @@
+/**
+ * ============================================================================
+ * LATI2 — PROPIEDAD INTELECTUAL Y TITULARIDAD EXCLUSIVA
+ * ----------------------------------------------------------------------------
+ * Toda esta idea, código fuente, diseño, derechos de propiedad intelectual,
+ * derechos de autor y el 100% de sus ganancias e ingresos pertenecen de forma
+ * exclusiva a:
+ *   Marlon Julio Pérez Gómez — C.I. V-17.440.055 — Venezolano.
+ * Copyright (c) 2026 Marlon Julio Pérez Gómez. Todos los derechos reservados.
+ * ============================================================================
+ */
+require('dotenv').config();
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const multer = require('multer');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const config = require('./config');
+const {
+  db,
+  hashPassword,
+  verifyPassword,
+  generateSessionToken,
+  generateVerificationCode,
+  getAllSettings,
+  setSetting,
+  sanitizeUser,
+} = require('./db');
+const { sendPseudoEmail } = require('./mailer');
+const { getDriveStatus, backupSnapshotToDrive } = require('./driveBackup');
+const {
+  securityHeadersMiddleware,
+  intrusionShieldMiddleware,
+  startSecurityWatchdogs,
+  runSelfAudit,
+  logSecurityEvent,
+  getSecurityOverview,
+  getClientIp,
+} = require('./securitySentinel');
+const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcvRate');
+const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
+
+const app = express();
+app.disable('x-powered-by');
+app.use(securityHeadersMiddleware);
+app.use(express.json({ limit: '4mb' }));
+app.use(cookieParser());
+app.use(intrusionShieldMiddleware);
+
+const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, config.UPLOADS_DIR),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
+    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext) ? ext : '.jpg';
+    cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIMES.has(file.mimetype)) cb(null, true);
+    else cb(new Error('Solo se permiten imágenes JPG, PNG, WebP o GIF (máx. 5 MB).'));
+  },
+});
+
+function attachAuth(req, _res, next) {
+  const token = req.cookies?.latido_session || req.headers['x-session-token'];
+  req.user = null;
+  if (token) {
+    const row = db
+      .prepare(
+        `SELECT u.* FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token = ? AND s.expires_at > datetime('now')`
+      )
+      .get(token);
+    if (row) req.user = row;
+  }
+  next();
+}
+app.use(attachAuth);
+
+function requireAuth(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.user || !req.user.is_admin) {
+    return res.status(403).json({ error: 'Acceso reservado para administradores.' });
+  }
+  next();
+}
+
+function normalizeAlias(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9._-]/g, '');
+}
+
+function createSession(res, userId) {
+  const token = generateSessionToken();
+  const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
+    token,
+    userId,
+    expiresAt
+  );
+  res.cookie('latido_session', token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 30 * 24 * 3600 * 1000,
+  });
+  return token;
+}
+
+// Strict privacy helper: ONLY the owner of the heart (or admin) can see WHO sent gifts
+function buildProfilePayload(targetRow, viewerUser) {
+  const isOwner = Boolean(viewerUser && viewerUser.id === targetRow.id);
+  const canSeeGiftSenders = Boolean(isOwner || viewerUser?.is_admin);
+  const isFollowing = viewerUser
+    ? Boolean(
+        db
+          .prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?')
+          .get(viewerUser.id, targetRow.id)
+      )
+    : false;
+
+  const recentGifts = canSeeGiftSenders
+    ? db
+        .prepare('SELECT * FROM gift_transactions WHERE recipient_user_id = ? ORDER BY id DESC LIMIT 15')
+        .all(targetRow.id)
+    : [];
+
+  return {
+    ...sanitizeUser(targetRow, { includePrivate: isOwner }),
+    isOwner,
+    canSeeGiftSenders,
+    isFollowing,
+    recentGifts,
+  };
+}
+
+async function creditGiftsToRecipient({
+  senderUser,
+  senderName,
+  recipientId,
+  gift,
+  quantity,
+  message,
+  isAnonymous,
+  isFreeGift,
+  paymentId,
+}) {
+  const recipientBefore = db.prepare('SELECT * FROM users WHERE id = ?').get(recipientId);
+  if (!recipientBefore) throw new Error('Participante destino no encontrado.');
+
+  const qty = Math.max(1, Math.min(500, Number(quantity || 1)));
+  const newTotal = recipientBefore.gifts_received + qty;
+  const justEnteredRanking = !recipientBefore.is_ranked && newTotal >= config.BRAND.heartGoal;
+
+  db.prepare(
+    `UPDATE users
+     SET gifts_received = gifts_received + ?,
+         is_ranked = CASE WHEN gifts_received + ? >= ? THEN 1 ELSE is_ranked END,
+         ranked_at = CASE WHEN is_ranked = 0 AND gifts_received + ? >= ? THEN datetime('now') ELSE ranked_at END
+     WHERE id = ?`
+  ).run(qty, qty, config.BRAND.heartGoal, qty, config.BRAND.heartGoal, recipientId);
+
+  if (senderUser) {
+    db.prepare('UPDATE users SET gifts_sent = gifts_sent + ? WHERE id = ?').run(qty, senderUser.id);
+  }
+
+  const displaySender = isAnonymous
+    ? 'Admirador Secreto'
+    : senderName || senderUser?.display_name || 'Invitado Especial';
+  const senderAlias = isAnonymous ? 'anonimo' : senderUser?.alias || 'invitado';
+
+  const insertTx = db.prepare(`
+    INSERT INTO gift_transactions (
+      sender_user_id, sender_alias, sender_name, recipient_user_id,
+      gift_slug, gift_name, gift_emoji, message, is_anonymous, is_free_gift, payment_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  for (let i = 0; i < qty; i++) {
+    insertTx.run(
+      senderUser?.id || null,
+      senderAlias,
+      displaySender,
+      recipientId,
+      gift.slug,
+      gift.name,
+      gift.emoji,
+      i === 0 ? String(message || '').slice(0, 180) : '',
+      isAnonymous ? 1 : 0,
+      isFreeGift ? 1 : 0,
+      paymentId || null
+    );
+  }
+
+  const recipientAfter = db.prepare('SELECT * FROM users WHERE id = ?').get(recipientId);
+  const sanitized = sanitizeUser(recipientAfter);
+
+  await sendPseudoEmail({
+    to: recipientAfter.email,
+    subject: justEnteredRanking
+      ? `🏆 ¡Tu corazón se llenó! Entraste al Ranking Nacional (#${sanitized.rankPosition})`
+      : `${gift.emoji} Recibiste ${qty > 1 ? `${qty}x ` : ''}${gift.name} en tu corazón`,
+    preheader: `Solo tú puedes ver quién te envió este obsequio en ${getAllSettings().brandName}`,
+    bodyHtml: `
+      <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">
+        ${justEnteredRanking ? '¡Felicidades! Tu corazón alcanzó los 200 regalos' : '¡Nuevo obsequio en tu corazón!'}
+      </h2>
+      <p>Hola <strong>${recipientAfter.display_name}</strong> (@${recipientAfter.alias}),</p>
+      <p><strong>${displaySender}</strong> acaba de enviarte <strong>${qty} × ${gift.emoji} ${gift.name}</strong>${
+        isFreeGift ? ' (1er regalo de bienvenida gratis)' : ''
+      }.</p>
+      ${
+        message
+          ? `<blockquote style="margin:16px 0;padding:12px 16px;background:#FDF8F6;border-left:3px solid #E11D48;font-style:italic;">“${String(
+              message
+            )
+              .replace(/</g, '&lt;')
+              .slice(0, 180)}”</blockquote>`
+          : ''
+      }
+      <p>Tu corazón ahora suma <strong>${recipientAfter.gifts_received} / ${config.BRAND.heartGoal} regalos</strong> (${
+        sanitized.progressPct
+      }%).</p>
+      <p style="font-size:12.5px;color:#66585D;">🔒 Privacidad activa: únicamente tú puedes ver el nombre de quien te envía regalos.</p>
+    `,
+    textBody: `Hola ${recipientAfter.display_name}, ${displaySender} te envió ${qty}x ${gift.name}. Ahora tienes ${recipientAfter.gifts_received}/200 regalos.`,
+  });
+
+  return { recipient: sanitized, justEnteredRanking };
+}
+
+// ---------- BOOTSTRAP & CATALOG ----------
+app.get('/api/health', (_req, res) => {
+  const bcv = getCurrentBcvInfo();
+  res.json({
+    ok: true,
+    brand: config.BRAND.name,
+    bcvRate: bcv.rate,
+    bcvSource: bcv.source,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/bootstrap', (req, res) => {
+  const settings = getAllSettings();
+  const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY rowid ASC').all();
+  const stats = {
+    totalUsers: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
+    rankedUsers: db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_ranked = 1').get().c,
+    totalGiftsSent: db.prepare('SELECT COALESCE(SUM(gifts_received), 0) AS c FROM users').get().c,
+    maxCapacityUsers: config.BRAND.maxCapacityUsers,
+    heartGoal: config.BRAND.heartGoal,
+    giftPriceUsd: config.BRAND.giftPriceUsd,
+  };
+
+  const featuredAlias = normalizeAlias(req.query.alias);
+  let featuredRow = null;
+  if (featuredAlias) {
+    featuredRow = db.prepare('SELECT * FROM users WHERE alias = ?').get(featuredAlias);
+  }
+  if (!featuredRow && req.user) {
+    featuredRow = req.user;
+  }
+  if (!featuredRow) {
+    featuredRow =
+      db.prepare('SELECT * FROM users WHERE alias = ?').get('sofia_bqto') ||
+      db.prepare('SELECT * FROM users ORDER BY gifts_received DESC LIMIT 1').get();
+  }
+
+  res.json({
+    brand: {
+      ...config.BRAND,
+      name: settings.brandName,
+    },
+    packages: config.GIFT_PACKAGES,
+    securityPolicy: {
+      zeroStoredPaymentMethods: true,
+      privateGiftSenders: true,
+      autoAuditHours: 24,
+    },
+    settings: {
+      bcvRate: getCurrentBcvInfo().rate,
+      bcvInfo: getCurrentBcvInfo(),
+      pagoMovil: {
+        bank: settings.pagoMovilBank,
+        phone: settings.pagoMovilPhone,
+        documentId: settings.pagoMovilId,
+        holder: settings.pagoMovilHolder,
+      },
+      binance: {
+        trc20Address: settings.binanceTrc20,
+        bep20Address: settings.binanceBep20,
+        binancePayId: settings.binancePayId,
+      },
+      stripeEnabled: config.PAYMENTS.stripe.enabled,
+      mailFromAddress: settings.mailFromAddress,
+      mailFromName: settings.mailFromName,
+    },
+    stats,
+    gifts,
+    me: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null,
+    featuredProfile: featuredRow ? buildProfilePayload(featuredRow, req.user) : null,
+  });
+});
+
+// Live BCV Official Rate Sync Endpoint
+app.post('/api/bcv/sync', async (_req, res) => {
+  const info = await fetchLiveBcvRate();
+  res.json({ ok: true, bcvInfo: info });
+});
+
+// Direct Gift Deep-Link QR Code Generator (for 9:16 WhatsApp Status & RRSS cards)
+const QRCode = require('qrcode');
+app.get('/api/qr', async (req, res) => {
+  try {
+    const alias = normalizeAlias(req.query.alias || 'sofia_bqto');
+    const origin = `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers['x-forwarded-host'] || req.get('host')}`;
+    const targetUrl = `${origin}/u/${encodeURIComponent(alias)}?regalar=1`;
+    const pngBuffer = await QRCode.toBuffer(targetUrl, {
+      type: 'png',
+      width: 220,
+      margin: 1,
+      color: { dark: '#18181B', light: '#FFFFFF' },
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(pngBuffer);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- AUTH & REGISTRATION ----------
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const displayName = String(req.body.displayName || '').trim();
+    const alias = normalizeAlias(req.body.alias);
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const phone = String(req.body.phone || '').trim().replace(/\s+/g, '');
+    const city = String(req.body.city || 'Caracas').trim().slice(0, 60);
+    const password = String(req.body.password || '');
+    const acceptTerms = Boolean(req.body.acceptTerms);
+
+    if (!displayName || displayName.length < 2) {
+      return res.status(400).json({ error: 'Ingresa tu nombre o apodo (mínimo 2 caracteres).' });
+    }
+    if (!alias || alias.length < 3 || alias.length > 24) {
+      return res
+        .status(400)
+        .json({ error: 'Tu alias debe tener entre 3 y 24 caracteres (letras, números, punto o guion).' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Ingresa un correo electrónico válido.' });
+    }
+    if (!/^\+?[0-9-]{8,18}$/.test(phone)) {
+      return res.status(400).json({ error: 'Ingresa un número de teléfono válido (ej. +584121234567).' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Crea una contraseña de al menos 6 caracteres.' });
+    }
+    if (!acceptTerms) {
+      return res.status(400).json({ error: 'Debes confirmar que deseas unirte a la plataforma.' });
+    }
+
+    const totalUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+    if (totalUsers >= config.BRAND.maxCapacityUsers) {
+      return res.status(403).json({ error: 'Se alcanzó el límite de 100.000 participantes activos.' });
+    }
+
+    if (db.prepare('SELECT id FROM users WHERE alias = ?').get(alias)) {
+      return res.status(409).json({ error: `El alias @${alias} ya está ocupado.` });
+    }
+    if (db.prepare('SELECT id FROM users WHERE email = ?').get(email)) {
+      return res.status(409).json({ error: 'Ese correo electrónico ya está registrado.' });
+    }
+    if (db.prepare('SELECT id FROM users WHERE phone = ?').get(phone)) {
+      return res.status(409).json({ error: 'Ese número de teléfono ya está registrado.' });
+    }
+
+    const code = generateVerificationCode();
+    const passHash = hashPassword(password);
+
+    const result = db
+      .prepare(
+        `INSERT INTO users (
+          alias, display_name, email, phone, city, password_hash,
+          verified, verification_code, free_gift_available, gift_credits
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, 0)`
+      )
+      .run(alias, displayName, email, phone, city, passHash, code);
+
+    const userId = Number(result.lastInsertRowid);
+    createSession(res, userId);
+
+    const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    const brandName = getAllSettings().brandName;
+
+    const mailResult = await sendPseudoEmail({
+      to: email,
+      subject: `❤️ Confirma tu cuenta en ${brandName} y activa tu 1er Regalo Gratis`,
+      preheader: `Tu código de confirmación es ${code}`,
+      bodyHtml: `
+        <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">¡Bienvenido/a a ${brandName}!</h2>
+        <p>Hola <strong>${displayName}</strong>, tu alias público ya fue reservado: <strong>@${alias}</strong>.</p>
+        <p>Ingresa este código para confirmar tu cuenta y desbloquear tu <strong>primer regalo gratis</strong>:</p>
+        <div style="margin:20px 0;padding:16px;text-align:center;background:#FDF8F6;border:1px dashed #E11D48;border-radius:12px;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#9E1432;">
+          ${code}
+        </div>
+      `,
+      textBody: `Hola ${displayName} (@${alias}), tu código de confirmación en ${brandName} es: ${code}.`,
+    });
+
+    res.status(201).json({
+      user: sanitizeUser(userRow, { includePrivate: true }),
+      requiresConfirmation: true,
+      demoVerificationCode: mailResult.provider.includes('sandbox') ? code : undefined,
+      sentFrom: mailResult.from,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Error al registrar cuenta.' });
+  }
+});
+
+app.post('/api/auth/confirm', requireAuth, async (req, res) => {
+  const code = String(req.body.code || '').trim();
+  if (req.user.verified) {
+    return res.json({ user: sanitizeUser(req.user, { includePrivate: true }), confirmed: true });
+  }
+  if (!code || code !== req.user.verification_code) {
+    return res.status(400).json({ error: 'Código de confirmación incorrecto. Revisa tu buzón de notificaciones.' });
+  }
+
+  db.prepare("UPDATE users SET verified = 1, verification_code = '' WHERE id = ?").run(req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+
+  await sendPseudoEmail({
+    to: updated.email,
+    subject: `🎁 ¡Cuenta confirmada en ${getAllSettings().brandName}! Ya tienes tu 1er regalo gratis`,
+    preheader: 'Tu corazón está activo y tu enlace listo para WhatsApp',
+    bodyHtml: `
+      <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">¡Tu corazón ya está latiendo!</h2>
+      <p>Tu cuenta <strong>@${updated.alias}</strong> fue confirmada y protegida con éxito.</p>
+      <p><strong>Regalo de bienvenida activo:</strong> envía tu primer obsequio de San Valentín totalmente gratis a otro participante.</p>
+    `,
+    textBody: `Cuenta @${updated.alias} confirmada. Ya tienes tu primer regalo gratis activo.`,
+  });
+
+  res.json({ user: sanitizeUser(updated, { includePrivate: true }), confirmed: true });
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const identifier = String(req.body.identifier || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const cleanAlias = normalizeAlias(identifier);
+  const ip = getClientIp(req);
+
+  const user = db
+    .prepare('SELECT * FROM users WHERE lower(email) = ? OR alias = ? OR phone = ?')
+    .get(identifier, cleanAlias, identifier);
+
+  if (user && user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+    return res.status(423).json({
+      error: 'Cuenta bloqueada temporalmente (15 min) por múltiples intentos fallidos de acceso.',
+    });
+  }
+
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    if (user) {
+      const fails = Number(user.failed_logins || 0) + 1;
+      if (fails >= 5) {
+        const lockUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+        db.prepare('UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ?').run(lockUntil, user.id);
+        await logSecurityEvent({
+          severity: 'HIGH',
+          eventType: 'BRUTE_FORCE_LOCKOUT',
+          ipAddress: ip,
+          reqPath: '/api/auth/login',
+          detail: `5 intentos fallidos sobre la cuenta @${user.alias} desde IP ${ip}.`,
+          autoAction: 'Cuenta protegida y bloqueada automáticamente por 15 minutos',
+          notifyAdmin: true,
+        });
+      } else {
+        db.prepare('UPDATE users SET failed_logins = ? WHERE id = ?').run(fails, user.id);
+      }
+    }
+    return res.status(401).json({ error: 'Credenciales incorrectas. Verifica tu correo/alias y contraseña.' });
+  }
+
+  db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
+  createSession(res, user.id);
+  res.json({ user: sanitizeUser(user, { includePrivate: true }) });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = req.cookies?.latido_session;
+  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  res.clearCookie('latido_session');
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', (req, res) => {
+  res.json({ user: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null });
+});
+
+// ---------- PROFILES, AVATAR & 4-PHOTO GALLERY ----------
+app.get('/api/profiles/:alias', (req, res) => {
+  const alias = normalizeAlias(req.params.alias);
+  const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+  if (!user) return res.status(404).json({ error: 'Participante no encontrado.' });
+  res.json({ profile: buildProfilePayload(user, req.user) });
+});
+
+app.put('/api/profile/me', requireAuth, (req, res) => {
+  const displayName = String(req.body.displayName ?? req.user.display_name).trim().slice(0, 60);
+  const city = String(req.body.city ?? req.user.city).trim().slice(0, 60);
+  const bio = String(req.body.bio ?? req.user.bio).trim().slice(0, 220);
+  const newAlias = req.body.alias ? normalizeAlias(req.body.alias) : req.user.alias;
+
+  if (!displayName || displayName.length < 2) {
+    return res.status(400).json({ error: 'El nombre debe tener al menos 2 caracteres.' });
+  }
+  if (!newAlias || newAlias.length < 3 || newAlias.length > 24) {
+    return res.status(400).json({ error: 'Alias inválido (3 a 24 caracteres).' });
+  }
+  if (newAlias !== req.user.alias) {
+    const taken = db.prepare('SELECT id FROM users WHERE alias = ? AND id != ?').get(newAlias, req.user.id);
+    if (taken) return res.status(409).json({ error: `El alias @${newAlias} ya está en uso.` });
+  }
+
+  db.prepare('UPDATE users SET display_name = ?, city = ?, bio = ?, alias = ? WHERE id = ?').run(
+    displayName,
+    city,
+    bio,
+    newAlias,
+    req.user.id
+  );
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ user: sanitizeUser(updated, { includePrivate: true }) });
+});
+
+app.post('/api/profile/avatar', requireAuth, upload.single('photo'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Selecciona una imagen para tu foto de perfil.' });
+  const url = `/assets/uploads/${req.file.filename}`;
+  db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(url, req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ avatarUrl: url, user: sanitizeUser(updated, { includePrivate: true }) });
+});
+
+app.post('/api/profile/gallery', requireAuth, upload.single('photo'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Selecciona una foto para tu galería.' });
+  let gallery = [];
+  try {
+    gallery = JSON.parse(req.user.gallery_json || '[]');
+  } catch {
+    gallery = [];
+  }
+  if (gallery.length >= config.BRAND.maxGalleryPhotos) {
+    fs.rmSync(req.file.path, { force: true });
+    return res
+      .status(400)
+      .json({ error: `Tu galería admite un máximo de ${config.BRAND.maxGalleryPhotos} fotos.` });
+  }
+  const url = `/assets/uploads/${req.file.filename}`;
+  gallery.push(url);
+  db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ gallery, user: sanitizeUser(updated, { includePrivate: true }) });
+});
+
+app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
+  const idx = Number(req.params.index);
+  let gallery = [];
+  try {
+    gallery = JSON.parse(req.user.gallery_json || '[]');
+  } catch {
+    gallery = [];
+  }
+  if (!Number.isInteger(idx) || idx < 0 || idx >= gallery.length) {
+    return res.status(400).json({ error: 'Índice de foto inválido.' });
+  }
+  gallery.splice(idx, 1);
+  db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ gallery, user: sanitizeUser(updated, { includePrivate: true }) });
+});
+
+app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.params.alias));
+  if (!target) return res.status(404).json({ error: 'Participante no encontrado.' });
+  if (target.id === req.user.id) return res.status(400).json({ error: 'No puedes seguirte a ti mismo.' });
+
+  const existing = db
+    .prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?')
+    .get(req.user.id, target.id);
+
+  let following = false;
+  if (existing) {
+    db.prepare('DELETE FROM follows WHERE follower_id = ? AND following_id = ?').run(req.user.id, target.id);
+    db.prepare('UPDATE users SET followers_count = MAX(0, followers_count - 1) WHERE id = ?').run(target.id);
+  } else {
+    db.prepare('INSERT INTO follows (follower_id, following_id) VALUES (?, ?)').run(req.user.id, target.id);
+    db.prepare('UPDATE users SET followers_count = followers_count + 1 WHERE id = ?').run(target.id);
+    following = true;
+  }
+
+  const refreshed = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id);
+  res.json({ following, followersCount: refreshed.followers_count });
+});
+
+// ---------- NATIONAL RANKING (100K+ READY) ----------
+app.get('/api/ranking', (req, res) => {
+  const tab = req.query.tab === 'rising' ? 'rising' : 'ranked';
+  const q = String(req.query.q || '').trim().toLowerCase().replace(/^@+/, '');
+  const page = Math.max(1, Number(req.query.page || 1));
+  const limit = Math.min(50, Math.max(5, Number(req.query.limit || 20)));
+  const offset = (page - 1) * limit;
+
+  const isRankedFlag = tab === 'ranked' ? 1 : 0;
+  let rows = [];
+  let total = 0;
+
+  if (q) {
+    const like = `%${q}%`;
+    total = db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM users
+         WHERE is_ranked = ? AND (lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)`
+      )
+      .get(isRankedFlag, like, like, like).c;
+    rows = db
+      .prepare(
+        `SELECT * FROM users
+         WHERE is_ranked = ? AND (lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)
+         ORDER BY gifts_received DESC, followers_count DESC, id ASC
+         LIMIT ? OFFSET ?`
+      )
+      .all(isRankedFlag, like, like, like, limit, offset);
+  } else {
+    total = db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_ranked = ?').get(isRankedFlag).c;
+    rows = db
+      .prepare(
+        `SELECT * FROM users
+         WHERE is_ranked = ?
+         ORDER BY gifts_received DESC, followers_count DESC, id ASC
+         LIMIT ? OFFSET ?`
+      )
+      .all(isRankedFlag, limit, offset);
+  }
+
+  res.json({
+    tab,
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    items: rows.map((r) => sanitizeUser(r)),
+  });
+});
+
+// ---------- FIRST FREE GIFT ----------
+app.post('/api/gifts/send-free', requireAuth, async (req, res) => {
+  try {
+    if (!req.user.verified) {
+      return res.status(403).json({ error: 'Primero confirma tu cuenta con el código enviado a tu correo.' });
+    }
+    if (!req.user.free_gift_available) {
+      return res.status(400).json({ error: 'Ya usaste tu primer regalo gratis. Compra obsequios o un paquete con descuento.' });
+    }
+
+    const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
+    if (!recipient) return res.status(404).json({ error: 'No encontramos a ese participante.' });
+    if (recipient.id === req.user.id) {
+      return res.status(400).json({ error: 'Tu primer regalo gratis debe enviarse a otro participante.' });
+    }
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
+    if (!gift) return res.status(400).json({ error: 'Regalo no válido.' });
+
+    db.prepare('UPDATE users SET free_gift_available = 0 WHERE id = ?').run(req.user.id);
+
+    const credited = await creditGiftsToRecipient({
+      senderUser: req.user,
+      senderName: req.user.display_name,
+      recipientId: recipient.id,
+      gift,
+      quantity: 1,
+      message: String(req.body.message || '').trim().slice(0, 180),
+      isAnonymous: Boolean(req.body.isAnonymous),
+      isFreeGift: true,
+      paymentId: null,
+    });
+
+    const refreshedMe = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json({ ok: true, gift, me: sanitizeUser(refreshedMe, { includePrivate: true }), ...credited });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- SEND GIFT INSTANTLY USING PREPAID PACKAGE CREDITS ----------
+app.post('/api/gifts/send-with-credits', requireAuth, async (req, res) => {
+  try {
+    const qty = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
+    const currentCredits = Number(req.user.gift_credits || 0);
+    if (currentCredits < qty) {
+      return res.status(400).json({
+        error: `Tienes ${currentCredits} obsequios en tu saldo. Necesitas ${qty} (puedes recargar un paquete con hasta 20% OFF).`,
+      });
+    }
+
+    const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
+    if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
+    if (!gift) return res.status(400).json({ error: 'Regalo no válido.' });
+
+    db.prepare('UPDATE users SET gift_credits = gift_credits - ? WHERE id = ?').run(qty, req.user.id);
+
+    const credited = await creditGiftsToRecipient({
+      senderUser: req.user,
+      senderName: req.user.display_name,
+      recipientId: recipient.id,
+      gift,
+      quantity: qty,
+      message: String(req.body.message || '').trim().slice(0, 180),
+      isAnonymous: Boolean(req.body.isAnonymous),
+      isFreeGift: false,
+      paymentId: null,
+    });
+
+    const refreshedMe = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json({ ok: true, gift, usedCredits: qty, me: sanitizeUser(refreshedMe, { includePrivate: true }), ...credited });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- BUY DISCOUNTED GIFT PACKAGES (10 / 20 / 50 / 100) ----------
+app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async (req, res) => {
+  try {
+    const pkgSlug = String(req.body.packageSlug || '');
+    const pkg = config.GIFT_PACKAGES.find((p) => p.slug === pkgSlug);
+    if (!pkg) return res.status(400).json({ error: 'Paquete de obsequios no válido.' });
+
+    const method = String(req.body.method || '');
+    const network = String(req.body.network || '').trim();
+    const referenceCode = String(req.body.referenceCode || '').trim().slice(0, 120);
+    const instantSandbox = req.body.instantSandbox === true || req.body.instantSandbox === 'true';
+
+    if (!['pago_movil', 'card_usd', 'binance_usdt'].includes(method)) {
+      return res.status(400).json({ error: 'Selecciona un método de pago válido.' });
+    }
+    if (method === 'pago_movil' && referenceCode.length < 4) {
+      return res.status(400).json({ error: 'Ingresa la referencia de tu Pago Móvil.' });
+    }
+    if (method === 'binance_usdt' && referenceCode.length < 4) {
+      return res.status(400).json({ error: 'Ingresa el TxID o referencia de tu transferencia USDT.' });
+    }
+
+    const exchangeRate = getCurrentBcvInfo().rate;
+    const amountUsd = pkg.priceUsd;
+    const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
+    const orderCode = `PKG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const receiptUrl = req.file ? `/assets/uploads/${req.file.filename}` : '';
+    const safeRef = method === 'card_usd' ? 'CARD-ONETIME-NO-STORE' : referenceCode;
+
+    const insertedPkg = db.prepare(
+      `INSERT INTO payments (
+        order_code, order_type, package_slug, user_id, payer_email, recipient_user_id,
+        gift_slug, quantity, amount_usd, amount_bs, exchange_rate, method, network,
+        reference_code, receipt_url, status, verified_at
+      ) VALUES (?, 'package', ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)`
+    ).run(
+      orderCode,
+      pkg.slug,
+      req.user.id,
+      req.user.email,
+      req.user.id,
+      pkg.credits,
+      amountUsd,
+      amountBs,
+      exchangeRate,
+      method,
+      network || (method === 'card_usd' ? 'ONETIME_CARD_USD' : method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'TRC20'),
+      safeRef,
+      receiptUrl
+    );
+
+    const paymentId = Number(insertedPkg.lastInsertRowid);
+    const agentResult = await runPaymentVerificationAgent({
+      paymentId,
+      orderCode,
+      method,
+      network: network || 'TRC20',
+      referenceCode: safeRef,
+      expectedUsd: amountUsd,
+      expectedBs: amountBs,
+      receiptAbsPath: req.file?.path || '',
+      instantSandbox,
+    });
+
+    const autoApprove = Boolean(agentResult.autoApprove);
+    const status = autoApprove ? 'approved' : 'pending';
+
+    if (autoApprove) {
+      db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(paymentId);
+      db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(pkg.credits, req.user.id);
+    }
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+
+    await sendPseudoEmail({
+      to: req.user.email,
+      subject: autoApprove
+        ? `💎 ¡${pkg.name} acreditado! +${pkg.credits} obsequios en tu saldo`
+        : `⏳ Orden ${orderCode} (${pkg.name}) en verificación IA`,
+      preheader: `Ahorraste ${pkg.discountPct}% ($${pkg.savingsUsd.toFixed(2)} USD)`,
+      bodyHtml: `
+        <h2 style="margin:0 0 12px;color:#E11D48;font-family:sans-serif;">${pkg.name} (${pkg.credits} obsequios)</h2>
+        <p><strong>Orden:</strong> ${orderCode}</p>
+        <p><strong>Descuento aplicado:</strong> ${pkg.discountPct}% OFF (ahorraste $${pkg.savingsUsd.toFixed(2)} USD)</p>
+        <p><strong>Total:</strong> $${amountUsd.toFixed(2)} USD ${method === 'pago_movil' ? `(Bs. ${amountBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} a tasa BCV ${exchangeRate.toFixed(2)})` : ''}</p>
+        <p><strong>Dictamen Agente IA:</strong> ${agentResult.reasoning}</p>
+        <p><strong>Saldo actual disponible:</strong> ${updatedUser.gift_credits} obsequios.</p>
+        <p style="font-size:12px;color:#66585D;">🔒 Pago único seguro: Lati2 no guarda tarjetas ni métodos de pago.</p>
+      `,
+      textBody: `Orden ${orderCode}: ${pkg.name} (+${pkg.credits} obsequios). Estado: ${status}. ${agentResult.reasoning}`,
+    });
+
+    res.status(201).json({
+      ok: true,
+      orderCode,
+      status,
+      package: pkg,
+      amountUsd,
+      amountBs,
+      exchangeRate,
+      paymentStored: false,
+      agentVerdict: agentResult,
+      me: sanitizeUser(updatedUser, { includePrivate: true }),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- DIRECT GIFT CHECKOUT (ONE-TIME PAYMENT + AI AGENT VERIFIER) ----------
+app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) => {
+  try {
+    const recipientAlias = normalizeAlias(req.body.recipientAlias);
+    const giftSlug = String(req.body.giftSlug || '');
+    const quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
+    const method = String(req.body.method || '');
+    const network = String(req.body.network || '').trim();
+    const referenceCode = String(req.body.referenceCode || '').trim().slice(0, 120);
+    const senderName = String(req.body.senderName || req.user?.display_name || '').trim().slice(0, 60);
+    const payerEmail = String(req.body.payerEmail || req.user?.email || '').trim().toLowerCase();
+    const message = String(req.body.message || '').trim().slice(0, 180);
+    const isAnonymous = req.body.isAnonymous === true || req.body.isAnonymous === 'true';
+    const instantSandbox = req.body.instantSandbox === true || req.body.instantSandbox === 'true';
+
+    if (!['pago_movil', 'card_usd', 'binance_usdt'].includes(method)) {
+      return res.status(400).json({ error: 'Selecciona un método de pago válido.' });
+    }
+
+    const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(recipientAlias);
+    if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(giftSlug);
+    if (!gift) return res.status(400).json({ error: 'Regalo no encontrado.' });
+
+    const amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
+    const exchangeRate = getCurrentBcvInfo().rate;
+    const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
+
+    if (method === 'pago_movil' && referenceCode.length < 4) {
+      return res.status(400).json({ error: 'Ingresa el número de referencia de tu Pago Móvil.' });
+    }
+    if (method === 'binance_usdt' && referenceCode.length < 4) {
+      return res.status(400).json({ error: 'Ingresa el hash TxID de tu transferencia USDT.' });
+    }
+    if (method === 'card_usd' && String(req.body.cardConfirmed || '') !== '1') {
+      return res.status(400).json({ error: 'Completa los datos de tu tarjeta en dólares para este pago único.' });
+    }
+
+    const orderCode = `LAT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const receiptUrl = req.file ? `/assets/uploads/${req.file.filename}` : '';
+    const safeReference = method === 'card_usd' ? 'CARD-ONETIME-NO-STORE' : referenceCode;
+
+    const insertPay = db
+      .prepare(
+        `INSERT INTO payments (
+          order_code, order_type, user_id, payer_email, recipient_user_id, gift_slug, quantity,
+          amount_usd, amount_bs, exchange_rate, method, network, reference_code,
+          receipt_url, message, is_anonymous, status, verified_at
+        ) VALUES (?, 'gift', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)`
+      )
+      .run(
+        orderCode,
+        req.user?.id || null,
+        payerEmail,
+        recipient.id,
+        gift.slug,
+        quantity,
+        amountUsd,
+        amountBs,
+        exchangeRate,
+        method,
+        network || (method === 'card_usd' ? 'ONETIME_CARD_USD' : method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'TRC20'),
+        safeReference,
+        receiptUrl,
+        message,
+        isAnonymous ? 1 : 0
+      );
+
+    const paymentId = Number(insertPay.lastInsertRowid);
+    const agentResult = await runPaymentVerificationAgent({
+      paymentId,
+      orderCode,
+      method,
+      network: network || 'TRC20',
+      referenceCode: safeReference,
+      expectedUsd: amountUsd,
+      expectedBs: amountBs,
+      receiptAbsPath: req.file?.path || '',
+      instantSandbox,
+    });
+
+    const autoApprove = Boolean(agentResult.autoApprove);
+    const status = autoApprove ? 'approved' : 'pending';
+    let credited = null;
+
+    if (autoApprove) {
+      db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(paymentId);
+      credited = await creditGiftsToRecipient({
+        senderUser: req.user,
+        senderName: senderName || 'Admirador',
+        recipientId: recipient.id,
+        gift,
+        quantity,
+        message,
+        isAnonymous,
+        isFreeGift: false,
+        paymentId,
+      });
+    }
+
+    if (payerEmail) {
+      await sendPseudoEmail({
+        to: payerEmail,
+        subject: autoApprove
+          ? `✅ Recibo #${orderCode} — Tu obsequio llegó a @${recipient.alias}`
+          : `⏳ Recibo #${orderCode} en verificación IA`,
+        preheader: `${quantity}x ${gift.name} por $${amountUsd.toFixed(2)} USD`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:sans-serif;color:#E11D48;">Comprobante ${orderCode}</h2>
+          <p><strong>Obsequio:</strong> ${quantity} × ${gift.name} para <strong>@${recipient.alias}</strong></p>
+          <p><strong>Total:</strong> $${amountUsd.toFixed(2)} USD ${method === 'pago_movil' ? `(Bs. ${amountBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} a tasa BCV ${exchangeRate.toFixed(2)})` : ''}</p>
+          <p><strong>Agente Verificador IA:</strong> ${agentResult.reasoning}</p>
+          <p style="font-size:12px;color:#66585D;">🔒 Pago único seguro: ningún dato de tarjeta fue guardado.</p>
+        `,
+        textBody: `Orden ${orderCode}: ${quantity}x ${gift.name} para @${recipient.alias}. Estado: ${status}. ${agentResult.reasoning}`,
+      });
+    }
+
+    res.status(201).json({
+      ok: true,
+      orderCode,
+      status,
+      amountUsd,
+      amountBs,
+      exchangeRate,
+      method,
+      paymentStored: false,
+      agentVerdict: agentResult,
+      credited,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Error procesando el pago.' });
+  }
+});
+
+// ---------- REAL-TIME BANK CREDIT WEBHOOK (SAFE AUTO-APPROVAL WITHOUT BANK PASSWORD) ----------
+app.post('/api/agent/bank-notification', async (req, res) => {
+  try {
+    const secret = process.env.BANK_WEBHOOK_SECRET || '';
+    const provided = req.headers['x-bank-webhook-secret'] || '';
+    const isAuthedAdmin = Boolean(req.user?.is_admin);
+    if (!isAuthedAdmin && (!secret || provided !== secret)) {
+      return res.status(403).json({ error: 'Webhook no autorizado. Configura BANK_WEBHOOK_SECRET o inicia sesión como Admin.' });
+    }
+
+    const bank = String(req.body.bank || 'Pago Móvil').trim().slice(0, 60);
+    const referenceCode = String(req.body.referenceCode || '').replace(/\D/g, '').slice(0, 30);
+    const amountBs = Number(req.body.amountBs || 0);
+    const senderPhone = String(req.body.senderPhone || '').trim().slice(0, 24);
+    const rawText = String(req.body.rawText || '').slice(0, 500);
+
+    if (referenceCode.length < 4 || !Number.isFinite(amountBs) || amountBs <= 0) {
+      return res.status(400).json({ error: 'Se requiere referenceCode (mín. 4 dígitos) y amountBs válido.' });
+    }
+
+    const ins = db
+      .prepare('INSERT INTO bank_credit_inbox (bank, reference_code, amount_bs, sender_phone, raw_text) VALUES (?, ?, ?, ?, ?)')
+      .run(bank, referenceCode, amountBs, senderPhone, rawText);
+    const inboxId = Number(ins.lastInsertRowid);
+
+    // Automatically match any pending Pago Móvil order with same reference suffix & BCV amount
+    const last4 = referenceCode.slice(-4);
+    const pending = db
+      .prepare(
+        `SELECT * FROM payments
+         WHERE method = 'pago_movil' AND status = 'pending'
+           AND (reference_code = ? OR reference_code LIKE ?)
+         ORDER BY id DESC LIMIT 5`
+      )
+      .all(referenceCode, `%${last4}`);
+
+    let matchedOrder = null;
+    for (const p of pending) {
+      const diff = Math.abs(Number(p.amount_bs) - amountBs);
+      if (diff <= Math.max(5, Number(p.amount_bs) * 0.015)) {
+        db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(p.id);
+        db.prepare('UPDATE bank_credit_inbox SET matched_payment_id = ? WHERE id = ?').run(p.id, inboxId);
+
+        if (p.order_type === 'package') {
+          db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(p.quantity, p.user_id);
+        } else {
+          const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(p.gift_slug);
+          const senderUser = p.user_id ? db.prepare('SELECT * FROM users WHERE id = ?').get(p.user_id) : null;
+          if (gift) {
+            await creditGiftsToRecipient({
+              senderUser,
+              senderName: senderUser?.display_name || 'Participante Verificado',
+              recipientId: p.recipient_user_id,
+              gift,
+              quantity: p.quantity,
+              message: p.message,
+              isAnonymous: Boolean(p.is_anonymous),
+              isFreeGift: false,
+              paymentId: p.id,
+            });
+          }
+        }
+        matchedOrder = p.order_code;
+        break;
+      }
+    }
+
+    res.status(201).json({
+      ok: true,
+      inboxId,
+      autoMatchedOrder: matchedOrder,
+      message: matchedOrder
+        ? `¡Abono bancario verificado y orden ${matchedOrder} aprobada automáticamente!`
+        : 'Abono bancario registrado en el Agente IA; se acreditará apenas el usuario registre su referencia.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- PSEUDO-EMAIL OUTBOX ----------
+app.get('/api/emails/outbox', (req, res) => {
+  let rows = [];
+  if (req.user?.is_admin) {
+    rows = db.prepare('SELECT * FROM emails_log ORDER BY id DESC LIMIT 35').all();
+  } else if (req.user) {
+    rows = db
+      .prepare('SELECT * FROM emails_log WHERE lower(to_address) = ? ORDER BY id DESC LIMIT 20')
+      .all(req.user.email.toLowerCase());
+  } else {
+    rows = db
+      .prepare('SELECT id, from_address, subject, provider, status, created_at, text_body FROM emails_log ORDER BY id DESC LIMIT 6')
+      .all();
+  }
+  res.json({ emails: rows });
+});
+
+// ---------- ADMIN: PAYMENTS, AI AGENT, SECURITY SENTINEL, 24H AUDIT & DRIVE BACKUP ----------
+app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
+  const payments = db
+    .prepare(
+      `SELECT p.*, u.alias AS recipient_alias, u.display_name AS recipient_name,
+              COALESCE(g.name, p.package_slug) AS item_name
+       FROM payments p
+       LEFT JOIN users u ON u.id = p.recipient_user_id
+       LEFT JOIN gifts_catalog g ON g.slug = p.gift_slug
+       ORDER BY CASE WHEN p.status = 'pending' THEN 0 ELSE 1 END, p.id DESC
+       LIMIT 50`
+    )
+    .all();
+
+  const totals = db
+    .prepare(
+      `SELECT
+        COUNT(*) AS total_orders,
+        COALESCE(SUM(CASE WHEN status = 'approved' THEN amount_usd ELSE 0 END), 0) AS revenue_usd,
+        COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_count
+       FROM payments`
+    )
+    .get();
+
+  const drive = await getDriveStatus();
+  const security = getSecurityOverview();
+  const paymentAgent = getAgentDashboardData();
+  const bcvInfo = getCurrentBcvInfo();
+
+  res.json({ settings: getAllSettings(), bcvInfo, totals, payments, drive, security, paymentAgent });
+});
+
+app.post('/api/admin/payments/:id/approve', requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+    if (!payment || payment.status !== 'pending') {
+      return res.status(400).json({ error: 'Orden no disponible para aprobación.' });
+    }
+
+    db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(id);
+
+    if (payment.order_type === 'package') {
+      db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(payment.quantity, payment.user_id);
+      return res.json({ ok: true, orderType: 'package', creditsAdded: payment.quantity });
+    }
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(payment.gift_slug);
+    const senderUser = payment.user_id ? db.prepare('SELECT * FROM users WHERE id = ?').get(payment.user_id) : null;
+    const credited = await creditGiftsToRecipient({
+      senderUser,
+      senderName: senderUser?.display_name || 'Participante Verificado',
+      recipientId: payment.recipient_user_id,
+      gift,
+      quantity: payment.quantity,
+      message: payment.message,
+      isAnonymous: Boolean(payment.is_anonymous),
+      isFreeGift: false,
+      paymentId: payment.id,
+    });
+    res.json({ ok: true, orderType: 'gift', credited });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/payments/:id/reject', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+  if (!payment || payment.status !== 'pending') {
+    return res.status(400).json({ error: 'Orden no disponible para rechazo.' });
+  }
+  db.prepare("UPDATE payments SET status = 'rejected', verified_at = datetime('now') WHERE id = ?").run(id);
+  res.json({ ok: true });
+});
+
+app.put('/api/admin/settings', requireAdmin, (req, res) => {
+  const map = {
+    brandName: 'brand_name',
+    bcvRate: 'bcv_rate',
+    pagoMovilBank: 'pago_movil_bank',
+    pagoMovilPhone: 'pago_movil_phone',
+    pagoMovilId: 'pago_movil_id',
+    pagoMovilHolder: 'pago_movil_holder',
+    binancePayId: 'binance_pay_id',
+    binanceTrc20: 'binance_trc20',
+    binanceBep20: 'binance_bep20',
+    mailFromName: 'mail_from_name',
+    mailFromAddress: 'mail_from_address',
+  };
+  for (const [bodyKey, dbKey] of Object.entries(map)) {
+    if (req.body[bodyKey] !== undefined) {
+      setSetting(dbKey, String(req.body[bodyKey]).trim());
+    }
+  }
+  res.json({ ok: true, settings: getAllSettings() });
+});
+
+app.post('/api/admin/security/audit', requireAdmin, async (_req, res) => {
+  try {
+    const report = await runSelfAudit('manual_admin');
+    res.json({ ok: true, report, security: getSecurityOverview() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/security/test-alert', requireAdmin, async (req, res) => {
+  try {
+    await logSecurityEvent({
+      severity: 'HIGH',
+      eventType: 'SENTINEL_DRILL_TEST',
+      ipAddress: getClientIp(req),
+      reqPath: '/api/admin/security/test-alert',
+      detail: 'Simulación controlada de alerta del Centinela anti-hackeo e integridad de código.',
+      autoAction: 'Notificación de alerta enviada al buzón oficial del administrador',
+      notifyAdmin: true,
+    });
+    res.json({ ok: true, security: getSecurityOverview() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/drive-backup', requireAdmin, async (_req, res) => {
+  try {
+    const result = await backupSnapshotToDrive();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Static assets & Shareable /u/:alias OpenGraph route
+const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
+app.use(express.static(PUBLIC_DIR));
+
+app.get('/u/:alias', (req, res) => {
+  const alias = normalizeAlias(req.params.alias);
+  const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+  const indexPath = path.join(PUBLIC_DIR, 'index.html');
+  let html = fs.readFileSync(indexPath, 'utf8');
+
+  if (user) {
+    const settings = getAllSettings();
+    const s = sanitizeUser(user);
+    const title = `❤️ Llena el corazón de ${s.displayName} (@${s.alias}) — ${settings.brandName}`;
+    const desc = s.isRanked
+      ? `¡En el Ranking Nacional #${s.rankPosition} con ${s.giftsReceived} regalos! Envíale un obsequio de San Valentín.`
+      : `Lleva ${s.giftsReceived} de 200 regalos para entrar al Ranking Nacional. ¡Ayúdalo en ${settings.brandName}!`;
+    html = html
+      .replace(/<title>.*?<\/title>/, `<title>${title.replace(/</g, '&lt;')}</title>`)
+      .replace(
+        /<meta property="og:title" content="[^"]*">/,
+        `<meta property="og:title" content="${title.replace(/"/g, '&quot;')}">`
+      )
+      .replace(
+        /<meta property="og:description" content="[^"]*">/,
+        `<meta property="og:description" content="${desc.replace(/"/g, '&quot;')}">`
+      );
+  }
+  res.send(html);
+});
+
+app.use((req, res, next) => {
+  if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+    return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  }
+  next();
+});
+
+app.use((err, _req, res, _next) => {
+  res.status(400).json({ error: err.message || 'Solicitud inválida.' });
+});
+
+startBcvAutoSync();
+startSecurityWatchdogs();
+
+app.listen(config.PORT, '0.0.0.0', () => {
+  console.log(`❤️  ${config.BRAND.name} corriendo con Centinela de Seguridad en http://localhost:${config.PORT}`);
+});

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: lati2-app
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server/app.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BRAND_NAME
+        value: Lati2
+      - key: BCV_RATE
+        value: "948.9664"

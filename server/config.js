@@ -1,0 +1,120 @@
+/**
+ * ============================================================================
+ * LATI2 — PROPIEDAD INTELECTUAL Y TITULARIDAD EXCLUSIVA
+ * ----------------------------------------------------------------------------
+ * Toda esta idea, código fuente, diseño, derechos de propiedad intelectual,
+ * derechos de autor y el 100% de sus ganancias e ingresos pertenecen de forma
+ * exclusiva a:
+ *   Marlon Julio Pérez Gómez — C.I. V-17.440.055 — Venezolano.
+ * Copyright (c) 2026 Marlon Julio Pérez Gómez. Todos los derechos reservados.
+ * ============================================================================
+ */
+const path = require('path');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+const GIFT_PACKAGES = [
+  {
+    slug: 'pack-10',
+    name: 'Pack Chispa',
+    credits: 10,
+    discountPct: 5,
+    regularUsd: 9.9,
+    priceUsd: 9.4,
+    savingsUsd: 0.5,
+    badge: '5% OFF',
+    tagline: 'Ideal para empezar a impulsar corazones sin pagar uno por uno.',
+  },
+  {
+    slug: 'pack-20',
+    name: 'Pack Romance',
+    credits: 20,
+    discountPct: 10,
+    regularUsd: 19.8,
+    priceUsd: 17.82,
+    savingsUsd: 1.98,
+    badge: '10% OFF',
+    tagline: 'Tu saldo listo para regalar durante todo San Valentín.',
+  },
+  {
+    slug: 'pack-50',
+    name: 'Pack Estelar',
+    credits: 50,
+    discountPct: 15,
+    regularUsd: 49.5,
+    priceUsd: 42.08,
+    savingsUsd: 7.42,
+    badge: '15% OFF · Popular',
+    tagline: 'Ahorra $7,42 USD y sube rápidamente a tu favorito al Ranking.',
+  },
+  {
+    slug: 'pack-100',
+    name: 'Pack Corona VIP',
+    credits: 100,
+    discountPct: 20,
+    regularUsd: 99.0,
+    priceUsd: 79.2,
+    savingsUsd: 19.8,
+    badge: '20% OFF · Mejor valor',
+    tagline: 'Máximo descuento: 100 obsequios listos para enviar al instante.',
+  },
+];
+
+module.exports = {
+  ROOT_DIR,
+  PORT: Number(process.env.PORT || 3000),
+  APP_URL: process.env.APP_URL || 'http://localhost:3000',
+  DB_PATH: process.env.DB_PATH || path.join(ROOT_DIR, 'server', 'latido.sqlite'),
+  UPLOADS_DIR: path.join(ROOT_DIR, 'public', 'assets', 'uploads'),
+
+  BRAND: {
+    name: process.env.BRAND_NAME || 'Lati2',
+    tagline: 'Ranking Nacional del Corazón',
+    country: 'Venezuela',
+    heartGoal: 200,
+    giftPriceUsd: 0.99,
+    maxGalleryPhotos: 4,
+    maxCapacityUsers: 100000,
+  },
+
+  GIFT_PACKAGES,
+
+  PAYMENTS: {
+    defaultBcvRate: Number(process.env.BCV_RATE || 948.9664),
+    pagoMovil: {
+      bank: process.env.PAGO_MOVIL_BANK || 'Banco de Venezuela (0102)',
+      phone: process.env.PAGO_MOVIL_PHONE || '0412-555-0199',
+      documentId: process.env.PAGO_MOVIL_ID || 'V-18456789',
+      holder: process.env.PAGO_MOVIL_HOLDER || 'Cuenta Personal Verificada',
+    },
+    binance: {
+      // On-chain USDT deposit addresses never expose your Binance username or personal name
+      trc20Address: process.env.BINANCE_TRC20 || 'TX9kLati2USDT8wQp2nVzR7mK4xJ9vP3sH',
+      bep20Address: process.env.BINANCE_BEP20 || '0x71C9Lati2USDT4B2e8A91c5F30dE7a2C8941',
+      binancePayId: process.env.BINANCE_PAY_ID || '',
+    },
+    stripe: {
+      enabled: Boolean(process.env.STRIPE_SECRET_KEY),
+      secretKey: process.env.STRIPE_SECRET_KEY || '',
+      publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '',
+    },
+  },
+
+  MAIL: {
+    fromName: process.env.MAIL_FROM_NAME || 'Lati2 Notificaciones',
+    fromAddress: process.env.MAIL_FROM_ADDRESS || 'notificaciones@lati2.app',
+    securityFromAddress: process.env.SECURITY_FROM_ADDRESS || 'seguridad@lati2.app',
+    adminAlertEmail: process.env.ADMIN_ALERT_EMAIL || 'admin@latido.app',
+    replyTo: process.env.MAIL_REPLY_TO || 'no-responder@lati2.app',
+    resendApiKey: process.env.RESEND_API_KEY || '',
+    smtpHost: process.env.SMTP_HOST || '',
+    smtpPort: Number(process.env.SMTP_PORT || 587),
+    smtpUser: process.env.SMTP_USER || '',
+    smtpPass: process.env.SMTP_PASS || '',
+  },
+
+  DRIVE: {
+    folderName: process.env.DRIVE_BACKUP_FOLDER || 'Lati2_Backups',
+    cliPath: '/opt/antigravity/bin/gdrive',
+  },
+};

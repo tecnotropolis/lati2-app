@@ -1,0 +1,26 @@
+{
+  "name": "lati2-app",
+  "version": "2.0.0",
+  "description": "Lati2 — App Web y Móvil (PWA + Android/iOS) de fama y Ranking Nacional del Corazón con obsequios de San Valentín, paquetes con descuento y Centinela de Seguridad 24h",
+  "author": "Marlon Julio Pérez Gómez <C.I. V-17.440.055, Venezolano>",
+  "copyright": "Copyright (c) 2026 Marlon Julio Pérez Gómez (C.I. V-17.440.055, Venezolano). Toda idea, código, propiedad intelectual y 100% de las ganancias pertenecen exclusivamente a su titular.",
+  "license": "PROPRIETARY — ALL RIGHTS RESERVED",
+  "private": true,
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "server/app.js",
+  "scripts": {
+    "start": "node server/app.js",
+    "dev": "node --watch server/app.js"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "multer": "^2.1.1",
+    "nodemailer": "^8.0.5",
+    "qrcode": "^1.5.4"
+  }
+}

@@ -1,0 +1,823 @@
+<!doctype html>
+<!--
+  LATI2 — Propiedad Intelectual, Idea, Código y 100% de las Ganancias
+  Titular exclusivo: Marlon Julio Pérez Gómez | C.I. V-17.440.055 | Venezolano
+  Copyright (c) 2026 Marlon Julio Pérez Gómez. Todos los derechos reservados.
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lati2 — Llena tu Corazón y Conquista el Ranking Nacional</title>
+  <meta name="description" content="Recibe 200 regalos de San Valentín, llena tu corazón, comparte tu tarjeta en Estados de WhatsApp y conquista el Ranking Nacional en Lati2.">
+  <meta name="theme-color" content="#E9C8E4">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lati2 — Ranking Nacional del Corazón">
+  <meta property="og:description" content="Toca para ir directo al perfil y enviar un regalo de San Valentín en Lati2.">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/brand/mascot-icon.jpg" type="image/jpeg">
+  <link rel="apple-touch-icon" href="/assets/brand/mascot-icon.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Ethereal Pastel Aurora Glass Wallpaper Layer -->
+  <div class="aurora-backdrop" aria-hidden="true"></div>
+
+  <!-- Top Greeting & Quick Utility Row (Inspired by Liquid Glass Reference) -->
+  <header class="glass-top-header">
+    <div class="glass-header-inner">
+      <a href="/" class="greeting-brand" id="nav-brand">
+        <img src="/assets/brand/mascot-icon.jpg" alt="Mascota Lati2" class="mascot-avatar-sm" width="46" height="46">
+        <div class="greeting-text">
+          <strong id="header-greeting-name">Hola, Bienvenido</strong>
+          <span>Bienvenido a <em id="brand-name-text">Lati2.</em></span>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" class="glass-chip bcv-chip" id="btn-sync-bcv" title="Tasa oficial Banco Central de Venezuela (clic para actualizar)">
+          <span class="bcv-dot" aria-hidden="true"></span>
+          <span id="header-bcv-label">BCV Bs. 948,97</span>
+        </button>
+        <button type="button" class="glass-chip credits-pill" id="btn-header-credits" hidden title="Tu saldo de obsequios">
+          <span class="svg-ico" data-ico="wallet"></span>
+          <strong id="header-credits-count">0</strong>
+        </button>
+        <button type="button" class="glass-circle-btn" id="btn-open-outbox" title="Notificaciones (Seudo-correo)" aria-label="Abrir notificaciones">
+          <span class="svg-ico" data-ico="mail"></span>
+        </button>
+        <button type="button" class="btn-rose btn-sm" id="btn-header-auth">Unirme</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Active Welcome / Free Gift Strip -->
+  <div class="status-ribbon" id="status-ribbon" hidden></div>
+
+  <main class="main-shell">
+    <!-- VIEW 1: LIQUID GLASS HOME & PROFILE HEART -->
+    <section id="view-heart" class="view-section is-active" aria-labelledby="heart-page-title">
+      <!-- Frosted Search Bar Row (Just like reference) -->
+      <div class="glass-search-row">
+        <form class="glass-search-pill" id="home-search-form" role="search">
+          <span class="svg-ico search-ico" data-ico="heart"></span>
+          <label for="home-search-input" class="visually-hidden">Buscar @alias o participante</label>
+          <input type="search" id="home-search-input" placeholder="Buscar @alias, nombre o ciudad..." enterkeyhint="search">
+        </form>
+        <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Ir al Ranking Nacional" aria-label="Ir al Ranking Nacional">
+          <span class="svg-ico" data-ico="trophy"></span>
+        </button>
+      </div>
+
+      <!-- Quick Heart Switcher Pills -->
+      <div class="spotlight-chips" id="spotlight-chips"></div>
+
+      <!-- 2-Column Frosted Glass Summary Cards (Inspired by Nutrition / Workout glass tiles) -->
+      <div class="dual-glass-metrics">
+        <div class="glass-metric-tile">
+          <div class="metric-tile-top">
+            <span class="glass-mini-ico"><span class="svg-ico" data-ico="gift"></span></span>
+            <span>Progreso del Corazón</span>
+          </div>
+          <strong id="owner-stat-gifts">198 / 200</strong>
+          <small id="metric-gifts-sub">Faltan 2 regalos para el Ranking</small>
+        </div>
+        <div class="glass-metric-tile">
+          <div class="metric-tile-top">
+            <span class="glass-mini-ico"><span class="svg-ico" data-ico="crown"></span></span>
+            <span>Seguidores y Nivel</span>
+          </div>
+          <strong id="owner-stat-followers">615 seguidores</strong>
+          <small id="owner-stat-rank">Meta al 99% · Ranking Nacional</small>
+        </div>
+      </div>
+
+      <!-- SIGNATURE LUMINOUS ROSE-PINK FROSTED HERO CARD
+           1) Nombre de perfil arriba
+           2) Foto de perfil con ícono de cámara + Galería de 4 fotos
+           3) Corazón luminoso rodeado de anillos radiales de pulso abajo -->
+      <article class="rose-glass-hero">
+        <!-- 1. TOP: PROFILE NAME & ALIAS -->
+        <header class="hero-top-row">
+          <div>
+            <div class="hero-title-wrap">
+              <h1 class="hero-owner-name" id="heart-page-title">Sofía Herrera</h1>
+              <span class="hero-rank-pill" id="heart-crown" hidden>
+                <span class="svg-ico" data-ico="crown"></span>
+                <span id="heart-rank-label">#1 Nacional</span>
+              </span>
+            </div>
+            <div class="hero-sub-meta">
+              <span id="owner-alias-text">@sofia_bqto</span>
+              <span aria-hidden="true">·</span>
+              <span id="owner-city-eyebrow">Barquisimeto</span>
+              <button type="button" class="glass-mini-btn" id="btn-copy-alias-link">
+                <span class="svg-ico" data-ico="copy"></span>
+                <span>Copiar link directo</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" class="hero-follow-btn" id="btn-follow-owner">Seguir</button>
+        </header>
+
+        <!-- 2. MIDDLE: AVATAR WITH CAMERA UPLOAD ICON + 4-PHOTO GALLERY -->
+        <div class="hero-identity-grid">
+          <div class="hero-avatar-block">
+            <div class="avatar-uploader-wrap">
+              <img src="/assets/demo/camila.jpg" alt="Foto de perfil del dueño del corazón" class="owner-avatar" id="owner-avatar-img">
+              <button type="button" class="avatar-edit-icon" id="btn-quick-avatar" title="Subir foto de perfil" aria-label="Subir foto de perfil">
+                <span class="svg-ico" data-ico="camera"></span>
+              </button>
+              <input type="file" id="input-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            </div>
+            <p class="hero-bio" id="owner-bio-text">¡Solo me faltan 2 regalos para llenar mi corazón y entrar al Ranking Nacional!</p>
+          </div>
+
+          <div class="hero-gallery-block">
+            <div class="hero-gallery-head">
+              <span>Galería</span>
+              <span id="gallery-counter">2 / 4</span>
+            </div>
+            <div class="gallery-grid" id="owner-gallery-grid"></div>
+            <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          </div>
+        </div>
+
+        <!-- 3. BELOW: LUMINOUS LIQUID HEART INSIDE CONCENTRIC RADIAL PULSE RINGS -->
+        <div class="hero-heart-dial-stage">
+          <div class="radial-pulse-rings" aria-hidden="true">
+            <span class="ring r1"></span>
+            <span class="ring r2"></span>
+            <span class="ring r3"></span>
+          </div>
+
+          <div class="heart-svg-wrap" id="heart-interactive" role="img" aria-label="Corazón luminoso llenándose con regalos">
+            <svg class="crystal-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="heartClipPath">
+                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
+                </clipPath>
+                <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#FF6B9D"/>
+                  <stop offset="55%" stop-color="#F43F5E"/>
+                  <stop offset="100%" stop-color="#BE123C"/>
+                </linearGradient>
+                <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FF477E"/>
+                  <stop offset="50%" stop-color="#E11D48"/>
+                  <stop offset="100%" stop-color="#9F1239"/>
+                </linearGradient>
+                <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                </linearGradient>
+                <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+                  <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                </linearGradient>
+                <filter id="softRoseGlow" x="-20%" y="-15%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#BE123C" flood-opacity="0.28"/>
+                </filter>
+              </defs>
+
+              <g filter="url(#softRoseGlow)">
+                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
+              </g>
+
+              <g clip-path="url(#heartClipPath)">
+                <g id="heart-liquid-group" style="transform: translateY(275px);">
+                  <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.76"/>
+                  <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
+                  <circle class="sparkle-dot s1" cx="92" cy="48" r="3.6" fill="#FFFFFF" opacity="0.9"/>
+                  <circle class="sparkle-dot s2" cx="164" cy="80" r="2.8" fill="#FEF3C7" opacity="0.8"/>
+                  <circle class="sparkle-dot s3" cx="220" cy="58" r="3.2" fill="#FFFFFF" opacity="0.85"/>
+                </g>
+                <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
+                <ellipse cx="232" cy="70" rx="22" ry="11" transform="rotate(28 232 70)" fill="#FFFFFF" opacity="0.34"/>
+              </g>
+
+              <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="3.5"/>
+            </svg>
+            <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
+          </div>
+
+          <div class="hero-heart-counter">
+            <div class="meter-numbers">
+              <strong id="heart-gifts-count">198</strong>
+              <span>/ 200 regalos</span>
+            </div>
+            <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="198" id="heart-progressbar">
+              <div class="meter-fill" id="heart-meter-fill" style="width: 99%"></div>
+            </div>
+            <p class="meter-caption" id="heart-status-caption">Faltan 2 regalos para entrar al Ranking Nacional</p>
+          </div>
+
+          <!-- Primary Frosted Pill CTAs -->
+          <div class="hero-cta-row">
+            <button type="button" class="btn-white-solid" id="btn-send-gift-hero">
+              <span class="svg-ico" data-ico="gift"></span>
+              <span id="btn-send-gift-label">Enviar Regalo ($0,99)</span>
+            </button>
+            <button type="button" class="btn-frosted-light" id="btn-share-whatsapp">
+              <span class="svg-ico" data-ico="whatsapp"></span>
+              <span>Estado de WhatsApp</span>
+            </button>
+          </div>
+
+          <div class="hero-util-row">
+            <button type="button" class="hero-pill-mini" id="btn-generate-story">
+              <span class="svg-ico" data-ico="imageCard"></span>
+              <span>Tarjeta 9:16 + QR directo</span>
+            </button>
+            <button type="button" class="hero-pill-mini" id="btn-share-native">
+              <span class="svg-ico" data-ico="share"></span>
+              <span>Compartir en RRSS</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- FROSTED GLASS SERVICE TILES (Packages + Mascot Welcome + Private Senders) -->
+      <section class="glass-section-block">
+        <div class="glass-section-head">
+          <h2>Paquetes con Descuento</h2>
+          <button type="button" class="link-btn" id="btn-hero-packages">Ver los 20 regalos</button>
+        </div>
+        <div class="packages-grid" id="landing-packages-grid"></div>
+      </section>
+
+      <div class="dual-glass-lower">
+        <section class="glass-card">
+          <div class="card-head-row">
+            <h2>Obsequios recibidos</h2>
+            <span class="glass-tag" id="gifts-privacy-badge">
+              <span class="svg-ico" data-ico="lock"></span>
+              <span>Solo dueño</span>
+            </span>
+          </div>
+          <div id="owner-recent-gifts-container"></div>
+        </section>
+
+        <section class="glass-card mascot-promo-card">
+          <img src="/assets/brand/mascot-logo.jpg" alt="Mascota oficial de Lati2" class="mascot-card-img">
+          <div>
+            <h3>Tu 1er regalo es gratis</h3>
+            <p class="muted-copy">Regístrate, comparte tu tarjeta con QR en Estados de WhatsApp y cuando toquen el enlace irán directo a tu perfil para regalarte.</p>
+            <button type="button" class="btn-rose btn-sm" id="btn-hero-join" style="margin-top:10px;">Crear mi corazón gratis</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- VIEW 2: NATIONAL RANKING (100,000 CAPACITY) -->
+    <section id="view-ranking" class="view-section" aria-labelledby="ranking-title" hidden>
+      <div class="section-header">
+        <div>
+          <p class="section-eyebrow">Clasificación oficial Venezuela · Capacidad para 100.000 personas</p>
+          <h2 class="section-title" id="ranking-title">Ranking Nacional</h2>
+        </div>
+        <div class="glass-tag" id="ranking-capacity-pill">7 / 100.000 activos</div>
+      </div>
+
+      <div class="podium-grid" id="ranking-podium"></div>
+
+      <div class="ranking-controls">
+        <div class="segmented-tabs" role="tablist" aria-label="Filtrar ranking">
+          <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-rank-tab="ranked">En Ranking (200+)</button>
+          <button type="button" role="tab" aria-selected="false" class="seg-tab" data-rank-tab="rising">Llenando Corazón (0–199)</button>
+        </div>
+        <form class="search-box" id="ranking-search-form" role="search">
+          <label for="ranking-search-input" class="visually-hidden">Buscar por alias o ciudad</label>
+          <input type="search" id="ranking-search-input" placeholder="Buscar @alias, nombre o ciudad..." enterkeyhint="search">
+          <button type="submit" class="btn-rose btn-sm">Buscar</button>
+        </form>
+      </div>
+
+      <div class="glass-table-wrap">
+        <table class="ranking-table" aria-label="Tabla del Ranking Nacional">
+          <thead>
+            <tr>
+              <th scope="col">Puesto</th>
+              <th scope="col">Participante</th>
+              <th scope="col">Progreso</th>
+              <th scope="col">Seguidores</th>
+              <th scope="col">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pagination-bar" id="ranking-pagination"></div>
+    </section>
+
+    <!-- VIEW 3: PACKAGES & 20 VALENTINE'S GIFTS STORE -->
+    <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
+      <div class="section-header">
+        <div>
+          <p class="section-eyebrow">Ahorra hasta 20% · Regala en un toque</p>
+          <h2 class="section-title">Paquetes de Obsequios</h2>
+        </div>
+        <div class="glass-tag" id="store-wallet-badge">Saldo: 0 obsequios</div>
+      </div>
+      <div class="packages-grid" id="packages-grid"></div>
+
+      <div class="store-divider"></div>
+      <div class="section-header">
+        <div>
+          <p class="section-eyebrow">Colección San Valentín · 20 diseños · $0,99 USD</p>
+          <h2 class="section-title" id="store-title">Tienda de Obsequios</h2>
+        </div>
+        <div class="glass-tag" id="store-rate-badge">1 regalo = $0,99 USD</div>
+      </div>
+
+      <div class="glass-recipient-bar">
+        <span>Enviando a:</span>
+        <strong id="store-recipient-label">@sofia_bqto</strong>
+        <button type="button" class="link-btn" id="btn-change-recipient">Elegir otro</button>
+      </div>
+
+      <div class="category-pills" id="store-category-pills" role="tablist" aria-label="Categorías"></div>
+      <div class="gifts-catalog-grid" id="gifts-catalog-grid"></div>
+    </section>
+
+    <!-- VIEW 4: ACCOUNT, AI PAYMENT VERIFIER & SECURITY SENTINEL ADMIN -->
+    <section id="view-profile" class="view-section" aria-labelledby="profile-title" hidden>
+      <div class="section-header">
+        <div>
+          <p class="section-eyebrow">Cuenta protegida por Centinela Lati2</p>
+          <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
+        </div>
+        <button type="button" class="btn-glass-outline btn-sm" id="btn-logout" hidden>Cerrar sesión</button>
+      </div>
+
+      <div class="glass-card" id="profile-guest-card">
+        <h3>Activa tu corazón gratis en 30 segundos</h3>
+        <p class="muted-copy">Solo tú verás quién te envía regalos, tus pagos nunca se guardan y tu cuenta cuenta con protección anti-intrusión 24/7.</p>
+        <div class="btn-row" style="margin-top:14px;">
+          <button type="button" class="btn-rose" id="btn-profile-register">Crear cuenta gratis</button>
+          <button type="button" class="btn-glass-outline" id="btn-profile-login">Iniciar sesión</button>
+        </div>
+      </div>
+
+      <div class="profile-authed-grid" id="profile-authed-grid" hidden>
+        <div class="glass-card">
+          <h3>Editar perfil y alias</h3>
+          <form id="form-edit-profile" class="dialog-form" novalidate>
+            <div class="field">
+              <label for="edit-name">Nombre o apodo</label>
+              <input type="text" id="edit-name" name="displayName" autocomplete="name" required minlength="2">
+            </div>
+            <div class="field">
+              <label for="edit-alias">Alias público (sin @)</label>
+              <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
+            </div>
+            <div class="field">
+              <label for="edit-city">Ciudad</label>
+              <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
+            </div>
+            <div class="field">
+              <label for="edit-bio">Descripción</label>
+              <textarea id="edit-bio" name="bio" rows="3" maxlength="220"></textarea>
+            </div>
+            <button type="submit" class="btn-rose">Guardar cambios</button>
+          </form>
+        </div>
+
+        <div class="glass-card">
+          <h3>Fotos (máx. 4) y Saldo</h3>
+          <div class="wallet-glass-box">
+            <div>
+              <span>Saldo disponible</span>
+              <strong id="profile-credits-val">0 obsequios</strong>
+            </div>
+            <button type="button" class="btn-white-solid btn-sm" id="btn-profile-buy-pack">Recargar</button>
+          </div>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-upload-avatar-profile">Foto de perfil</button>
+            <button type="button" class="btn-rose btn-sm" id="btn-upload-gallery-profile">+ Subir a galería</button>
+          </div>
+          <div class="gallery-grid compact" id="profile-manage-gallery"></div>
+          <div class="btn-row" style="margin-top:12px;">
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-view-my-heart">Ver mi corazón</button>
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-open-outbox-profile">Buzón Seudo-correo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN PANEL -->
+      <div class="admin-panel" id="admin-panel" hidden>
+        <div class="admin-head">
+          <div>
+            <p class="section-eyebrow">Administración Lati2 · Titular: Marlon Julio Pérez Gómez</p>
+            <h3>Agente IA de Pagos, Tasa BCV, Seguridad 24h y Drive</h3>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-admin-sync-bcv">
+              <span class="svg-ico" data-ico="refresh"></span><span>Sincronizar BCV</span>
+            </button>
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-run-self-audit">
+              <span class="svg-ico" data-ico="shield"></span><span>Auto-Revisión 24h</span>
+            </button>
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-test-security-alert">Probar Alerta</button>
+            <button type="button" class="btn-rose btn-sm" id="btn-trigger-drive-backup">
+              <span class="svg-ico" data-ico="cloud"></span><span>Respaldar Drive</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-metrics" id="admin-metrics"></div>
+
+        <div class="glass-card">
+          <div class="card-head-row">
+            <h4 style="display:flex;align-items:center;gap:8px;margin:0;">
+              <span class="svg-ico" data-ico="bot"></span>
+              <span>Agente IA Verificador de Pagos (Pago Móvil + Blockchain USDT)</span>
+            </h4>
+            <span class="status-ok-pill" id="agent-status-pill">Activo</span>
+          </div>
+          <p class="muted-copy">Verifica depósitos USDT en blockchain (TRC-20 / BEP-20), lee comprobantes Pago Móvil con Gemini Vision y cruza notificaciones bancarias de abono automáticamente.</p>
+          <form id="form-sim-bank-alert" class="bank-sim-form">
+            <input type="text" id="sim-bank-ref" placeholder="Ref Pago Móvil (ej. 48291034)" required>
+            <input type="text" id="sim-bank-bs" inputmode="decimal" placeholder="Monto abonado en Bs." required>
+            <button type="submit" class="btn-rose btn-sm">Registrar Abono Bancario</button>
+          </form>
+          <div class="sec-log-list" id="agent-verifications-list" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-head-row">
+            <h4 style="display:flex;align-items:center;gap:8px;margin:0;">
+              <span class="svg-ico" data-ico="shield"></span>
+              <span>Centinela Anti-Hackeo, Integridad SHA-256 y Auto-Revisión 24h</span>
+            </h4>
+            <span class="status-ok-pill" id="sec-integrity-badge">Verificando...</span>
+          </div>
+          <div class="security-events-grid">
+            <div>
+              <h5>Auditorías Automáticas (24h)</h5>
+              <div class="sec-log-list" id="sec-audits-list"></div>
+            </div>
+            <div>
+              <h5>Alertas e Intrusiones Bloqueadas</h5>
+              <div class="sec-log-list" id="sec-events-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="admin-grid">
+          <div class="glass-card">
+            <h4>Órdenes recientes</h4>
+            <div class="admin-orders-list" id="admin-orders-list"></div>
+          </div>
+          <div class="glass-card">
+            <h4>Pago Móvil Personal, USDT Privado y Seudo-correo</h4>
+            <form id="form-admin-settings" class="dialog-form">
+              <div class="field-row">
+                <div class="field">
+                  <label for="adm-brand">Nombre de la App</label>
+                  <input type="text" id="adm-brand" name="brandName" required>
+                </div>
+                <div class="field">
+                  <label for="adm-rate">Tasa BCV (Bs/USD)</label>
+                  <input type="text" id="adm-rate" name="bcvRate" inputmode="decimal" required>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="adm-pm-bank">Banco Pago Móvil Personal</label>
+                  <input type="text" id="adm-pm-bank" name="pagoMovilBank" required>
+                </div>
+                <div class="field">
+                  <label for="adm-pm-phone">Teléfono</label>
+                  <input type="tel" id="adm-pm-phone" name="pagoMovilPhone" required>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="adm-pm-id">Cédula Personal (V/E) o RIF</label>
+                  <input type="text" id="adm-pm-id" name="pagoMovilId" required>
+                </div>
+                <div class="field">
+                  <label for="adm-pm-holder">Etiqueta visible</label>
+                  <input type="text" id="adm-pm-holder" name="pagoMovilHolder" required>
+                </div>
+              </div>
+              <div class="field">
+                <label for="adm-trc20">Wallet USDT TRC-20 (Privada)</label>
+                <input type="text" id="adm-trc20" name="binanceTrc20" spellcheck="false" required>
+              </div>
+              <div class="field">
+                <label for="adm-bep20">Wallet USDT BEP-20 (Privada)</label>
+                <input type="text" id="adm-bep20" name="binanceBep20" spellcheck="false" required>
+              </div>
+              <div class="field">
+                <label for="adm-mail-from">Seudo-correo remitente</label>
+                <input type="email" id="adm-mail-from" name="mailFromAddress" spellcheck="false" required>
+              </div>
+              <button type="submit" class="btn-rose">Guardar configuración</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      © 2026 <strong>Lati2</strong> · Idea, código y propiedad intelectual exclusiva de <strong>Marlon Julio Pérez Gómez</strong>. Todos los derechos reservados.
+    </footer>
+  </main>
+
+  <!-- SIGNATURE FLOATING LIQUID GLASS PILL NAVIGATION DOCK (Inspired by IMG_7523.png!) -->
+  <nav class="floating-glass-dock" aria-label="Navegación principal">
+    <button type="button" class="dock-item is-active" data-view="heart" id="dock-heart" aria-label="Inicio">
+      <span class="dock-ico"><span class="svg-ico" data-ico="heart"></span></span>
+      <span class="dock-label">Inicio</span>
+      <span class="dock-dot" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="dock-item" data-view="ranking" id="dock-ranking" aria-label="Ranking Nacional">
+      <span class="dock-ico"><span class="svg-ico" data-ico="trophy"></span></span>
+      <span class="dock-label">Ranking</span>
+      <span class="dock-dot" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="dock-item" data-view="store" id="dock-store" aria-label="Tienda de Regalos">
+      <span class="dock-ico"><span class="svg-ico" data-ico="gift"></span></span>
+      <span class="dock-label">Tienda</span>
+      <span class="dock-dot" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="dock-item" data-view="profile" id="dock-profile" aria-label="Mi Cuenta">
+      <span class="dock-ico"><span class="svg-ico" data-ico="user"></span></span>
+      <span class="dock-label">Cuenta</span>
+      <span class="dock-dot" aria-hidden="true"></span>
+    </button>
+  </nav>
+
+  <!-- DIALOG 1: AUTH -->
+  <dialog id="dialog-auth" class="modal-dialog" closedby="any" aria-labelledby="auth-dialog-title">
+    <div class="dialog-header">
+      <h1 id="auth-dialog-title">Únete a Lati2 y recibe 1 regalo gratis</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-auth" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="dialog-tabs" id="auth-mode-tabs">
+      <button type="button" class="dialog-tab is-active" data-auth-mode="register">Crear cuenta</button>
+      <button type="button" class="dialog-tab" data-auth-mode="login">Iniciar sesión</button>
+    </div>
+
+    <form id="form-register" class="dialog-form" novalidate>
+      <div class="field">
+        <label for="reg-name">Nombre o apodo</label>
+        <input type="text" id="reg-name" name="displayName" autocomplete="name" enterkeyhint="next" required minlength="2" data-error="reg-name-error" autofocus>
+        <div id="reg-name-error" class="error-msg">Ingresa tu nombre (mínimo 2 letras).</div>
+      </div>
+      <div class="field">
+        <label for="reg-alias">Alias público (para WhatsApp y RRSS)</label>
+        <span id="reg-alias-hint" class="hint">Ejemplo: maria_ccs (3 a 24 caracteres, sin espacios)</span>
+        <input type="text" id="reg-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" pattern="[a-zA-Z0-9._-]{3,24}" enterkeyhint="next" aria-describedby="reg-alias-hint" data-error="reg-alias-error" required>
+        <div id="reg-alias-error" class="error-msg">Usa de 3 a 24 letras, números, puntos o guiones.</div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="reg-phone">Teléfono</label>
+          <span id="reg-phone-hint" class="hint">Ej: +584121234567</span>
+          <input type="tel" id="reg-phone" name="phone" autocomplete="tel" inputmode="tel" enterkeyhint="next" aria-describedby="reg-phone-hint" data-error="reg-phone-error" required>
+          <div id="reg-phone-error" class="error-msg">Teléfono inválido.</div>
+        </div>
+        <div class="field">
+          <label for="reg-city">Ciudad</label>
+          <input type="text" id="reg-city" name="city" value="Caracas" autocomplete="address-level2" enterkeyhint="next" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="reg-email">Correo electrónico</label>
+        <span id="reg-email-hint" class="hint">Confirmación desde notificaciones@lati2.app</span>
+        <input type="email" id="reg-email" name="email" autocomplete="email" spellcheck="false" enterkeyhint="next" aria-describedby="reg-email-hint" data-error="reg-email-error" required>
+        <div id="reg-email-error" class="error-msg">Ingresa un correo válido.</div>
+      </div>
+      <div class="field">
+        <label for="reg-password">Contraseña segura</label>
+        <span id="reg-pass-hint" class="hint">Mínimo 6 caracteres</span>
+        <input type="password" id="reg-password" name="password" autocomplete="new-password" minlength="6" enterkeyhint="done" aria-describedby="reg-pass-hint" data-error="reg-pass-error" required>
+        <div id="reg-pass-error" class="error-msg">Mínimo 6 caracteres.</div>
+      </div>
+      <label class="checkbox-field">
+        <input type="checkbox" id="reg-accept" name="acceptTerms" required>
+        <span>Confirmo unirme a Lati2 para activar mi corazón y mi 1er regalo gratis.</span>
+      </label>
+      <p class="form-feedback" id="reg-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full">Confirmar y unirme</button>
+    </form>
+
+    <form id="form-confirm-code" class="dialog-form" hidden novalidate>
+      <div class="confirm-notice" id="confirm-notice-box"></div>
+      <div class="field">
+        <label for="confirm-code-input">Código de confirmación (6 dígitos)</label>
+        <input type="text" id="confirm-code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+      </div>
+      <p class="form-feedback" id="confirm-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full">Activar cuenta y 1er Regalo Gratis</button>
+    </form>
+
+    <form id="form-login" class="dialog-form" hidden novalidate>
+      <div class="field">
+        <label for="login-identifier">Correo, alias o teléfono</label>
+        <input type="text" id="login-identifier" name="identifier" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="next" required>
+      </div>
+      <div class="field">
+        <label for="login-password">Contraseña</label>
+        <input type="password" id="login-password" name="password" autocomplete="current-password" enterkeyhint="done" required>
+      </div>
+      <p class="form-feedback" id="login-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full">Entrar a mi cuenta</button>
+      <div class="demo-login-helper">
+        <span>¿Probar Panel Admin (Agente IA de Pagos, BCV, Seguridad 24h y Drive)?</span>
+        <button type="button" class="link-btn" id="btn-demo-admin-login">Entrar como Admin Demo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 2: UNIFIED CHECKOUT -->
+  <dialog id="dialog-checkout" class="modal-dialog modal-wide" closedby="any" aria-labelledby="checkout-dialog-title">
+    <div class="dialog-header">
+      <h1 id="checkout-dialog-title">Enviar Obsequio</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-checkout" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="checkout-summary-card" id="checkout-summary-card"></div>
+
+    <div class="zero-save-notice">
+      <span class="svg-ico" data-ico="shield"></span>
+      <span><strong>Pago único protegido:</strong> Lati2 jamás guarda tarjetas ni claves. Verificado por Agente IA.</span>
+    </div>
+
+    <div class="free-gift-callout" id="checkout-free-callout" hidden>
+      <div>
+        <strong>Tienes tu 1er Regalo Gratis activo</strong>
+        <p>Envíalo sin costo ahora mismo a otro participante.</p>
+      </div>
+      <button type="button" class="btn-rose btn-sm" id="btn-send-free-now">Enviar Gratis</button>
+    </div>
+
+    <div class="credits-callout" id="checkout-credits-callout" hidden>
+      <div>
+        <strong id="credits-callout-title">Usa tu saldo de obsequios</strong>
+        <p>Envía al instante sin pagar nuevamente.</p>
+      </div>
+      <button type="button" class="btn-rose btn-sm" id="btn-send-with-credits">Usar mi Saldo</button>
+    </div>
+
+    <form id="form-checkout" class="dialog-form" autocomplete="off" novalidate>
+      <div id="checkout-gift-fields">
+        <div class="field-row">
+          <div class="field">
+            <label for="chk-recipient">Para (@alias)</label>
+            <input type="text" id="chk-recipient" name="recipientAlias" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="chk-qty">Cantidad ($0,99 c/u)</label>
+            <select id="chk-qty" name="quantity">
+              <option value="1">1 obsequio — $0,99 USD</option>
+              <option value="5">5 obsequios — $4,95 USD</option>
+              <option value="10">10 obsequios — $9,90 USD</option>
+              <option value="25">25 obsequios — $24,75 USD</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="chk-sender-name">Tu nombre (solo lo ve el dueño)</label>
+            <input type="text" id="chk-sender-name" name="senderName" placeholder="Tu nombre o apodo">
+          </div>
+          <div class="field">
+            <label for="chk-email">Tu correo (recibo)</label>
+            <input type="email" id="chk-email" name="payerEmail" placeholder="tu@correo.com">
+          </div>
+        </div>
+        <div class="field">
+          <label for="chk-message">Dedicatoria privada (opcional)</label>
+          <input type="text" id="chk-message" name="message" maxlength="180" placeholder="Escribe un mensaje especial...">
+        </div>
+        <label class="checkbox-field">
+          <input type="checkbox" id="chk-anon" name="isAnonymous">
+          <span>Enviar como Admirador Secreto</span>
+        </label>
+      </div>
+
+      <fieldset class="method-fieldset">
+        <legend>Método de pago único (no se guarda)</legend>
+        <div class="method-tabs" role="radiogroup" aria-label="Método de pago">
+          <button type="button" class="method-tab is-active" data-pay-method="pago_movil">
+            <strong>Pago Móvil</strong>
+            <span>Tasa oficial BCV</span>
+          </button>
+          <button type="button" class="method-tab" data-pay-method="binance_usdt">
+            <strong>USDT Binance</strong>
+            <span>TRC20 / BEP20</span>
+          </button>
+          <button type="button" class="method-tab" data-pay-method="card_usd">
+            <strong>Tarjeta USD</strong>
+            <span>Pago único</span>
+          </button>
+        </div>
+      </fieldset>
+
+      <div class="pay-panel" id="panel-pago-movil">
+        <div class="bank-details-box" id="pm-details-box"></div>
+        <div class="field-row">
+          <div class="field">
+            <label for="pm-reference">Número de referencia</label>
+            <input type="text" id="pm-reference" inputmode="numeric" placeholder="Ej: 48291034">
+          </div>
+          <div class="field">
+            <label for="pm-receipt">Captura para lectura IA</label>
+            <input type="file" id="pm-receipt" accept="image/*">
+          </div>
+        </div>
+      </div>
+
+      <div class="pay-panel" id="panel-binance-usdt" hidden>
+        <div class="field">
+          <label for="binance-network">Red USDT (privada — sin mostrar usuario Binance)</label>
+          <select id="binance-network">
+            <option value="TRC20">USDT Red Tron (TRC-20 · Verificación blockchain)</option>
+            <option value="BEP20">USDT BNB Smart Chain (BEP-20 · Comisión baja)</option>
+          </select>
+        </div>
+        <div class="bank-details-box" id="binance-details-box"></div>
+        <div class="field">
+          <label for="binance-reference">Hash TxID de la transferencia USDT</label>
+          <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega el TxID para verificación automática">
+        </div>
+      </div>
+
+      <div class="pay-panel" id="panel-card-usd" hidden>
+        <div class="field">
+          <label for="cc-name">Titular de la tarjeta</label>
+          <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre exacto">
+        </div>
+        <div class="field">
+          <label for="cc-number">Número de tarjeta (USD · no se guarda)</label>
+          <input id="cc-number" type="text" autocomplete="off" inputmode="numeric" maxlength="25" placeholder="4242 4242 4242 4242">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cc-exp">Vencimiento (MM/AA)</label>
+            <input id="cc-exp" type="text" autocomplete="off" maxlength="5" placeholder="08/29">
+          </div>
+          <div class="field">
+            <label for="cc-csc">CVV</label>
+            <input id="cc-csc" type="text" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="123">
+          </div>
+        </div>
+      </div>
+
+      <label class="checkbox-field" id="sandbox-toggle-row">
+        <input type="checkbox" id="chk-instant-sandbox" checked>
+        <span>Modo prueba instantáneo (desmarca para validar con Agente IA / Webhook bancario)</span>
+      </label>
+
+      <p class="form-feedback" id="checkout-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full" id="btn-submit-checkout">Confirmar Pago</button>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 3: WHATSAPP 9:16 CARD WITH MASCOT + DIRECT GIFT QR CODE -->
+  <dialog id="dialog-story" class="modal-dialog" closedby="any" aria-labelledby="story-dialog-title">
+    <div class="dialog-header">
+      <h1 id="story-dialog-title">Tarjeta 9:16 + QR Directo a tu Perfil</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-story" aria-label="Cerrar">×</button>
+    </div>
+    <p class="muted-copy">Al compartirla en Estados de WhatsApp o RRSS, quien toque el enlace o escanee el QR irá <strong>directo a tu perfil para enviarte un regalo</strong>.</p>
+    <div class="story-canvas-wrap">
+      <canvas id="story-canvas" width="540" height="960"></canvas>
+    </div>
+    <div class="story-actions">
+      <button type="button" class="btn-rose" id="btn-download-story">Descargar PNG</button>
+      <button type="button" class="btn-glass-outline" id="btn-story-whatsapp">Compartir en WhatsApp</button>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 4: LIGHTBOX -->
+  <dialog id="dialog-lightbox" class="modal-dialog modal-lightbox" closedby="any" aria-labelledby="lightbox-caption">
+    <button type="button" class="dialog-close lightbox-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar foto">×</button>
+    <img id="lightbox-img" src="" alt="Foto ampliada">
+    <h1 id="lightbox-caption" class="lightbox-caption">Foto</h1>
+  </dialog>
+
+  <!-- DIALOG 5: OUTBOX -->
+  <dialog id="dialog-outbox" class="modal-dialog modal-wide" closedby="any" aria-labelledby="outbox-dialog-title">
+    <div class="dialog-header">
+      <h1 id="outbox-dialog-title">Notificaciones y Alertas (Seudo-Correo)</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-outbox" aria-label="Cerrar">×</button>
+    </div>
+    <p class="muted-copy">Remitente oficial: <strong id="outbox-from-label">notificaciones@lati2.app</strong></p>
+    <div class="outbox-list" id="outbox-list"></div>
+  </dialog>
+
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+  <script src="/icons.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>

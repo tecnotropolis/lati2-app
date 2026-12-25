@@ -1,0 +1,1431 @@
+/**
+ * ============================================================================
+ * LATI2 — PROPIEDAD INTELECTUAL Y TITULARIDAD EXCLUSIVA
+ * ----------------------------------------------------------------------------
+ * Toda esta idea, código fuente, diseño, derechos de propiedad intelectual,
+ * derechos de autor y el 100% de sus ganancias e ingresos pertenecen de forma
+ * exclusiva a:
+ *   Marlon Julio Pérez Gómez — C.I. V-17.440.055 — Venezolano.
+ * Copyright (c) 2026 Marlon Julio Pérez Gómez. Todos los derechos reservados.
+ * ============================================================================
+ */
+(() => {
+  'use strict';
+
+  const ICONS = window.LATI2_ICONS || { ui: () => '', gift: () => '' };
+
+  const state = {
+    brand: { name: 'Lati2', heartGoal: 200, giftPriceUsd: 0.99, maxGalleryPhotos: 4, maxCapacityUsers: 100000 },
+    packages: [],
+    settings: null,
+    bcvInfo: { rate: 948.9664, source: 'BCV Oficial', updatedAt: '' },
+    stats: null,
+    gifts: [],
+    me: null,
+    featured: null,
+    spotlightUsers: [],
+    rankingTab: 'ranked',
+    rankingPage: 1,
+    rankingQuery: '',
+    storeCategory: 'Todos',
+    checkoutMode: 'gift',
+    checkoutGift: null,
+    checkoutPackage: null,
+    checkoutMethod: 'pago_movil',
+    activeView: 'heart',
+  };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+  function hydrateIcons(root = document) {
+    $$('[data-ico]', root).forEach((el) => {
+      el.innerHTML = ICONS.ui(el.dataset.ico);
+    });
+  }
+
+  function formatBs(value) {
+    return Number(value || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatUsd(value) {
+    return Number(value || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function initModernWebProgressiveEnhancements() {
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of $$('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+      }
+    }
+
+    const linkError = (el, shown) => {
+      const errorId = el.dataset.error;
+      if (!errorId) return;
+      const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter((id) => id && id !== errorId);
+      if (shown) ids.push(errorId);
+      if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+      else el.removeAttribute('aria-describedby');
+    };
+
+    const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
+    const dirty = new WeakMap();
+    const syncAria = (el) => {
+      if (!el?.matches?.('input, select, textarea')) return;
+      let isInvalid = false;
+      if (supportsUserInvalid) isInvalid = el.matches(':user-invalid');
+      else if (dirty.get(el)?.touched) {
+        isInvalid = !el.validity.valid;
+        el.classList.toggle('user-invalid-fallback', isInvalid);
+        el.classList.toggle('user-valid-fallback', !isInvalid);
+      }
+      el.setAttribute('aria-invalid', isInvalid ? 'true' : 'false');
+      linkError(el, isInvalid);
+    };
+
+    $$('input, select, textarea').forEach((el) => el.setAttribute('aria-invalid', 'false'));
+    document.addEventListener('blur', (e) => {
+      if (e.target?.matches?.('input, select, textarea')) { dirty.set(e.target, { touched: true }); syncAria(e.target); }
+    }, true);
+    document.addEventListener('input', (e) => { if (e.target?.hasAttribute?.('aria-invalid')) syncAria(e.target); });
+    document.addEventListener('invalid', (e) => { dirty.set(e.target, { touched: true }); syncAria(e.target); }, true);
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const host = $('#toast-host');
+    const el = document.createElement('div');
+    el.className = 'toast-msg';
+    el.textContent = msg;
+    host.append(el);
+    setTimeout(() => el.remove(), 3600);
+  }
+
+  async function api(url, options = {}) {
+    const res = await fetch(url, { credentials: 'same-origin', ...options });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    return data;
+  }
+
+  async function copyText(text, label = 'Copiado') {
+    try { await navigator.clipboard.writeText(text); showToast(`${label}: ${text}`); }
+    catch { showToast(text); }
+  }
+
+  // Direct Gift Deep-Link: clicking sends visitors straight to the person's profile ready to gift!
+  function getProfileShareUrl(alias) {
+    return `${window.location.origin}/u/${encodeURIComponent(alias)}?regalar=1`;
+  }
+
+  function openDialog(id) {
+    const dlg = document.getElementById(id);
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  function closeDialog(id) {
+    const dlg = document.getElementById(id);
+    if (dlg && dlg.open) { dlg.close(); dlg.returnValue = ''; }
+  }
+
+  function clearSensitiveCardInputs() {
+    ['#cc-name', '#cc-number', '#cc-exp', '#cc-csc'].forEach((s) => {
+      const el = $(s);
+      if (el) el.value = '';
+    });
+  }
+
+  function setActiveView(viewName) {
+    state.activeView = viewName;
+    $$('.view-section').forEach((sec) => {
+      const active = sec.id === `view-${viewName}`;
+      sec.hidden = !active;
+      sec.classList.toggle('is-active', active);
+    });
+    $$('[data-view]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.view === viewName);
+    });
+    if (viewName === 'ranking') loadRanking();
+    if (viewName === 'profile' && state.me?.isAdmin) loadAdminOverview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function triggerHeartCelebration() {
+    const wrap = $('#heart-interactive');
+    const layer = $('#heart-burst-layer');
+    if (!wrap || !layer) return;
+    wrap.classList.remove('is-celebrating');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-celebrating');
+
+    for (let i = 0; i < 12; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'burst-dot';
+      dot.style.background = i % 2 === 0 ? '#FFFFFF' : '#FDE68A';
+      const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.35;
+      const dist = 80 + Math.random() * 80;
+      dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+      dot.style.setProperty('--dy', `${Math.sin(angle) * dist - 20}px`);
+      layer.append(dot);
+      setTimeout(() => dot.remove(), 1000);
+    }
+  }
+
+  function renderHeartProfile() {
+    const p = state.featured;
+    if (!p) return;
+
+    const goal = state.brand.heartGoal || 200;
+    const pct = Math.min(100, (p.giftsReceived / goal) * 100);
+    const translateY = Math.round(268 - (pct / 100) * 256);
+    const liquidGroup = $('#heart-liquid-group');
+    if (liquidGroup) liquidGroup.style.transform = `translateY(${translateY}px)`;
+
+    const crown = $('#heart-crown');
+    if (p.isRanked) {
+      crown.hidden = false;
+      $('#heart-rank-label').textContent = `#${p.rankPosition} Nacional`;
+    } else {
+      crown.hidden = true;
+    }
+
+    $('#heart-gifts-count').textContent = p.giftsReceived.toLocaleString('es-VE');
+    $('#heart-meter-fill').style.width = `${pct}%`;
+    $('#heart-progressbar').setAttribute('aria-valuenow', String(Math.min(goal, p.giftsReceived)));
+    $('#heart-status-caption').textContent = p.isRanked
+      ? `Corazón lleno · Puesto #${p.rankPosition} en el Ranking Nacional`
+      : `Faltan ${p.remainingToRank} regalos (${p.progressPct}%) para entrar al Ranking Nacional`;
+
+    $('#heart-page-title').textContent = p.displayName;
+    $('#owner-alias-text').textContent = `@${p.alias}`;
+    $('#owner-city-eyebrow').textContent = p.city || 'Venezuela';
+    $('#owner-avatar-img').src = p.avatarUrl || '/assets/demo/camila.jpg';
+    $('#owner-bio-text').textContent =
+      p.bio || 'Comparte mi tarjeta en tu Estado de WhatsApp y ayúdame a llegar a 200 regalos.';
+
+    // 2-column frosted metric cards
+    $('#owner-stat-gifts').textContent = `${p.giftsReceived.toLocaleString('es-VE')} / ${goal}`;
+    $('#metric-gifts-sub').textContent = p.isRanked
+      ? `Corazón lleno · Puesto #${p.rankPosition}`
+      : `Faltan ${p.remainingToRank} regalos para el Ranking`;
+    $('#owner-stat-followers').textContent = `${p.followersCount.toLocaleString('es-VE')} seguidores`;
+    $('#owner-stat-rank').textContent = p.isRanked
+      ? `Top #${p.rankPosition} Nacional · Activo`
+      : `Meta al ${p.progressPct}% · En camino`;
+
+    const followBtn = $('#btn-follow-owner');
+    const isOwnProfile = Boolean(state.me && state.me.alias === p.alias);
+    if (isOwnProfile) {
+      followBtn.textContent = 'Tu corazón';
+      followBtn.disabled = true;
+    } else {
+      followBtn.disabled = false;
+      followBtn.textContent = p.isFollowing ? 'Siguiendo' : 'Seguir';
+    }
+
+    const canSendFreeHere = Boolean(state.me?.verified && state.me?.freeGiftAvailable && !isOwnProfile);
+    const hasCredits = Number(state.me?.giftCredits || 0) > 0;
+    $('#btn-send-gift-label').textContent = canSendFreeHere
+      ? 'Enviar 1er Regalo Gratis'
+      : hasCredits
+      ? `Enviar Regalo (Saldo: ${state.me.giftCredits})`
+      : `Enviar Regalo ($${formatUsd(state.brand.giftPriceUsd)})`;
+
+    $('#store-recipient-label').textContent = `@${p.alias} (${p.displayName})`;
+
+    renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName);
+    $('#gallery-counter').textContent = `${(p.gallery || []).length} / ${state.brand.maxGalleryPhotos}`;
+
+    // Strict Owner-Only Privacy for Gift Senders
+    const giftsContainer = $('#owner-recent-gifts-container');
+    const privacyBadge = $('#gifts-privacy-badge');
+    if (!p.canSeeGiftSenders) {
+      privacyBadge.innerHTML = `<span class="svg-ico">${ICONS.ui('lock')}</span><span>Solo dueño</span>`;
+      giftsContainer.innerHTML = `
+        <div class="private-lock-box">
+          <span class="svg-ico" style="color:var(--rose-deep);margin-top:2px;">${ICONS.ui('shield')}</span>
+          <div>
+            <strong>Remitentes privados</strong>
+            Este corazón suma <b>${p.giftsReceived}</b> regalos. Únicamente <b>@${escapeHtml(p.alias)}</b> puede ver quién le envía obsequios.
+          </div>
+        </div>`;
+    } else {
+      privacyBadge.innerHTML = `<span class="svg-ico">${ICONS.ui('check')}</span><span>Visible solo para ti</span>`;
+      const recent = p.recentGifts || [];
+      if (!recent.length) {
+        giftsContainer.innerHTML = '<p class="muted-copy">Aún no has recibido obsequios. Comparte tu tarjeta en Estados de WhatsApp.</p>';
+      } else {
+        giftsContainer.innerHTML = `<ul class="gifts-feed-list">${recent
+          .map(
+            (g) => `
+            <li class="gift-feed-item">
+              <div class="gift-feed-svg">${ICONS.gift(g.gift_slug)}</div>
+              <div>
+                <strong>${escapeHtml(g.sender_name)}</strong> te envió <strong>${escapeHtml(g.gift_name)}</strong>
+                ${g.message ? `<span class="gift-feed-msg">“${escapeHtml(g.message)}”</span>` : ''}
+              </div>
+            </li>`
+          )
+          .join('')}</ul>`;
+      }
+    }
+  }
+
+  function renderGalleryGrid(selector, gallery, editable, ownerName) {
+    const container = $(selector);
+    if (!container) return;
+    const max = state.brand.maxGalleryPhotos || 4;
+    let html = '';
+    for (let i = 0; i < max; i++) {
+      const url = gallery[i];
+      if (url) {
+        html += `
+          <div class="gallery-slot">
+            <img src="${escapeHtml(url)}" alt="Foto ${i + 1} de ${escapeHtml(ownerName || '')}" data-lightbox-src="${escapeHtml(url)}" data-lightbox-title="Foto ${i + 1} · ${escapeHtml(ownerName || '')}">
+            ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
+          </div>`;
+      } else if (editable) {
+        html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:18px;">+</span><span>Foto ${i + 1}</span></button></div>`;
+      } else {
+        html += `<div class="gallery-slot"><div class="gallery-empty-slot">Foto ${i + 1}</div></div>`;
+      }
+    }
+    container.innerHTML = html;
+  }
+
+  function renderSpotlightChips() {
+    const wrap = $('#spotlight-chips');
+    if (!wrap) return;
+    wrap.innerHTML = state.spotlightUsers
+      .map(
+        (u) => `
+        <button type="button" class="spot-chip ${state.featured?.alias === u.alias ? 'is-active' : ''}" data-load-alias="${escapeHtml(u.alias)}">
+          <img src="${escapeHtml(u.avatarUrl || '/assets/demo/camila.jpg')}" alt="">
+          <span>@${escapeHtml(u.alias)}</span>
+          <strong>${u.giftsReceived}</strong>
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderAuthChrome() {
+    const authBtn = $('#btn-header-auth');
+    const creditsPill = $('#btn-header-credits');
+    const ribbon = $('#status-ribbon');
+    const greetingName = $('#header-greeting-name');
+
+    if (!state.me) {
+      authBtn.textContent = 'Unirme';
+      greetingName.textContent = 'Hola, Bienvenido';
+      creditsPill.hidden = true;
+      ribbon.hidden = true;
+    } else {
+      authBtn.textContent = `@${state.me.alias}`;
+      greetingName.textContent = `Hola, ${state.me.displayName.split(' ')[0]}`;
+      creditsPill.hidden = false;
+      $('#header-credits-count').textContent = String(state.me.giftCredits || 0);
+      $('#store-wallet-badge').textContent = `Tu saldo: ${state.me.giftCredits || 0} obsequios`;
+      $('#profile-credits-val').textContent = `${state.me.giftCredits || 0} obsequios`;
+
+      if (!state.me.verified) {
+        ribbon.hidden = false;
+        ribbon.innerHTML = `Confirma tu cuenta (@${escapeHtml(state.me.alias)}) para activar tu 1er regalo gratis <button type="button" id="btn-ribbon-confirm">Ingresar código</button>`;
+        $('#btn-ribbon-confirm').addEventListener('click', () => openAuthDialog('confirm'));
+      } else if (state.me.freeGiftAvailable) {
+        ribbon.hidden = false;
+        ribbon.innerHTML = `Tienes 1 Regalo Gratis de bienvenida listo para enviar <button type="button" id="btn-ribbon-use-free">Enviar gratis</button>`;
+        $('#btn-ribbon-use-free').addEventListener('click', () => openCheckoutForGift(state.gifts[0]));
+      } else {
+        ribbon.hidden = true;
+      }
+    }
+
+    const guestCard = $('#profile-guest-card');
+    const authedGrid = $('#profile-authed-grid');
+    const logoutBtn = $('#btn-logout');
+    const adminPanel = $('#admin-panel');
+
+    if (state.me) {
+      guestCard.hidden = true;
+      authedGrid.hidden = false;
+      logoutBtn.hidden = false;
+      $('#edit-name').value = state.me.displayName || '';
+      $('#edit-alias').value = state.me.alias || '';
+      $('#edit-city').value = state.me.city || '';
+      $('#edit-bio').value = state.me.bio || '';
+      renderGalleryGrid('#profile-manage-gallery', state.me.gallery || [], true, state.me.displayName);
+      adminPanel.hidden = !state.me.isAdmin;
+    } else {
+      guestCard.hidden = false;
+      authedGrid.hidden = true;
+      logoutBtn.hidden = true;
+      adminPanel.hidden = true;
+      $('#store-wallet-badge').textContent = 'Inicia sesión para recargar saldo';
+    }
+  }
+
+  function renderPackagesHtml() {
+    const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
+    return state.packages
+      .map((pk) => {
+        const bsTotal = formatBs(pk.priceUsd * rate);
+        return `
+        <article class="package-card ${pk.credits === 100 ? 'is-best' : ''}">
+          <span class="pack-badge">${escapeHtml(pk.badge)}</span>
+          <div class="pack-credits">${pk.credits} <span>obsequios</span></div>
+          <h3 style="margin:0;font-size:15px;">${escapeHtml(pk.name)}</h3>
+          <p class="muted-copy" style="flex:1;">${escapeHtml(pk.tagline)}</p>
+          <div class="pack-pricing">
+            <strong>$${formatUsd(pk.priceUsd)} USD</strong>
+            <s>$${formatUsd(pk.regularUsd)}</s>
+          </div>
+          <div class="pack-bs">Bs. ${bsTotal} (BCV ${formatBs(rate)})</div>
+          <button type="button" class="${pk.credits === 100 ? 'btn-white-solid' : 'btn-rose'} btn-full btn-sm" data-buy-package="${escapeHtml(pk.slug)}">Comprar Pack ${pk.credits}</button>
+        </article>`;
+      })
+      .join('');
+  }
+
+  function renderPackagesAndStore() {
+    const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
+    const bsUnit = formatBs(state.brand.giftPriceUsd * rate);
+    $('#header-bcv-label').textContent = `BCV Bs. ${formatBs(rate)}`;
+    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} USD · Bs. ${bsUnit} (BCV)`;
+
+    const packsHtml = renderPackagesHtml();
+    $('#landing-packages-grid').innerHTML = packsHtml;
+    $('#packages-grid').innerHTML = packsHtml;
+
+    const categories = ['Todos', ...new Set(state.gifts.map((g) => g.category))];
+    $('#store-category-pills').innerHTML = categories
+      .map(
+        (cat) => `
+        <button type="button" role="tab" aria-selected="${state.storeCategory === cat}" class="cat-pill ${
+          state.storeCategory === cat ? 'is-active' : ''
+        }" data-gift-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+      )
+      .join('');
+
+    const filtered =
+      state.storeCategory === 'Todos' ? state.gifts : state.gifts.filter((g) => g.category === state.storeCategory);
+
+    $('#gifts-catalog-grid').innerHTML = filtered
+      .map(
+        (g) => `
+        <article class="gift-card">
+          <div class="gift-card-top">
+            <div class="gift-svg-box" aria-hidden="true">${ICONS.gift(g.slug)}</div>
+            <span class="gift-cat">${escapeHtml(g.category)}</span>
+          </div>
+          <h3>${escapeHtml(g.name)}</h3>
+          <p>${escapeHtml(g.description)}</p>
+          <div class="gift-card-foot">
+            <div class="gift-price">
+              <strong>$${formatUsd(g.price_usd)} USD</strong>
+              <span>Bs. ${bsUnit}</span>
+            </div>
+            <button type="button" class="btn-rose btn-sm" data-buy-gift="${escapeHtml(g.slug)}">Enviar</button>
+          </div>
+        </article>`
+      )
+      .join('');
+  }
+
+  async function loadRanking() {
+    try {
+      const params = new URLSearchParams({
+        tab: state.rankingTab,
+        page: String(state.rankingPage),
+        limit: '20',
+      });
+      if (state.rankingQuery) params.set('q', state.rankingQuery);
+
+      const data = await api(`/api/ranking?${params}`);
+      if (state.rankingTab === 'ranked' && state.rankingPage === 1 && !state.rankingQuery) {
+        $('#ranking-podium').innerHTML = data.items
+          .slice(0, 3)
+          .map(
+            (u, i) => `
+            <article class="podium-card rank-${i + 1}">
+              <span class="podium-medal"><span class="svg-ico" style="width:14px;height:14px;">${ICONS.ui(i === 0 ? 'crown' : 'trophy')}</span> Puesto #${i + 1}</span>
+              <img class="podium-avatar" src="${escapeHtml(u.avatarUrl || '/assets/demo/valentina.jpg')}" alt="${escapeHtml(u.displayName)}">
+              <h3 class="podium-name">${escapeHtml(u.displayName)}</h3>
+              <span class="podium-alias">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</span>
+              <strong>${u.giftsReceived.toLocaleString('es-VE')} regalos</strong>
+              <div class="btn-row" style="margin-top:4px;">
+                <button type="button" class="${i === 0 ? 'btn-frosted-light' : 'btn-glass-outline'} btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Corazón</button>
+                <button type="button" class="${i === 0 ? 'btn-white-solid' : 'btn-rose'} btn-sm" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
+              </div>
+            </article>`
+          )
+          .join('');
+      }
+
+      const tbody = $('#ranking-tbody');
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:24px;">No se encontraron participantes.</td></tr>`;
+      } else {
+        tbody.innerHTML = data.items
+          .map(
+            (u) => `
+            <tr>
+              <td><strong>${u.isRanked ? `#${u.rankPosition}` : '—'}</strong></td>
+              <td>
+                <div class="rank-user-cell">
+                  <img src="${escapeHtml(u.avatarUrl || '/assets/demo/camila.jpg')}" alt="">
+                  <div>
+                    <strong>${escapeHtml(u.displayName)}</strong>
+                    <div style="font-size:12px;color:var(--rose-deep);font-weight:600;">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <strong>${u.giftsReceived} / 200</strong>
+                <div class="mini-progress"><span style="width:${u.progressPct}%"></span></div>
+              </td>
+              <td>${u.followersCount.toLocaleString('es-VE')}</td>
+              <td>
+                <div class="btn-row">
+                  <button type="button" class="btn-glass-outline btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Ver</button>
+                  <button type="button" class="btn-rose btn-sm" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
+                </div>
+              </td>
+            </tr>`
+          )
+          .join('');
+      }
+
+      $('#ranking-pagination').innerHTML = `
+        <button type="button" class="btn-glass-outline btn-sm" id="btn-rank-prev" ${data.page <= 1 ? 'disabled' : ''}>Anterior</button>
+        <span style="font-size:13px;color:var(--ink-muted);">Página ${data.page} de ${data.totalPages} (${data.total.toLocaleString('es-VE')})</span>
+        <button type="button" class="btn-glass-outline btn-sm" id="btn-rank-next" ${data.page >= data.totalPages ? 'disabled' : ''}>Siguiente</button>`;
+
+      $('#btn-rank-prev')?.addEventListener('click', () => { if (state.rankingPage > 1) { state.rankingPage--; loadRanking(); } });
+      $('#btn-rank-next')?.addEventListener('click', () => { if (state.rankingPage < data.totalPages) { state.rankingPage++; loadRanking(); } });
+    } catch (err) { showToast(err.message); }
+  }
+
+  function openCheckoutForGift(gift, explicitAlias) {
+    state.checkoutMode = 'gift';
+    state.checkoutGift = gift || state.gifts[0];
+    state.checkoutPackage = null;
+    $('#checkout-dialog-title').textContent = 'Enviar Obsequio';
+    $('#checkout-gift-fields').hidden = false;
+    $('#chk-recipient').value = explicitAlias || state.featured?.alias || 'sofia_bqto';
+    $('#chk-qty').value = '1';
+    $('#chk-sender-name').value = state.me?.displayName || '';
+    $('#chk-email').value = state.me?.email || '';
+    $('#chk-message').value = '';
+    $('#chk-anon').checked = false;
+    $('#checkout-feedback').textContent = '';
+    clearSensitiveCardInputs();
+    updateCheckoutSummaryAndPayments();
+    openDialog('dialog-checkout');
+  }
+
+  function openCheckoutForPackage(pkgSlug) {
+    if (!state.me) {
+      showToast('Inicia sesión o crea tu cuenta gratis para guardar tus paquetes en tu saldo.');
+      openAuthDialog('register');
+      return;
+    }
+    const pkg = state.packages.find((p) => p.slug === pkgSlug);
+    if (!pkg) return;
+    state.checkoutMode = 'package';
+    state.checkoutPackage = pkg;
+    state.checkoutGift = null;
+    $('#checkout-dialog-title').textContent = `Comprar ${pkg.name} (${pkg.discountPct}% OFF)`;
+    $('#checkout-gift-fields').hidden = true;
+    $('#checkout-feedback').textContent = '';
+    clearSensitiveCardInputs();
+    updateCheckoutSummaryAndPayments();
+    openDialog('dialog-checkout');
+  }
+
+  function updateCheckoutSummaryAndPayments() {
+    const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
+    let totalUsd = 0;
+
+    if (state.checkoutMode === 'package' && state.checkoutPackage) {
+      const pk = state.checkoutPackage;
+      totalUsd = pk.priceUsd;
+      const totalBs = formatBs(totalUsd * rate);
+      $('#checkout-summary-card').innerHTML = `
+        <div class="gift-svg-box">${ICONS.gift('diamante-rosa')}</div>
+        <div style="flex:1;">
+          <strong>${escapeHtml(pk.name)} · ${pk.credits} obsequios</strong>
+          <div style="font-size:12.5px;color:#059669;font-weight:700;">${pk.discountPct}% OFF · Ahorras $${formatUsd(pk.savingsUsd)} USD</div>
+        </div>
+        <div style="text-align:right;font-variant-numeric:tabular-nums;">
+          <strong style="font-size:18px;">$${formatUsd(totalUsd)} USD</strong>
+          <div style="font-size:12px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
+        </div>`;
+      $('#checkout-free-callout').hidden = true;
+      $('#checkout-credits-callout').hidden = true;
+    } else {
+      const gift = state.checkoutGift || state.gifts[0];
+      if (!gift) return;
+      const qty = Number($('#chk-qty').value || 1);
+      totalUsd = Math.round(gift.price_usd * qty * 100) / 100;
+      const totalBs = formatBs(totalUsd * rate);
+      const recipient = $('#chk-recipient').value.trim().replace(/^@+/, '');
+
+      $('#checkout-summary-card').innerHTML = `
+        <div class="gift-svg-box">${ICONS.gift(gift.slug)}</div>
+        <div style="flex:1;">
+          <strong>${qty} × ${escapeHtml(gift.name)}</strong>
+          <div style="font-size:12.5px;color:var(--ink-muted);">Para <strong>@${escapeHtml(recipient)}</strong></div>
+        </div>
+        <div style="text-align:right;font-variant-numeric:tabular-nums;">
+          <strong style="font-size:18px;">$${formatUsd(totalUsd)} USD</strong>
+          <div style="font-size:12px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
+        </div>`;
+
+      const isSelf = state.me && state.me.alias === recipient.toLowerCase();
+      $('#checkout-free-callout').hidden = !(state.me?.verified && state.me?.freeGiftAvailable && !isSelf);
+      const credits = Number(state.me?.giftCredits || 0);
+      const creditsBox = $('#checkout-credits-callout');
+      if (state.me && credits >= qty) {
+        creditsBox.hidden = false;
+        $('#credits-callout-title').textContent = `Tienes ${credits} obsequios en saldo (usarás ${qty})`;
+      } else {
+        creditsBox.hidden = true;
+      }
+    }
+
+    const totalBsFormatted = formatBs(totalUsd * rate);
+    const totalUsdStr = totalUsd.toFixed(2);
+    const pm = state.settings?.pagoMovil || {};
+    $('#pm-details-box').innerHTML = `
+      <div class="detail-line"><span>Monto exacto (BCV ${formatBs(rate)})</span><strong>Bs. ${totalBsFormatted}</strong></div>
+      <div class="detail-line"><span>Banco</span><span>${escapeHtml(pm.bank)}</span></div>
+      <div class="detail-line"><span>Teléfono</span><span><code>${escapeHtml(pm.phone)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pm.phone)}">Copiar</button></span></div>
+      <div class="detail-line"><span>Cédula / RIF</span><span><code>${escapeHtml(pm.documentId)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pm.documentId)}">Copiar</button></span></div>`;
+
+    const net = $('#binance-network').value;
+    const bin = state.settings?.binance || {};
+    const addrLabel = net === 'BEP20' ? 'Wallet USDT (BEP-20)' : 'Wallet USDT (TRC-20)';
+    const addrVal = net === 'BEP20' ? bin.bep20Address : bin.trc20Address;
+    $('#binance-details-box').innerHTML = `
+      <div class="detail-line"><span>Monto exacto</span><strong>${totalUsdStr} USDT</strong></div>
+      <div class="detail-line"><span>${addrLabel}</span><span><code>${escapeHtml(addrVal)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar</button></span></div>
+      <div style="font-size:11.5px;color:#059669;font-weight:600;">Verificación blockchain en tiempo real · Tu usuario personal de Binance nunca es visible.</div>`;
+
+    $('#panel-pago-movil').hidden = state.checkoutMethod !== 'pago_movil';
+    $('#panel-card-usd').hidden = state.checkoutMethod !== 'card_usd';
+    $('#panel-binance-usdt').hidden = state.checkoutMethod !== 'binance_usdt';
+    $('#sandbox-toggle-row').hidden = state.checkoutMethod === 'card_usd';
+
+    $('#btn-submit-checkout').textContent =
+      state.checkoutMethod === 'pago_movil'
+        ? `Confirmar Pago Móvil (Bs. ${totalBsFormatted})`
+        : state.checkoutMethod === 'binance_usdt'
+        ? `Verificar y Enviar (${totalUsdStr} USDT)`
+        : `Pagar $${formatUsd(totalUsd)} USD (Pago único)`;
+  }
+
+  function openAuthDialog(mode = 'register', demoCode = '') {
+    const regForm = $('#form-register');
+    const loginForm = $('#form-login');
+    const confirmForm = $('#form-confirm-code');
+    const tabs = $('#auth-mode-tabs');
+    $('#reg-feedback').textContent = '';
+    $('#login-feedback').textContent = '';
+    $('#confirm-feedback').textContent = '';
+
+    if (mode === 'confirm') {
+      tabs.hidden = true; regForm.hidden = true; loginForm.hidden = true; confirmForm.hidden = false;
+      $('#auth-dialog-title').textContent = 'Confirma tu cuenta';
+      $('#confirm-notice-box').innerHTML = demoCode
+        ? `Código enviado desde <strong>${escapeHtml(state.settings?.mailFromAddress || 'notificaciones@lati2.app')}</strong>.<br><strong>Código demo:</strong> <code style="font-size:16px;">${escapeHtml(demoCode)}</code>`
+        : 'Revisa tu correo o el Buzón de Seudo-Correo arriba.';
+      if (demoCode) $('#confirm-code-input').value = demoCode;
+    } else {
+      tabs.hidden = false; confirmForm.hidden = true;
+      regForm.hidden = mode !== 'register';
+      loginForm.hidden = mode !== 'login';
+      $('#auth-dialog-title').textContent = mode === 'register' ? 'Únete a Lati2 y recibe 1 regalo gratis' : 'Inicia sesión en Lati2';
+      $$('[data-auth-mode]').forEach((b) => b.classList.toggle('is-active', b.dataset.authMode === mode));
+    }
+    openDialog('dialog-auth');
+  }
+
+  // 9:16 Shareable Story Card with Liquid Glass Aesthetic + Lati2 Mascot + Real Scannable Direct-Gift QR!
+  async function generateStoryCard() {
+    const p = state.featured;
+    if (!p) return;
+    openDialog('dialog-story');
+    const canvas = $('#story-canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const loadImg = (src) =>
+      new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+
+    // 1. Pastel Aurora Glass Backdrop
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#DCEEFB');
+    bg.addColorStop(0.45, '#F5C4DE');
+    bg.addColorStop(1, '#FDE0D2');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Frosted Inner Glass Card
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+    ctx.beginPath();
+    ctx.roundRect(28, 32, W - 56, H - 64, 38);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // 3. Mascot + Brand Header
+    try {
+      const mascot = await loadImg('/assets/brand/mascot-icon.jpg');
+      ctx.save();
+      ctx.beginPath(); ctx.arc(82, 86, 28, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+      ctx.drawImage(mascot, 54, 58, 56, 56);
+      ctx.restore();
+    } catch { /* ignore */ }
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1C1926';
+    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Lati2', 122, 84);
+    ctx.fillStyle = '#C42B6A';
+    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Ranking Nacional del Corazón', 122, 106);
+
+    // 4. Owner Name & Alias on Top
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1C1926';
+    ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(p.displayName, W / 2, 168);
+
+    ctx.fillStyle = '#C42B6A';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`@${p.alias} · ${p.city || 'Venezuela'}`, W / 2, 200);
+
+    // 5. Circular Profile Avatar
+    try {
+      const img = await loadImg(p.avatarUrl || '/assets/demo/camila.jpg');
+      ctx.save();
+      ctx.beginPath(); ctx.arc(W / 2, 286, 58, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+      ctx.drawImage(img, W / 2 - 58, 228, 116, 116);
+      ctx.restore();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(W / 2, 286, 60, 0, Math.PI * 2); ctx.stroke();
+    } catch { /* ignore */ }
+
+    // 6. Luminous Rose Heart Below
+    const drawHeart = (cx, cy, s) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 90 * s);
+      ctx.bezierCurveTo(cx - 120 * s, cy + 15 * s, cx - 135 * s, cy - 85 * s, cx - 55 * s, cy - 105 * s);
+      ctx.bezierCurveTo(cx - 18 * s, cy - 115 * s, cx, cy - 78 * s, cx, cy - 60 * s);
+      ctx.bezierCurveTo(cx, cy - 78 * s, cx + 18 * s, cy - 115 * s, cx + 55 * s, cy - 105 * s);
+      ctx.bezierCurveTo(cx + 135 * s, cy - 85 * s, cx + 120 * s, cy + 15 * s, cx, cy + 90 * s);
+      ctx.closePath();
+    };
+    const cx = W / 2, cy = 472, pct = Math.min(1, p.giftsReceived / 200);
+    ctx.save();
+    drawHeart(cx, cy, 0.96);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fill(); ctx.clip();
+    ctx.fillStyle = '#E84B8A';
+    ctx.fillRect(cx - 160, cy + 92 - pct * 200, 320, 230);
+    ctx.restore();
+    drawHeart(cx, cy, 0.96);
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.stroke();
+
+    ctx.fillStyle = '#1C1926';
+    ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`${p.giftsReceived} / 200`, W / 2, 622);
+
+    ctx.fillStyle = '#5A546A';
+    ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(
+      p.isRanked ? `Puesto #${p.rankPosition} en el Ranking Nacional` : `Faltan ${p.remainingToRank} regalos para el Ranking`,
+      W / 2,
+      654
+    );
+
+    // 7. Scannable Direct-Gift QR Code + "Enviar Regalo" Pill Button
+    try {
+      const qrImg = await loadImg(`/api/qr?alias=${encodeURIComponent(p.alias)}`);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 68, 676, 136, 136, 18);
+      ctx.fill();
+      ctx.drawImage(qrImg, W / 2 - 60, 684, 120, 120);
+    } catch { /* ignore */ }
+
+    ctx.fillStyle = '#E84B8A';
+    ctx.beginPath(); ctx.roundRect(68, 830, W - 136, 58, 29); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`Enviar Regalo a @${p.alias}`, W / 2, 865);
+
+    ctx.fillStyle = '#5A546A';
+    ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('Escanea el QR o toca el enlace del Estado', W / 2, 912);
+  }
+
+  async function openOutboxDialog() {
+    openDialog('dialog-outbox');
+    $('#outbox-from-label').textContent = state.settings?.mailFromAddress || 'notificaciones@lati2.app';
+    const list = $('#outbox-list');
+    list.innerHTML = '<p class="muted-copy">Cargando...</p>';
+    try {
+      const { emails } = await api('/api/emails/outbox');
+      list.innerHTML = emails.length
+        ? emails
+            .map(
+              (m) => `
+              <article class="email-item">
+                <div class="email-meta"><strong>De:</strong> ${escapeHtml(m.from_address)}${m.to_address ? ` · <strong>Para:</strong> ${escapeHtml(m.to_address)}` : ''}</div>
+                <div class="email-subject">${escapeHtml(m.subject)}</div>
+                <div class="email-preview">${escapeHtml(m.text_body)}</div>
+              </article>`
+            )
+            .join('')
+        : '<p class="muted-copy">Sin correos todavía.</p>';
+    } catch (err) { list.innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`; }
+  }
+
+  async function loadAdminOverview() {
+    if (!state.me?.isAdmin) return;
+    try {
+      const data = await api('/api/admin/overview');
+      const s = data.settings;
+      $('#adm-brand').value = s.brandName;
+      $('#adm-rate').value = data.bcvInfo?.rate || s.bcvRate;
+      $('#adm-pm-bank').value = s.pagoMovilBank;
+      $('#adm-pm-phone').value = s.pagoMovilPhone;
+      $('#adm-pm-id').value = s.pagoMovilId;
+      $('#adm-pm-holder').value = s.pagoMovilHolder;
+      $('#adm-trc20').value = s.binanceTrc20;
+      $('#adm-bep20').value = s.binanceBep20;
+      $('#adm-mail-from').value = s.mailFromAddress;
+
+      const sec = data.security;
+      const badge = $('#sec-integrity-badge');
+      badge.textContent = sec.integrity.ok
+        ? `Íntegro (${sec.integrity.checkedCount}/${sec.integrity.checkedCount} SHA-256)`
+        : `${sec.integrity.tampered.length} alterado(s)`;
+      badge.classList.toggle('is-alert', !sec.integrity.ok);
+
+      $('#admin-metrics').innerHTML = `
+        <div class="metric-box"><span>Tasa Oficial BCV</span><strong>Bs. ${formatBs(data.bcvInfo?.rate)}</strong></div>
+        <div class="metric-box"><span>Ingresos aprobados</span><strong>$${formatUsd(data.totals.revenue_usd || 0)} USD</strong></div>
+        <div class="metric-box"><span>Pendientes</span><strong>${data.totals.pending_count || 0}</strong></div>
+        <div class="metric-box"><span>Drive Backup</span><strong style="font-size:15px;">${data.drive.connected ? 'Conectado' : 'Sin conexión'}</strong></div>`;
+
+      const agent = data.paymentAgent || {};
+      $('#agent-status-pill').textContent = `Blockchain ON · Gemini Vision ${agent.geminiVisionEnabled ? 'ON' : 'OFF'}`;
+      $('#agent-verifications-list').innerHTML = (agent.recentVerifications || [])
+        .map(
+          (v) => `
+          <div class="sec-log-item">
+            <div><span class="sec-sev ${v.auto_approved ? 'OK' : 'HIGH'}">${escapeHtml(v.verdict)}</span><strong>${escapeHtml(v.order_code)}</strong> (${escapeHtml(v.method)})</div>
+            <div style="color:var(--ink-muted);margin-top:2px;">${escapeHtml(v.reasoning)}</div>
+          </div>`
+        )
+        .join('') || '<p class="muted-copy">El Agente IA registrará aquí cada verificación.</p>';
+
+      $('#sec-audits-list').innerHTML = (sec.audits || [])
+        .map(
+          (a) => `
+          <div class="sec-log-item">
+            <div><span class="sec-sev ${a.integrity_ok ? 'OK' : 'CRITICAL'}">${a.integrity_ok ? 'ÍNTEGRO' : 'ALERTA'}</span><strong>${escapeHtml(a.trigger_type)}</strong></div>
+            <div style="color:var(--ink-muted);">Hallazgos: ${a.issues_found} · Reparados: ${a.issues_fixed}</div>
+          </div>`
+        )
+        .join('') || '<p class="muted-copy">Sin auditorías.</p>';
+
+      $('#sec-events-list').innerHTML = (sec.events || [])
+        .map(
+          (ev) => `
+          <div class="sec-log-item">
+            <div><span class="sec-sev ${escapeHtml(ev.severity)}">${escapeHtml(ev.severity)}</span><strong>${escapeHtml(ev.event_type)}</strong></div>
+            <div style="color:var(--ink-muted);">${escapeHtml(ev.detail)}</div>
+          </div>`
+        )
+        .join('') || '<p class="muted-copy">0 intentos de intrusión.</p>';
+
+      $('#admin-orders-list').innerHTML = (data.payments || [])
+        .map(
+          (o) => `
+          <div class="order-row">
+            <div class="order-row-top">
+              <strong>${escapeHtml(o.order_code)} · ${o.quantity}x ${escapeHtml(o.item_name)}</strong>
+              <span class="order-status ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+            </div>
+            <div>Método: <strong>${escapeHtml(o.method)}</strong> · Total: <strong>$${formatUsd(o.amount_usd)} USD</strong>${o.method === 'pago_movil' ? ` (Bs. ${formatBs(o.amount_bs)})` : ''} · Ref: <code>${escapeHtml(o.reference_code)}</code></div>
+            ${
+              o.status === 'pending'
+                ? `<div class="order-actions">
+                    <button type="button" class="btn-rose btn-sm" data-approve-pay="${o.id}">Aprobar</button>
+                    <button type="button" class="btn-glass-outline btn-sm" data-reject-pay="${o.id}">Rechazar</button>
+                  </div>`
+                : ''
+            }
+          </div>`
+        )
+        .join('') || '<p class="muted-copy">No hay órdenes.</p>';
+    } catch (err) { showToast(err.message); }
+  }
+
+  async function loadProfileByAlias(alias, switchToHeart = true) {
+    try {
+      const { profile } = await api(`/api/profiles/${encodeURIComponent(alias)}`);
+      state.featured = profile;
+      renderHeartProfile();
+      renderSpotlightChips();
+      if (switchToHeart) setActiveView('heart');
+    } catch (err) { showToast(err.message); }
+  }
+
+  async function syncBcvRateLive() {
+    try {
+      const res = await api('/api/bcv/sync', { method: 'POST' });
+      state.bcvInfo = res.bcvInfo;
+      if (state.settings) state.settings.bcvRate = res.bcvInfo.rate;
+      renderPackagesAndStore();
+      if ($('#dialog-checkout').open) updateCheckoutSummaryAndPayments();
+      showToast(`Tasa oficial BCV actualizada: Bs. ${formatBs(res.bcvInfo.rate)} / USD`);
+    } catch (err) { showToast(err.message); }
+  }
+
+  async function bootstrap() {
+    const pathMatch = window.location.pathname.match(/^\/u\/([^/]+)/i);
+    const aliasParam = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
+    const urlParams = new URLSearchParams(window.location.search);
+    const autoGift = urlParams.get('regalar') === '1';
+    const qs = aliasParam ? `?alias=${encodeURIComponent(aliasParam)}` : '';
+
+    const data = await api(`/api/bootstrap${qs}`);
+    state.brand = data.brand;
+    state.packages = data.packages || [];
+    state.settings = data.settings;
+    state.bcvInfo = data.settings.bcvInfo || { rate: data.settings.bcvRate };
+    state.stats = data.stats;
+    state.gifts = data.gifts;
+    state.me = data.me;
+    state.featured = data.featuredProfile;
+
+    $('#brand-name-text').textContent = `${state.brand.name}.`;
+    document.title = `${state.brand.name} — Llena tu Corazón y Conquista el Ranking Nacional`;
+    $('#ranking-capacity-pill').textContent = `${state.stats.totalUsers.toLocaleString('es-VE')} / ${state.stats.maxCapacityUsers.toLocaleString('es-VE')} activos`;
+
+    const [r1, r2] = await Promise.all([
+      api('/api/ranking?tab=ranked&limit=3'),
+      api('/api/ranking?tab=rising&limit=3'),
+    ]);
+    state.spotlightUsers = [...r2.items.slice(0, 2), ...r1.items.slice(0, 3)];
+
+    renderAuthChrome();
+    renderHeartProfile();
+    renderSpotlightChips();
+    renderPackagesAndStore();
+
+    // Direct Gift Deep-Link: when arriving from shared WhatsApp Status / RRSS card (?regalar=1), open Gift Modal straight for that profile!
+    if (autoGift && state.featured) {
+      setTimeout(() => {
+        openCheckoutForGift(state.gifts[0], state.featured.alias);
+      }, 320);
+    }
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', (e) => {
+      const navBtn = e.target.closest('[data-view]');
+      if (navBtn) { setActiveView(navBtn.dataset.view); return; }
+
+      const closeBtn = e.target.closest('[data-close-dialog]');
+      if (closeBtn) { closeDialog(closeBtn.dataset.closeDialog); return; }
+
+      const spotBtn = e.target.closest('[data-load-alias]');
+      if (spotBtn) { loadProfileByAlias(spotBtn.dataset.loadAlias, false); return; }
+
+      const visitBtn = e.target.closest('[data-visit-heart]');
+      if (visitBtn) { loadProfileByAlias(visitBtn.dataset.visitHeart, true); return; }
+
+      const quickGiftBtn = e.target.closest('[data-quick-gift]');
+      if (quickGiftBtn) { openCheckoutForGift(state.gifts[0], quickGiftBtn.dataset.quickGift); return; }
+
+      const packBtn = e.target.closest('[data-buy-package]');
+      if (packBtn) { openCheckoutForPackage(packBtn.dataset.buyPackage); return; }
+
+      const catBtn = e.target.closest('[data-gift-cat]');
+      if (catBtn) { state.storeCategory = catBtn.dataset.giftCat; renderPackagesAndStore(); return; }
+
+      const buyBtn = e.target.closest('[data-buy-gift]');
+      if (buyBtn) {
+        const g = state.gifts.find((item) => item.slug === buyBtn.dataset.buyGift);
+        openCheckoutForGift(g);
+        return;
+      }
+
+      const methodBtn = e.target.closest('[data-pay-method]');
+      if (methodBtn) {
+        state.checkoutMethod = methodBtn.dataset.payMethod;
+        $$('[data-pay-method]').forEach((b) => b.classList.toggle('is-active', b === methodBtn));
+        updateCheckoutSummaryAndPayments();
+        return;
+      }
+
+      const copyValBtn = e.target.closest('[data-copy-val]');
+      if (copyValBtn) { copyText(copyValBtn.dataset.copyVal, 'Dato copiado'); return; }
+
+      const authTabBtn = e.target.closest('[data-auth-mode]');
+      if (authTabBtn) { openAuthDialog(authTabBtn.dataset.authMode); return; }
+
+      const rankTabBtn = e.target.closest('[data-rank-tab]');
+      if (rankTabBtn) {
+        state.rankingTab = rankTabBtn.dataset.rankTab;
+        state.rankingPage = 1;
+        $$('[data-rank-tab]').forEach((b) => {
+          const active = b === rankTabBtn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        loadRanking();
+        return;
+      }
+
+      const lbImg = e.target.closest('[data-lightbox-src]');
+      if (lbImg) {
+        $('#lightbox-img').src = lbImg.dataset.lightboxSrc;
+        $('#lightbox-caption').textContent = lbImg.dataset.lightboxTitle || 'Foto';
+        openDialog('dialog-lightbox');
+        return;
+      }
+
+      if (e.target.closest('[data-add-gallery]')) {
+        if (!state.me) { openAuthDialog('register'); return; }
+        $('#input-gallery-file').click();
+        return;
+      }
+
+      const delGalBtn = e.target.closest('[data-del-gallery-idx]');
+      if (delGalBtn) {
+        api(`/api/profile/gallery/${delGalBtn.dataset.delGalleryIdx}`, { method: 'DELETE' })
+          .then((res) => {
+            state.me = res.user;
+            if (state.featured?.alias === state.me.alias) { state.featured.gallery = res.gallery; renderHeartProfile(); }
+            renderAuthChrome();
+            showToast('Foto eliminada.');
+          })
+          .catch((err) => showToast(err.message));
+        return;
+      }
+
+      const approveBtn = e.target.closest('[data-approve-pay]');
+      if (approveBtn) {
+        api(`/api/admin/payments/${approveBtn.dataset.approvePay}/approve`, { method: 'POST' })
+          .then(() => { showToast('Orden aprobada.'); loadAdminOverview(); bootstrap(); })
+          .catch((err) => showToast(err.message));
+        return;
+      }
+
+      const rejectBtn = e.target.closest('[data-reject-pay]');
+      if (rejectBtn) {
+        api(`/api/admin/payments/${rejectBtn.dataset.rejectPay}/reject`, { method: 'POST' })
+          .then(() => { showToast('Orden rechazada.'); loadAdminOverview(); })
+          .catch((err) => showToast(err.message));
+      }
+    });
+
+    // Home Frosted Search Bar
+    $('#home-search-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = $('#home-search-input').value.trim().replace(/^@+/, '');
+      if (!q) return;
+      try {
+        await loadProfileByAlias(q, true);
+        $('#home-search-input').value = '';
+      } catch {
+        state.rankingQuery = q;
+        state.rankingPage = 1;
+        $('#ranking-search-input').value = q;
+        setActiveView('ranking');
+      }
+    });
+
+    $('#btn-quick-ranking').addEventListener('click', () => setActiveView('ranking'));
+    $('#heart-interactive').addEventListener('click', triggerHeartCelebration);
+    $('#btn-sync-bcv').addEventListener('click', syncBcvRateLive);
+    $('#btn-admin-sync-bcv').addEventListener('click', async () => { await syncBcvRateLive(); loadAdminOverview(); });
+    $('#btn-header-auth').addEventListener('click', () => (state.me ? setActiveView('profile') : openAuthDialog('register')));
+    $('#btn-header-credits').addEventListener('click', () => setActiveView('store'));
+    $('#btn-hero-join').addEventListener('click', () => (state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register')));
+    $('#btn-hero-packages').addEventListener('click', () => setActiveView('store'));
+    $('#btn-profile-buy-pack').addEventListener('click', () => setActiveView('store'));
+    $('#btn-open-outbox').addEventListener('click', openOutboxDialog);
+    $('#btn-open-outbox-profile').addEventListener('click', openOutboxDialog);
+
+    $('#btn-quick-avatar').addEventListener('click', () => {
+      if (!state.me) {
+        showToast('Regístrate gratis para subir tu foto de perfil y galería de 4 fotos.');
+        openAuthDialog('register');
+        return;
+      }
+      if (state.featured?.alias !== state.me.alias) {
+        loadProfileByAlias(state.me.alias, true);
+        showToast('Mostrando tu corazón. Toca de nuevo la cámara para subir tu foto.');
+        return;
+      }
+      $('#input-avatar-file').click();
+    });
+
+    $('#btn-upload-avatar-profile').addEventListener('click', () => $('#input-avatar-file').click());
+    $('#btn-upload-gallery-profile').addEventListener('click', () => $('#input-gallery-file').click());
+
+    $('#input-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData(); fd.append('photo', file);
+      try {
+        const res = await api('/api/profile/avatar', { method: 'POST', body: fd });
+        state.me = res.user;
+        if (state.featured?.alias === state.me.alias) { state.featured.avatarUrl = res.avatarUrl; renderHeartProfile(); }
+        renderAuthChrome();
+        showToast('Foto de perfil actualizada.');
+      } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
+    });
+
+    $('#input-gallery-file').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData(); fd.append('photo', file);
+      try {
+        const res = await api('/api/profile/gallery', { method: 'POST', body: fd });
+        state.me = res.user;
+        if (state.featured?.alias === state.me.alias) { state.featured.gallery = res.gallery; renderHeartProfile(); }
+        renderAuthChrome();
+        showToast(`Foto agregada (${res.gallery.length}/4).`);
+      } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
+    });
+
+    $('#btn-send-gift-hero').addEventListener('click', () => openCheckoutForGift(state.gifts[0], state.featured?.alias));
+
+    $('#btn-follow-owner').addEventListener('click', async () => {
+      if (!state.me) { openAuthDialog('register'); return; }
+      if (!state.featured) return;
+      try {
+        const res = await api(`/api/profiles/${encodeURIComponent(state.featured.alias)}/follow`, { method: 'POST' });
+        state.featured.isFollowing = res.following;
+        state.featured.followersCount = res.followersCount;
+        renderHeartProfile();
+        showToast(res.following ? `Siguiendo a @${state.featured.alias}` : 'Dejaste de seguir');
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#btn-copy-alias-link').addEventListener('click', () => {
+      if (state.featured) copyText(getProfileShareUrl(state.featured.alias), 'Enlace directo copiado');
+    });
+
+    const openWhatsAppShare = () => {
+      if (!state.featured) return;
+      const url = getProfileShareUrl(state.featured.alias);
+      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para el Ranking Nacional (${state.featured.giftsReceived}/200). Toca aquí para ir directo a mi perfil: ${url}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    };
+
+    $('#btn-share-whatsapp').addEventListener('click', openWhatsAppShare);
+    $('#btn-story-whatsapp').addEventListener('click', openWhatsAppShare);
+    $('#btn-generate-story').addEventListener('click', generateStoryCard);
+
+    $('#btn-download-story').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = `lati2-${state.featured?.alias || 'corazon'}-qr.png`;
+      a.href = $('#story-canvas').toDataURL('image/png');
+      a.click();
+      if (state.featured) {
+        copyText(getProfileShareUrl(state.featured.alias), 'Tarjeta descargada y enlace directo copiado');
+      }
+    });
+
+    $('#btn-share-native').addEventListener('click', async () => {
+      if (!state.featured) return;
+      const url = getProfileShareUrl(state.featured.alias);
+      const text = `Toca para enviar un regalo directo a @${state.featured.alias} en ${state.brand.name}`;
+      if (navigator.share) { try { await navigator.share({ title: state.brand.name, text, url }); } catch { /* ok */ } }
+      else copyText(`${text} ${url}`, 'Enlace directo copiado');
+    });
+
+    $('#btn-change-recipient').addEventListener('click', () => setActiveView('ranking'));
+
+    $('#ranking-search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.rankingQuery = $('#ranking-search-input').value.trim();
+      state.rankingPage = 1;
+      loadRanking();
+    });
+
+    $('#btn-profile-register').addEventListener('click', () => openAuthDialog('register'));
+    $('#btn-profile-login').addEventListener('click', () => openAuthDialog('login'));
+    $('#btn-view-my-heart').addEventListener('click', () => { if (state.me) loadProfileByAlias(state.me.alias, true); });
+    $('#btn-logout').addEventListener('click', async () => {
+      await api('/api/auth/logout', { method: 'POST' });
+      state.me = null;
+      await bootstrap();
+      showToast('Sesión cerrada.');
+    });
+
+    $('#form-register').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#reg-feedback').textContent = '';
+      if (!e.currentTarget.reportValidity()) return;
+      const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+      body.acceptTerms = $('#reg-accept').checked;
+      try {
+        const res = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        state.me = res.user;
+        renderAuthChrome();
+        openAuthDialog('confirm', res.demoVerificationCode || '');
+        showToast('Cuenta creada. Ingresa el código enviado desde notificaciones@lati2.app.');
+      } catch (err) { $('#reg-feedback').textContent = err.message; }
+    });
+
+    $('#form-confirm-code').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#confirm-feedback').textContent = '';
+      try {
+        const res = await api('/api/auth/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('#confirm-code-input').value.trim() }) });
+        state.me = res.user;
+        closeDialog('dialog-auth');
+        renderAuthChrome();
+        renderHeartProfile();
+        showToast('Cuenta confirmada. Ya tienes tu 1er regalo gratis.');
+      } catch (err) { $('#confirm-feedback').textContent = err.message; }
+    });
+
+    $('#form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#login-feedback').textContent = '';
+      const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+      try {
+        const res = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        state.me = res.user;
+        closeDialog('dialog-auth');
+        await bootstrap();
+        if (state.me.isAdmin) loadAdminOverview();
+        showToast(`Bienvenido, @${state.me.alias}`);
+      } catch (err) { $('#login-feedback').textContent = err.message; }
+    });
+
+    $('#btn-demo-admin-login').addEventListener('click', () => {
+      $('#login-identifier').value = 'admin@latido.app';
+      $('#login-password').value = 'LatidoAdmin2026!';
+      $('#form-login').requestSubmit();
+    });
+
+    $('#form-edit-profile').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+      try {
+        const res = await api('/api/profile/me', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        state.me = res.user;
+        if (state.featured?.id === state.me.id) { state.featured = { ...state.featured, ...state.me }; renderHeartProfile(); }
+        renderAuthChrome();
+        showToast('Perfil actualizado.');
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#chk-qty').addEventListener('change', updateCheckoutSummaryAndPayments);
+    $('#chk-recipient').addEventListener('input', updateCheckoutSummaryAndPayments);
+    $('#binance-network').addEventListener('change', updateCheckoutSummaryAndPayments);
+
+    $('#btn-send-free-now').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/gifts/send-free', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientAlias: $('#chk-recipient').value.trim(),
+            giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
+            message: $('#chk-message').value.trim(),
+            isAnonymous: $('#chk-anon').checked,
+          }),
+        });
+        state.me = res.me;
+        closeDialog('dialog-checkout');
+        await loadProfileByAlias(res.recipient.alias, true);
+        renderAuthChrome();
+        triggerHeartCelebration();
+        showToast(`Tu 1er regalo gratis llegó a @${res.recipient.alias}`);
+      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+    });
+
+    $('#btn-send-with-credits').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/gifts/send-with-credits', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientAlias: $('#chk-recipient').value.trim(),
+            giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
+            quantity: Number($('#chk-qty').value || 1),
+            message: $('#chk-message').value.trim(),
+            isAnonymous: $('#chk-anon').checked,
+          }),
+        });
+        state.me = res.me;
+        closeDialog('dialog-checkout');
+        await loadProfileByAlias(res.recipient.alias, true);
+        renderAuthChrome();
+        triggerHeartCelebration();
+        showToast(`Enviado desde tu saldo. Te quedan ${state.me.giftCredits} obsequios.`);
+      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+    });
+
+    $('#form-checkout').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('#checkout-feedback').textContent = '';
+
+      const fd = new FormData();
+      fd.append('method', state.checkoutMethod);
+      fd.append('instantSandbox', String($('#chk-instant-sandbox').checked));
+
+      if (state.checkoutMethod === 'pago_movil') {
+        fd.append('network', 'PAGO_MOVIL_PERSONAL');
+        fd.append('referenceCode', $('#pm-reference').value.trim());
+        const file = $('#pm-receipt').files?.[0];
+        if (file) fd.append('receipt', file);
+      } else if (state.checkoutMethod === 'binance_usdt') {
+        fd.append('network', $('#binance-network').value);
+        fd.append('referenceCode', $('#binance-reference').value.trim());
+      } else if (state.checkoutMethod === 'card_usd') {
+        const digits = $('#cc-number').value.replace(/\D/g, '');
+        if (digits.length < 13) {
+          $('#checkout-feedback').textContent = 'Ingresa un número de tarjeta válido para este pago único.';
+          return;
+        }
+        fd.append('network', 'ONETIME_CARD_USD');
+        fd.append('cardConfirmed', '1');
+      }
+
+      try {
+        if (state.checkoutMode === 'package') {
+          fd.append('packageSlug', state.checkoutPackage.slug);
+          const res = await api('/api/packages/checkout', { method: 'POST', body: fd });
+          clearSensitiveCardInputs();
+          state.me = res.me;
+          closeDialog('dialog-checkout');
+          renderAuthChrome();
+          renderHeartProfile();
+          showToast(
+            res.status === 'approved'
+              ? `${res.package.name} acreditado (+${res.package.credits} obsequios).`
+              : `Orden ${res.orderCode} registrada: ${res.agentVerdict?.reasoning || 'en verificación IA'}`
+          );
+        } else {
+          fd.append('recipientAlias', $('#chk-recipient').value.trim());
+          fd.append('giftSlug', state.checkoutGift?.slug || 'rosa-eterna');
+          fd.append('quantity', $('#chk-qty').value);
+          fd.append('senderName', $('#chk-sender-name').value.trim());
+          fd.append('payerEmail', $('#chk-email').value.trim());
+          fd.append('message', $('#chk-message').value.trim());
+          fd.append('isAnonymous', String($('#chk-anon').checked));
+          const res = await api('/api/payments/checkout', { method: 'POST', body: fd });
+          clearSensitiveCardInputs();
+          closeDialog('dialog-checkout');
+          if (res.status === 'approved' && res.credited) {
+            await loadProfileByAlias(res.credited.recipient.alias, true);
+            triggerHeartCelebration();
+            showToast(
+              res.credited.justEnteredRanking
+                ? `¡Corazón lleno! @${res.credited.recipient.alias} entró al Ranking Nacional.`
+                : `Pago ${res.orderCode} validado (${res.agentVerdict?.verdict || 'OK'}).`
+            );
+          } else {
+            showToast(`Orden ${res.orderCode}: ${res.agentVerdict?.reasoning || 'en verificación IA'}`);
+          }
+        }
+      } catch (err) { $('#checkout-feedback').textContent = err.message; }
+    });
+
+    $('#form-sim-bank-alert').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/api/agent/bank-notification', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bank: state.settings?.pagoMovil?.bank || 'Banco de Venezuela',
+            referenceCode: $('#sim-bank-ref').value.trim(),
+            amountBs: Number($('#sim-bank-bs').value.replace(',', '.')),
+          }),
+        });
+        showToast(res.message);
+        $('#sim-bank-ref').value = '';
+        $('#sim-bank-bs').value = '';
+        loadAdminOverview();
+        bootstrap();
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#form-admin-settings').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+      try {
+        await api('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        await bootstrap();
+        await loadAdminOverview();
+        showToast('Configuración actualizada.');
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#btn-run-self-audit').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/admin/security/audit', { method: 'POST' });
+        showToast(`Auto-revisión completada: ${res.report.issuesFixed} reparados · Integridad ${res.report.integrityOk ? 'OK' : 'ALERTA'}`);
+        loadAdminOverview();
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#btn-test-security-alert').addEventListener('click', async () => {
+      try {
+        await api('/api/admin/security/test-alert', { method: 'POST' });
+        showToast('Alerta de seguridad enviada al buzón oficial.');
+        loadAdminOverview();
+      } catch (err) { showToast(err.message); }
+    });
+
+    $('#btn-trigger-drive-backup').addEventListener('click', async () => {
+      const btn = $('#btn-trigger-drive-backup');
+      btn.disabled = true;
+      try {
+        const res = await api('/api/admin/drive-backup', { method: 'POST' });
+        showToast(`Respaldo guardado en Google Drive (${res.fileName})`);
+        loadAdminOverview();
+      } catch (err) { showToast(err.message); } finally { btn.disabled = false; }
+    });
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+
+  hydrateIcons(document);
+  initModernWebProgressiveEnhancements();
+  bindEvents();
+  bootstrap().catch((err) => showToast(err.message));
+})();
