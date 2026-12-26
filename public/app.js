@@ -5487,6 +5487,7 @@
       }
       const clean = String(alias || '').trim().toLowerCase();
       if (!clean || clean === String(state.me.alias || '').toLowerCase()) return;
+      dmState.openingDirect = true;
       setActiveView('chat');
       const searchBox = $('#dm-user-search');
       const searchRes = $('#dm-search-results');
@@ -5506,10 +5507,13 @@
         }
       } catch (err) {
         showToast(err.message);
+      } finally {
+        dmState.openingDirect = false;
       }
     }
 
     window.__lati2RefreshDm = () => {
+      if (dmState.openingDirect) return;
       if (!dmState.openThread) {
         loadDmInbox();
       } else {
@@ -5916,11 +5920,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v25-dm-shield').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v26-modern-icons').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=25')
+        .register('/sw.js?v=26')
         .then((reg) => {
           reg.update().catch(() => {});
         })

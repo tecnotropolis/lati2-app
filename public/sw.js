@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v25 Private DM Chat + AI Sexualized Media Shield) */
-const CACHE_NAME = 'lati2-v25-dm-shield';
+/* Lati2 — Service Worker (v26 Modern 2027 Duotone Icons & DM Polish) */
+const CACHE_NAME = 'lati2-v26-modern-icons';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
