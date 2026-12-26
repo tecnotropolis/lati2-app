@@ -1570,9 +1570,9 @@ app.get('/api/feed', (req, res) => {
 
   const myFollows = new Set();
   if (req.user) {
-    db.prepare('SELECT followed_user_id FROM follows WHERE follower_user_id = ?')
+    db.prepare('SELECT following_id FROM follows WHERE follower_id = ?')
       .all(req.user.id)
-      .forEach((f) => myFollows.add(f.followed_user_id));
+      .forEach((f) => myFollows.add(f.following_id));
   }
 
   const mapFeedUser = (row) => {
@@ -1589,8 +1589,11 @@ app.get('/api/feed', (req, res) => {
       commentCount: meta[url]?.commentCount || 0,
       likedByMe: Boolean(meta[url]?.likedByMe),
     }));
+    const pct = Math.min(100, Math.round((Number(u.giftsReceived || 0) / config.HEART_GOAL) * 100));
     return {
       ...u,
+      heartPercent: Number(u.progressPct ?? pct),
+      heartGoal: config.HEART_GOAL,
       feedPhotos,
       totalGalleryCount: rawPhotos.length,
       isFollowing: req.user ? myFollows.has(row.id) : false,
@@ -1608,12 +1611,13 @@ app.get('/api/feed', (req, res) => {
     hasMore: offset + rows.length < total,
     stories: storyRows.map((r) => {
       const s = sanitizeUser(r);
+      const pct = Math.min(100, Math.round((Number(s.giftsReceived || 0) / config.HEART_GOAL) * 100));
       return {
         alias: s.alias,
         displayName: s.displayName,
         avatarUrl: s.avatarUrl,
         giftsReceived: s.giftsReceived,
-        heartPercent: s.heartPercent,
+        heartPercent: Number(s.progressPct ?? pct),
         isRanked: s.isRanked,
         rankPosition: s.rankPosition,
       };
