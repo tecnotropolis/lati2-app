@@ -1490,7 +1490,19 @@ const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
 app.use(express.static(PUBLIC_DIR));
 
 app.get('/descargar', (_req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, 'descargar.html'));
+  const indexPath = path.join(PUBLIC_DIR, 'index.html');
+  let html = fs.readFileSync(indexPath, 'utf8');
+  html = html
+    .replace(/<title>.*?<\/title>/, '<title>Lati2 — Haz que el mundo haga latir tu corazón</title>')
+    .replace(
+      /<meta property="og:title" content="[^"]*">/,
+      '<meta property="og:title" content="Lati2 — ¿Lograrás llenar tu corazón y conquistar el Top Latidos?">'
+    )
+    .replace(
+      /<meta property="og:description" content="[^"]*">/,
+      '<meta property="og:description" content="Prueba el corazón líquido interactivo, recibe tu 1er regalo gratis e instala Lati2 en iPhone o Android.">'
+    );
+  res.send(html);
 });
 
 app.get('/u/:alias', (req, res) => {

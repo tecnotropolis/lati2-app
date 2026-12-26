@@ -144,18 +144,24 @@
     });
   }
 
-  function setActiveView(viewName) {
-    state.activeView = viewName;
+  function setActiveView(viewName, { forceHeart = false } = {}) {
+    const resolved =
+      viewName === 'heart' && !forceHeart && !state.me && !state.viewingExplicitProfile
+        ? 'landing'
+        : viewName;
+    state.activeView = resolved;
     $$('.view-section').forEach((sec) => {
-      const active = sec.id === `view-${viewName}`;
+      const active = sec.id === `view-${resolved}`;
       sec.hidden = !active;
       sec.classList.toggle('is-active', active);
     });
     $$('[data-view]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.view === viewName);
+      const isDockMatch =
+        btn.dataset.view === resolved || (resolved === 'landing' && btn.dataset.view === 'heart');
+      btn.classList.toggle('is-active', isDockMatch);
     });
-    if (viewName === 'ranking') loadRanking();
-    if (viewName === 'profile' && state.me?.isAdmin) loadAdminOverview();
+    if (resolved === 'ranking') loadRanking();
+    if (resolved === 'profile' && state.me?.isAdmin) loadAdminOverview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -918,7 +924,10 @@
       state.featured = profile;
       renderHeartProfile();
       renderSpotlightChips();
-      if (switchToHeart) setActiveView('heart');
+      if (switchToHeart) {
+        state.viewingExplicitProfile = true;
+        setActiveView('heart', { forceHeart: true });
+      }
     } catch (err) { showToast(err.message); }
   }
 
@@ -936,6 +945,7 @@
   async function bootstrap() {
     const pathMatch = window.location.pathname.match(/^\/u\/([^/]+)/i);
     const aliasParam = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
+    const isDescargarPath = /^\/descargar\/?$/i.test(window.location.pathname);
     const urlParams = new URLSearchParams(window.location.search);
     const autoGift = urlParams.get('regalar') === '1';
     const qs = aliasParam ? `?alias=${encodeURIComponent(aliasParam)}` : '';
@@ -964,6 +974,21 @@
     renderHeartProfile();
     renderSpotlightChips();
     renderPackagesAndStore();
+
+    // Decide initial screen right after the 2s Mascot Startup Intro:
+    // 1. Shared /u/:alias deep-link -> target person's heart profile directly
+    // 2. /descargar OR guest (not logged in) -> Promotional Interactive Landing (#view-landing)
+    // 3. Logged-in user on / -> their own heart profile
+    if (aliasParam) {
+      state.viewingExplicitProfile = true;
+      setActiveView('heart', { forceHeart: true });
+    } else if (isDescargarPath || !state.me) {
+      state.viewingExplicitProfile = false;
+      setActiveView('landing');
+    } else {
+      state.viewingExplicitProfile = true;
+      setActiveView('heart', { forceHeart: true });
+    }
 
     // Direct Gift Deep-Link: when arriving from shared WhatsApp Status / RRSS card (?regalar=1), open Gift Modal straight for that profile!
     if (autoGift && state.featured) {
@@ -1955,6 +1980,7 @@
       if (typeof loadRanking === 'function') {
         loadRanking().catch(() => {});
       }
+      window.dispatchEvent(new CustomEvent('lati2:live-refresh'));
     }, 350);
   }
 

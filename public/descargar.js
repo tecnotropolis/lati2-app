@@ -278,12 +278,19 @@
 
       const listEl = $('lp-rank-list');
       const items = rankRes?.items || rankRes?.ranking || [];
+      const inMainApp = Boolean(document.getElementById('view-heart'));
       if (listEl && items.length) {
         listEl.innerHTML = '';
         items.slice(0, 3).forEach((u, idx) => {
           const row = document.createElement('a');
           row.className = 'lp-rank-row';
           row.href = `/u/${encodeURIComponent(u.alias)}?regalar=1`;
+          if (inMainApp) {
+            row.dataset.visitHeart = u.alias;
+            row.addEventListener('click', (ev) => {
+              ev.preventDefault();
+            });
+          }
 
           const pos = document.createElement('span');
           pos.className = 'lp-rank-pos';
@@ -315,8 +322,28 @@
   }
   loadLivePulse();
 
+  // ---- Embedded Landing CTAs (Join, Explore Top Latidos) ----
+  const openJoinModal = () => {
+    sfx()?.tap?.();
+    installDialog?.close();
+    const authBtn = document.getElementById('btn-header-auth');
+    if (authBtn) {
+      authBtn.click();
+    } else {
+      window.location.href = '/';
+    }
+  };
+  $('lp-btn-join')?.addEventListener('click', openJoinModal);
+  $('lp-dlg-join')?.addEventListener('click', openJoinModal);
+  $('lp-btn-explore-top')?.addEventListener('click', () => {
+    sfx()?.tap?.();
+    const dockRank = document.getElementById('dock-ranking');
+    if (dockRank) dockRank.click();
+    else window.location.href = '/';
+  });
+
   // ---- PWA Install Flow + Native <dialog> Guide ----
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && !document.getElementById('view-heart')) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
@@ -367,24 +394,26 @@
   });
 
   // ---- Real-Time Live Sync & Automatic App Update Listener ----
-  let knownBuildId = null;
-  let reloadingForUpdate = false;
-  async function applyLiveAppUpdate() {
-    if (reloadingForUpdate) return;
-    reloadingForUpdate = true;
-    toast('✨ Nueva actualización de Lati2 disponible — actualizando en vivo...');
-    try {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-      const reg = await navigator.serviceWorker?.getRegistration();
-      if (reg) await reg.update();
-    } catch { /* ok */ }
-    setTimeout(() => window.location.reload(), 1100);
-  }
+  window.addEventListener('lati2:live-refresh', () => { loadLivePulse(); });
 
-  if (typeof EventSource !== 'undefined') {
+  if (!document.getElementById('view-heart') && typeof EventSource !== 'undefined') {
+    let knownBuildId = null;
+    let reloadingForUpdate = false;
+    async function applyLiveAppUpdate() {
+      if (reloadingForUpdate) return;
+      reloadingForUpdate = true;
+      toast('✨ Nueva actualización de Lati2 disponible — actualizando en vivo...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (reg) await reg.update();
+      } catch { /* ok */ }
+      setTimeout(() => window.location.reload(), 1100);
+    }
+
     const es = new EventSource('/api/live/stream');
     es.addEventListener('hello', (ev) => {
       try {
