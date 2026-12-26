@@ -25,8 +25,8 @@
     },
     2: {
       icon: '📲',
-      title: 'Comparte tu Tarjeta QR en WhatsApp e Instagram',
-      copy: 'Lati2 genera tu tarjeta vertical lista para tus Estados y Reels. Cada persona que toca tu link o escanea tu QR entra directo a tu perfil para enviarte un regalo al instante.',
+      title: 'Comparte tu corazón con todos',
+      copy: 'Lati2 crea tu enlace personal y tu tarjeta QR para compartir donde y como tú quieras. Quien los abra entra directo a tu perfil para enviarte un regalo al instante.',
     },
     3: {
       icon: '🏆',
@@ -387,7 +387,7 @@
     sfx()?.tap?.();
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast('¡Link de descarga copiado! Compártelo en tus estados.');
+      toast('¡Link copiado! Comparte tu corazón con todos.');
     } catch {
       toast(shareUrl);
     }

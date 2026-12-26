@@ -270,7 +270,7 @@
       privacyBadge.innerHTML = `<span class="svg-ico">${ICONS.ui('check')}</span><span>Visible solo para ti</span>`;
       const recent = p.recentGifts || [];
       if (!recent.length) {
-        giftsContainer.innerHTML = '<p class="muted-copy">Aún no has recibido obsequios. Comparte tu tarjeta en Estados de WhatsApp.</p>';
+        giftsContainer.innerHTML = '<p class="muted-copy">Aún no has recibido obsequios. Comparte tu corazón con todos para recibir el primero.</p>';
       } else {
         giftsContainer.innerHTML = `<ul class="gifts-feed-list">${recent
           .map(
