@@ -432,6 +432,63 @@
     renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
     $('#gallery-counter').textContent = `${(p.gallery || []).length} / ${state.brand.maxGalleryPhotos}`;
 
+    // Smart Productive Strip (Owner: Viral QR + Boost Heart | Visitor: 1-Tap Express Gifts)
+    const smartStrip = $('#sp-smart-strip');
+    if (smartStrip) {
+      if (isOwnProfile) {
+        const invReady = Number(state.inventoryTotal || 0);
+        const milestone = p.isRanked
+          ? `Top #${p.rankPosition}`
+          : `Faltan ${p.remainingToRank} para Top`;
+        smartStrip.innerHTML = `
+          <div class="sp-smart-head">
+            <span>Impulsa tu corazón</span>
+            <span class="sp-smart-badge">${escapeHtml(milestone)}</span>
+          </div>
+          <div class="sp-smart-owner-grid">
+            <button type="button" class="sp-smart-card is-viral" data-smart-action="qr">
+              <span class="sp-smart-emo" aria-hidden="true">✨</span>
+              <span class="sp-smart-txt">
+                <strong>Tarjeta QR viral</strong>
+                <small>WhatsApp, IG y FB</small>
+              </span>
+            </button>
+            <button type="button" class="sp-smart-card is-boost" data-smart-action="${invReady > 0 ? 'inventory' : 'self-boost'}">
+              <span class="sp-smart-emo" aria-hidden="true">${invReady > 0 ? '🎁' : '🔥'}</span>
+              <span class="sp-smart-txt">
+                <strong>${invReady > 0 ? `Usar inventario (${invReady})` : 'Impulsar corazón'}</strong>
+                <small>${invReady > 0 ? 'Aplica tus guardados' : 'Súmate regalos hoy'}</small>
+              </span>
+            </button>
+          </div>`;
+      } else {
+        const allGifts = state.gifts || [];
+        const pick1 = allGifts.find((g) => Number(g.price_usd) <= 0.3) || allGifts[0];
+        const pick2 = allGifts.find((g) => Number(g.price_usd) >= 0.9 && Number(g.price_usd) <= 1.2) || allGifts[Math.floor(allGifts.length / 2)];
+        const pick3 = [...allGifts].reverse().find((g) => Number(g.price_usd) >= 4.0) || allGifts[allGifts.length - 1];
+        const picks = [pick1, pick2, pick3].filter(Boolean);
+        smartStrip.innerHTML = `
+          <div class="sp-smart-head">
+            <span>Impulso rápido a @${escapeHtml(p.alias)}</span>
+            <span class="sp-smart-badge">1 toque</span>
+          </div>
+          <div class="sp-express-grid">
+            ${picks
+              .map((g) => {
+                const pr = Number(g.price_usd || 0);
+                const isVip = pr >= 3.0;
+                return `
+                  <button type="button" class="sp-express-tile${isVip ? ' is-vip' : ''}" data-express-gift="${escapeHtml(g.slug)}">
+                    <span class="sp-express-emo" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+                    <strong class="sp-express-name">${escapeHtml(g.name)}</strong>
+                    <span class="sp-express-price">$${formatUsd(pr)}</span>
+                  </button>`;
+              })
+              .join('')}
+          </div>`;
+      }
+    }
+
     // Strict Owner-Only Privacy for Gift Senders
     const giftsContainer = $('#owner-recent-gifts-container');
     const privacyBadge = $('#gifts-privacy-badge');
@@ -2304,6 +2361,30 @@
       const quickGiftBtn = e.target.closest('[data-quick-gift]');
       if (quickGiftBtn) { openCheckoutForGift(state.gifts[0], quickGiftBtn.dataset.quickGift); return; }
 
+      const expressGiftBtn = e.target.closest('[data-express-gift]');
+      if (expressGiftBtn) {
+        window.Lati2Sound?.tap();
+        const g = (state.gifts || []).find((item) => item.slug === expressGiftBtn.dataset.expressGift) || state.gifts[0];
+        openCheckoutForGift(g, state.featured?.alias);
+        return;
+      }
+
+      const smartActionBtn = e.target.closest('[data-smart-action]');
+      if (smartActionBtn) {
+        window.Lati2Sound?.tap();
+        const act = smartActionBtn.dataset.smartAction;
+        if (act === 'qr') {
+          generateStoryCard();
+        } else if (act === 'inventory') {
+          setActiveView('store');
+          setStoreTab('inventory');
+        } else if (act === 'self-boost') {
+          openCheckoutForGift(state.gifts[0]);
+          setCheckoutDeliveryMode('self_heart');
+        }
+        return;
+      }
+
       const packBtn = e.target.closest('[data-buy-package]');
       if (packBtn) { openCheckoutForPackage(packBtn.dataset.buyPackage); return; }
 
@@ -2519,7 +2600,7 @@
     $('#btn-header-auth').addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? setActiveView('profile') : openAuthDialog('register'); });
     $('#btn-header-credits').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
     $('#btn-hero-join')?.addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register'); });
-    $('#btn-hero-packages').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
+    $('#btn-hero-packages')?.addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
     $('#btn-see-store-home')?.addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
     $('#btn-profile-buy-pack').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
     $('#btn-open-outbox').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog('activity'); });
@@ -2756,7 +2837,7 @@
       );
     };
 
-    $('#btn-share-whatsapp').addEventListener('click', openWhatsAppShare);
+    $('#btn-share-whatsapp')?.addEventListener('click', openWhatsAppShare);
     $('#btn-story-whatsapp').addEventListener('click', openWhatsAppShare);
     $('#btn-story-instagram')?.addEventListener('click', shareStoryInstagram);
     $('#btn-story-facebook')?.addEventListener('click', shareStoryFacebook);
@@ -3998,11 +4079,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v16-ux').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v17-boost').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=16')
+        .register('/sw.js?v=17')
         .then((reg) => {
           reg.update().catch(() => {});
         })
