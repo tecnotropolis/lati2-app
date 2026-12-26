@@ -330,15 +330,19 @@
     const creditsPill = $('#btn-header-credits');
     const ribbon = $('#status-ribbon');
     const greetingName = $('#header-greeting-name');
+    const greetingSub = $('#header-greeting-sub');
 
     if (!state.me) {
+      authBtn.hidden = false;
       authBtn.textContent = 'Unirme';
-      greetingName.textContent = 'Hola, Bienvenido';
+      greetingName.textContent = state.brand?.name || 'Lati2';
+      if (greetingSub) greetingSub.innerHTML = '<em>Top Latidos</em> · Sin fronteras';
       creditsPill.hidden = true;
       ribbon.hidden = true;
     } else {
-      authBtn.textContent = `@${state.me.alias}`;
+      authBtn.hidden = true;
       greetingName.textContent = `Hola, ${state.me.displayName.split(' ')[0]}`;
+      if (greetingSub) greetingSub.textContent = `@${state.me.alias}`;
       creditsPill.hidden = false;
       $('#header-credits-count').textContent = String(state.me.giftCredits || 0);
       $('#store-wallet-badge').textContent = `Tu saldo: ${state.me.giftCredits || 0} obsequios`;
@@ -346,11 +350,29 @@
 
       if (!state.me.verified) {
         ribbon.hidden = false;
-        ribbon.innerHTML = `Confirma tu cuenta (@${escapeHtml(state.me.alias)}) para activar tu 1er regalo gratis <button type="button" id="btn-ribbon-confirm">Ingresar código</button>`;
+        ribbon.innerHTML = `
+          <div class="ribbon-left">
+            <span class="ribbon-ico">${ICONS.ui('shield')}</span>
+            <div class="ribbon-copy">
+              <strong>Confirma tu cuenta</strong>
+              <span>Activa tu 1er regalo gratis</span>
+            </div>
+          </div>
+          <button type="button" id="btn-ribbon-confirm">Confirmar</button>
+        `;
         $('#btn-ribbon-confirm').addEventListener('click', () => openAuthDialog('confirm'));
       } else if (state.me.freeGiftAvailable) {
         ribbon.hidden = false;
-        ribbon.innerHTML = `Tienes 1 Regalo Gratis de bienvenida listo para enviar <button type="button" id="btn-ribbon-use-free">Enviar gratis</button>`;
+        ribbon.innerHTML = `
+          <div class="ribbon-left">
+            <span class="ribbon-ico">${ICONS.ui('gift')}</span>
+            <div class="ribbon-copy">
+              <strong>1 regalo gratis disponible</strong>
+              <span>Envíalo a quien quieras</span>
+            </div>
+          </div>
+          <button type="button" id="btn-ribbon-use-free">Enviar</button>
+        `;
         $('#btn-ribbon-use-free').addEventListener('click', () => openCheckoutForGift(state.gifts[0]));
       } else {
         ribbon.hidden = true;
@@ -960,7 +982,8 @@
     state.me = data.me;
     state.featured = data.featuredProfile;
 
-    $('#brand-name-text').textContent = `${state.brand.name}.`;
+    const brandEl = $('#brand-name-text');
+    if (brandEl) brandEl.textContent = 'Top Latidos';
     document.title = `${state.brand.name} — Llena tu Corazón y Conquista el Top Latidos`;
     $('#ranking-capacity-pill').textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
 
