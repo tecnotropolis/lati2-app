@@ -24,6 +24,8 @@ const db = new DatabaseSync(config.DB_PATH);
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA synchronous = NORMAL;
+  PRAGMA busy_timeout = 8000;
+  PRAGMA wal_autocheckpoint = 1000;
   PRAGMA temp_store = MEMORY;
   PRAGMA cache_size = -64000;
   PRAGMA foreign_keys = ON;

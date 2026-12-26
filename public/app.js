@@ -162,10 +162,39 @@
     if (token && !headers.has('X-Session-Token')) {
       headers.set('X-Session-Token', token);
     }
-    const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
-    return data;
+    const method = String(options.method || 'GET').toUpperCase();
+    const maxAttempts = method === 'GET' ? 2 : 1;
+    let lastErr = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timeoutMs = Number(options.timeoutMs || 10000);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          credentials: 'same-origin',
+          cache: method === 'GET' ? 'no-store' : undefined,
+          ...options,
+          headers,
+          signal: controller.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+        return data;
+      } catch (err) {
+        lastErr = err;
+        const isAbort = err?.name === 'AbortError';
+        const isNetwork = err instanceof TypeError || isAbort;
+        if (attempt < maxAttempts && isNetwork) {
+          await new Promise((r) => setTimeout(r, 350));
+          continue;
+        }
+        throw new Error(isAbort ? 'Conexión lenta. Toca de nuevo para reintentar.' : err.message || 'Error de conexión.');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw lastErr || new Error('Error de conexión.');
   }
 
   async function copyText(text, label = 'Copiado') {
@@ -3307,31 +3336,31 @@
     setTimeout(() => window.location.reload(), 1200);
   }
 
+  let activeEventSource = null;
+
+  function closeLiveEventSource() {
+    if (activeEventSource) {
+      try { activeEventSource.close(); } catch { /* ok */ }
+      activeEventSource = null;
+    }
+  }
+
   function scheduleRankingRefresh() {
+    if (state.activeView !== 'ranking') return;
     clearTimeout(liveRefreshTimer);
     liveRefreshTimer = setTimeout(() => {
-      if (typeof loadRanking === 'function') {
+      if (state.activeView === 'ranking' && typeof loadRanking === 'function') {
         loadRanking().catch(() => {});
       }
       window.dispatchEvent(new CustomEvent('lati2:live-refresh'));
-    }, 350);
+    }, 500);
   }
 
-  function initLiveRealtimeSync() {
-    // Also verify buildId whenever the user returns to the app tab/PWA
-    document.addEventListener('visibilitychange', async () => {
-      if (document.visibilityState !== 'visible' || !liveKnownBuildId) return;
-      try {
-        const h = await fetch('/api/health', { cache: 'no-store' }).then((r) => r.json());
-        if (h?.buildId && h.buildId !== liveKnownBuildId) {
-          applyLiveAppUpdate();
-        }
-      } catch { /* ok */ }
-    });
-
-    if (typeof EventSource === 'undefined') return;
-
+  function connectLiveEventSource() {
+    if (typeof EventSource === 'undefined' || document.visibilityState === 'hidden') return;
+    closeLiveEventSource();
     const es = new EventSource('/api/live/stream');
+    activeEventSource = es;
 
     es.addEventListener('hello', (ev) => {
       try {
@@ -3428,6 +3457,30 @@
         }
       } catch { /* ok */ }
     });
+  }
+
+  function initLiveRealtimeSync() {
+    // Pause SSE when app goes to background on iOS/Android so sockets NEVER stall fetch()!
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'hidden') {
+        closeLiveEventSource();
+        return;
+      }
+      connectLiveEventSource();
+      if (liveKnownBuildId) {
+        try {
+          const h = await api('/api/health', { timeoutMs: 5000 });
+          if (h?.buildId && h.buildId !== liveKnownBuildId) {
+            applyLiveAppUpdate();
+          }
+        } catch { /* ok */ }
+      }
+    });
+
+    window.addEventListener('pagehide', closeLiveEventSource);
+    window.addEventListener('beforeunload', closeLiveEventSource);
+
+    connectLiveEventSource();
   }
 
   if ('serviceWorker' in navigator) {

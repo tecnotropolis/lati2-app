@@ -18,16 +18,18 @@ const clients = new Set();
 let eventSeq = 0;
 
 function writeSse(res, eventName, data) {
+  if (res.writableEnded || res.destroyed) return false;
   eventSeq += 1;
   const payload = JSON.stringify({ ...data, _seq: eventSeq, _ts: Date.now() });
   res.write(`id: ${eventSeq}\nevent: ${eventName}\ndata: ${payload}\n\n`);
+  return true;
 }
 
 function broadcast(eventName, data = {}) {
   if (!clients.size) return;
   for (const res of Array.from(clients)) {
     try {
-      writeSse(res, eventName, data);
+      if (!writeSse(res, eventName, data)) clients.delete(res);
     } catch {
       clients.delete(res);
     }
@@ -39,6 +41,18 @@ function getOnlineCount() {
 }
 
 function attachSseClient(req, res) {
+  // Prevent unbounded stale sockets from starving Node/proxy pools
+  if (clients.size >= 500) {
+    const oldest = clients.values().next().value;
+    if (oldest) {
+      clients.delete(oldest);
+      try { oldest.end(); } catch { /* ok */ }
+    }
+  }
+
+  req.socket?.setKeepAlive?.(true, 15000);
+  req.socket?.setNoDelay?.(true);
+
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
   res.setHeader('Connection', 'keep-alive');
@@ -54,22 +68,26 @@ function attachSseClient(req, res) {
     serverTime: new Date().toISOString(),
   });
 
-  broadcast('presence', { onlineCount: getOnlineCount() });
+  const cleanup = () => {
+    clearInterval(heartbeat);
+    clients.delete(res);
+  };
 
   const heartbeat = setInterval(() => {
     try {
+      if (res.writableEnded || res.destroyed) {
+        cleanup();
+        return;
+      }
       res.write(`: ping ${Date.now()}\n\n`);
     } catch {
-      clearInterval(heartbeat);
-      clients.delete(res);
+      cleanup();
     }
-  }, 25000);
+  }, 20000);
 
-  req.on('close', () => {
-    clearInterval(heartbeat);
-    clients.delete(res);
-    broadcast('presence', { onlineCount: getOnlineCount() });
-  });
+  req.on('close', cleanup);
+  req.on('aborted', cleanup);
+  res.on('error', cleanup);
 }
 
 module.exports = {

@@ -159,13 +159,14 @@ function intrusionShieldMiddleware(req, res, next) {
     blockedIps.delete(ip);
   }
 
-  // Sliding window rate limiter on sensitive routes (auth & payments)
+  // Sliding window rate limiter on sensitive routes (generous for shared mobile carrier CGNAT IPs)
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/payments/') || req.path.startsWith('/api/packages/')) {
     const now = Date.now();
+    if (ipBuckets.size > 2000) ipBuckets.clear();
     const bucket = (ipBuckets.get(ip) || []).filter((ts) => now - ts < 60000);
     bucket.push(now);
     ipBuckets.set(ip, bucket);
-    if (bucket.length > 45) {
+    if (bucket.length > 180) {
       logSecurityEvent({
         severity: 'HIGH',
         eventType: 'RATE_LIMIT_ABUSE',
@@ -173,7 +174,7 @@ function intrusionShieldMiddleware(req, res, next) {
         reqPath: req.path,
         detail: `Exceso de solicitudes (${bucket.length}/min) desde ${ip}.`,
         autoAction: 'Bloqueo temporal 429 aplicado',
-        notifyAdmin: bucket.length === 46,
+        notifyAdmin: bucket.length === 181,
       });
       return res.status(429).json({ error: 'Demasiadas solicitudes. Espera un momento por seguridad.' });
     }

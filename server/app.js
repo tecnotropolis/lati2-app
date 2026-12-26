@@ -44,6 +44,7 @@ const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymen
 const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
 
 const app = express();
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeadersMiddleware);
 app.use(express.json({ limit: '4mb' }));
@@ -280,26 +281,35 @@ async function creditGiftsToRecipient({
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  for (let i = 0; i < qty; i++) {
-    insertTx.run(
-      senderUser?.id || null,
-      senderAlias,
-      displaySender,
-      recipientId,
-      gift.slug,
-      gift.name,
-      gift.emoji,
-      i === 0 ? String(message || '').slice(0, 180) : '',
-      isAnonymous ? 1 : 0,
-      isFreeGift ? 1 : 0,
-      paymentId || null
-    );
+  const txRowsToLog = Math.min(qty, 25);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (let i = 0; i < txRowsToLog; i++) {
+      insertTx.run(
+        senderUser?.id || null,
+        senderAlias,
+        displaySender,
+        recipientId,
+        gift.slug,
+        gift.name,
+        gift.emoji,
+        i === 0 ? String(message || '').slice(0, 180) : '',
+        isAnonymous ? 1 : 0,
+        isFreeGift ? 1 : 0,
+        paymentId || null
+      );
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try { db.exec('ROLLBACK'); } catch { /* ok */ }
+    throw err;
   }
 
   const recipientAfter = db.prepare('SELECT * FROM users WHERE id = ?').get(recipientId);
   const sanitized = sanitizeUser(recipientAfter);
 
-  await sendPseudoEmail({
+  // Fire-and-forget email dispatch so external SMTP/API latency NEVER stalls user taps
+  sendPseudoEmail({
     to: recipientAfter.email,
     subject: justEnteredRanking
       ? `🏆 ¡Tu corazón se llenó! Entraste al Top Latidos (#${sanitized.rankPosition})`
@@ -328,7 +338,7 @@ async function creditGiftsToRecipient({
       <p style="font-size:12.5px;color:#66585D;">🔒 Privacidad activa: únicamente tú puedes ver el nombre de quien te envía regalos.</p>
     `,
     textBody: `Hola ${recipientAfter.display_name}, ${displaySender} te envió ${qty}x ${gift.name}. Ahora tienes ${recipientAfter.gifts_received}/200 regalos.`,
-  });
+  }).catch(() => {});
 
   broadcast('gift_sent', {
     recipientAlias: sanitized.alias,
@@ -2203,9 +2213,22 @@ app.get('/api/qr-download', async (req, res) => {
 
 // Static assets & Shareable /u/:alias OpenGraph route
 const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
-app.use(express.static(PUBLIC_DIR));
+app.use(
+  express.static(PUBLIC_DIR, {
+    setHeaders(res, filePath) {
+      if (/\.(html|js|css)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+      } else if (/\.(jpg|jpeg|png|webp|svg|gif|ico)$/i.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      }
+    },
+  })
+);
 
 app.get('/descargar', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   const indexPath = path.join(PUBLIC_DIR, 'index.html');
   let html = fs.readFileSync(indexPath, 'utf8');
   html = html
@@ -2222,6 +2245,7 @@ app.get('/descargar', (_req, res) => {
 });
 
 app.get('/u/:alias', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   const alias = normalizeAlias(req.params.alias);
   const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
   const indexPath = path.join(PUBLIC_DIR, 'index.html');
@@ -2250,6 +2274,7 @@ app.get('/u/:alias', (req, res) => {
 
 app.use((req, res, next) => {
   if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
   }
   next();

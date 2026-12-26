@@ -3569,7 +3569,8 @@ dialog.modal-dialog {
 }
 .sp-stat-btn:hover { background: rgba(28, 25, 38, 0.045); }
 .sp-stat-btn:active { transform: scale(0.95); }
-.sp-stat-btn span { color: var(--rose-deep); font-weight: 600; }
+.sp-stat-btn span { color: var(--rose-deep); font-weight: 600; white-space: nowrap; }
+.sp-avatar-img, .acct-avatar-img, .follower-avatar { object-position: center 22%; }
 
 /* Followers Modal */
 .followers-search-bar {
