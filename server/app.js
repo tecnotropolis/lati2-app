@@ -43,6 +43,7 @@ const {
 const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcvRate');
 const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
 const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
+const { analyzeChatMedia } = require('./mediaModeration');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -61,6 +62,13 @@ const ALLOWED_MIMES = new Set([
   'image/heic',
   'image/heif',
   'image/avif',
+]);
+const ALLOWED_CHAT_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/x-m4v',
+  'video/3gpp',
 ]);
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
@@ -81,6 +89,36 @@ const upload = multer({
     const mime = String(file.mimetype || '').toLowerCase();
     if (ALLOWED_MIMES.has(mime) || mime.startsWith('image/')) cb(null, true);
     else cb(new Error('Solo se permiten imágenes JPG, PNG, WebP, GIF o HEIC (máx. 15 MB).'));
+  },
+});
+
+const chatMediaStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
+    cb(null, config.UPLOADS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').toLowerCase();
+    const isVideo = mime.startsWith('video/');
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    const validExts = isVideo
+      ? ['.mp4', '.webm', '.mov', '.m4v', '.3gp']
+      : ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.avif'];
+    const safeExt = validExts.includes(rawExt) ? rawExt : isVideo ? '.mp4' : '.jpg';
+    cb(null, `dm-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
+  },
+});
+
+const uploadChatMedia = multer({
+  storage: chatMediaStorage,
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').toLowerCase();
+    if (ALLOWED_MIMES.has(mime) || mime.startsWith('image/') || ALLOWED_CHAT_VIDEO_MIMES.has(mime) || mime.startsWith('video/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten fotos (JPG, PNG, WebP, GIF) o videos (MP4, WebM, MOV) de hasta 25 MB.'));
+    }
   },
 });
 
@@ -575,6 +613,7 @@ app.get('/api/bootstrap', (req, res) => {
   const blockedUsersCount = req.user
     ? db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE blocker_id = ?').get(req.user.id).c
     : 0;
+  const dmSummary = req.user ? getDmUnreadSummary(req.user.id) : { unreadCount: 0, pendingRequestsCount: 0 };
 
   const topRanked = db
     .prepare('SELECT * FROM users WHERE is_ranked = 1 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 8')
@@ -593,6 +632,8 @@ app.get('/api/bootstrap', (req, res) => {
   res.json({
     featuredBlocked,
     blockedUsersCount,
+    unreadDmCount: dmSummary.unreadCount,
+    pendingDmRequestsCount: dmSummary.pendingRequestsCount,
     termsVersion: CURRENT_TERMS_VERSION,
     brand: {
       ...config.BRAND,
@@ -1078,6 +1119,8 @@ app.delete('/api/account', requireAuth, (req, res) => {
       ['DELETE FROM photo_comments WHERE author_user_id = ? OR owner_user_id = ?', [uid, uid]],
       ['DELETE FROM follows WHERE follower_id = ? OR following_id = ?', [uid, uid]],
       ['DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', [uid, uid]],
+      ['DELETE FROM dm_messages WHERE sender_id = ? OR recipient_id = ?', [uid, uid]],
+      ['DELETE FROM dm_threads WHERE user1_id = ? OR user2_id = ?', [uid, uid]],
       ['DELETE FROM users WHERE id = ?', [uid]],
     ];
     for (const [sql, params] of cleanupTables) {
@@ -1261,6 +1304,629 @@ app.delete('/api/blocks/:alias', requireAuth, (req, res) => {
   }
 });
 
+// ---------- PRIVATE DM CHAT (INSTAGRAM-STYLE PERMISSION REQUESTS + AI SEXUALIZED MEDIA SHIELD) ----------
+function getDmUnreadSummary(userId) {
+  if (!userId) return { unreadCount: 0, pendingRequestsCount: 0 };
+  const blockedIds = getBlockedUserIds(userId);
+  const threads = db
+    .prepare(
+      `SELECT id, user1_id, user2_id, recipient_id, status
+       FROM dm_threads
+       WHERE (user1_id = ? OR user2_id = ?) AND status != 'declined'`
+    )
+    .all(userId, userId);
+
+  let pendingRequestsCount = 0;
+  const visibleThreadIds = [];
+  for (const t of threads) {
+    const otherId = Number(t.user1_id) === Number(userId) ? Number(t.user2_id) : Number(t.user1_id);
+    if (blockedIds.has(otherId)) continue;
+    visibleThreadIds.push(t.id);
+    if (t.status === 'pending' && Number(t.recipient_id) === Number(userId)) {
+      pendingRequestsCount += 1;
+    }
+  }
+
+  let unreadMessages = 0;
+  if (visibleThreadIds.length) {
+    const placeholders = visibleThreadIds.map(() => '?').join(',');
+    const row = db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM dm_messages
+         WHERE recipient_id = ? AND is_read = 0 AND thread_id IN (${placeholders})`
+      )
+      .get(userId, ...visibleThreadIds);
+    unreadMessages = Number(row?.c || 0);
+  }
+  return {
+    unreadCount: Math.max(unreadMessages, pendingRequestsCount),
+    unreadMessages,
+    pendingRequestsCount,
+  };
+}
+
+function serializeDmMessage(m, viewerId) {
+  const isMine = Number(m.sender_id) === Number(viewerId);
+  const hasMedia = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const isSensitive = Boolean(m.is_sensitive);
+  const recipientRevealed = Boolean(m.recipient_revealed);
+  return {
+    id: m.id,
+    threadId: m.thread_id,
+    senderId: m.sender_id,
+    recipientId: m.recipient_id,
+    isMine,
+    body: m.body || '',
+    mediaUrl: hasMedia ? m.media_url : '',
+    mediaType: hasMedia ? m.media_type || 'image' : '',
+    mediaMime: hasMedia ? m.media_mime || '' : '',
+    isSensitive,
+    sensitivityReason: m.sensitivity_reason || '',
+    sensitivitySource: m.sensitivity_source || '',
+    recipientRevealed,
+    shouldBlurForViewer: Boolean(hasMedia && isSensitive && !isMine && !recipientRevealed),
+    isRead: Boolean(m.is_read),
+    createdAt: m.created_at,
+  };
+}
+
+function serializeDmThread(t, viewerId) {
+  const otherId = Number(t.user1_id) === Number(viewerId) ? Number(t.user2_id) : Number(t.user1_id);
+  const otherRow = db.prepare('SELECT id, alias, display_name, avatar_url, city, is_ranked FROM users WHERE id = ?').get(otherId);
+  if (!otherRow) return null;
+  const safeAvatar =
+    otherRow.avatar_url && uploadUrlExists(otherRow.avatar_url)
+      ? otherRow.avatar_url
+      : '/assets/brand/app-icon.jpg';
+  const unreadCount = Number(
+    db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').get(t.id, viewerId)?.c || 0
+  );
+  const msgCount = Number(
+    db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ?').get(t.id)?.c || 0
+  );
+  const isInitiator = Number(t.initiator_id) === Number(viewerId);
+  const isPendingIncoming = t.status === 'pending' && Number(t.recipient_id) === Number(viewerId);
+  const isPendingOutgoing = t.status === 'pending' && isInitiator;
+  return {
+    id: t.id,
+    status: t.status,
+    isInitiator,
+    isPendingIncoming,
+    isPendingOutgoing,
+    canSendMessages: t.status === 'accepted' || (isPendingOutgoing && msgCount === 0),
+    canSendMedia: t.status === 'accepted',
+    unreadCount,
+    messageCount: msgCount,
+    lastMessagePreview: t.last_message_preview || '',
+    lastMessageAt: t.last_message_at || t.created_at,
+    acceptedAt: t.accepted_at || null,
+    otherUser: {
+      id: otherRow.id,
+      alias: otherRow.alias,
+      displayName: otherRow.display_name,
+      avatarUrl: safeAvatar,
+      city: otherRow.city || '',
+      isRanked: Boolean(otherRow.is_ranked),
+    },
+  };
+}
+
+app.patch('/api/account/dm-shield', requireAuth, (req, res) => {
+  try {
+    const mode = req.body?.mode === 'strict' ? 'strict' : 'auto';
+    db.prepare('UPDATE users SET dm_media_shield = ? WHERE id = ?').run(mode, req.user.id);
+    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json({
+      ok: true,
+      mode,
+      user: sanitizeUser(fresh, { includePrivate: true }),
+      message:
+        mode === 'strict'
+          ? 'Escudo estricto activado: siempre te preguntaremos antes de mostrar fotos o videos recibidos.'
+          : 'Escudo IA inteligente activado: protege fotos/videos sexualizados y muestra el contenido normal directo.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo actualizar el escudo de chat.' });
+  }
+});
+
+app.get('/api/chat/search', requireAuth, (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim().replace(/^@/, '').toLowerCase();
+    const blockedIds = getBlockedUserIds(req.user.id);
+    const rows = q
+      ? db
+          .prepare(
+            `SELECT id, alias, display_name, avatar_url, city, is_ranked
+             FROM users
+             WHERE id != ? AND (LOWER(alias) LIKE ? OR LOWER(display_name) LIKE ? OR LOWER(city) LIKE ?)
+             ORDER BY is_ranked DESC, followers_count DESC
+             LIMIT 16`
+          )
+          .all(req.user.id, `%${q}%`, `%${q}%`, `%${q}%`)
+      : db
+          .prepare(
+            `SELECT id, alias, display_name, avatar_url, city, is_ranked
+             FROM users
+             WHERE id != ?
+             ORDER BY is_ranked DESC, followers_count DESC
+             LIMIT 12`
+          )
+          .all(req.user.id);
+
+    const items = rows
+      .filter((u) => !blockedIds.has(Number(u.id)))
+      .slice(0, 10)
+      .map((u) => ({
+        id: u.id,
+        alias: u.alias,
+        displayName: u.display_name,
+        avatarUrl: u.avatar_url && uploadUrlExists(u.avatar_url) ? u.avatar_url : '/assets/brand/app-icon.jpg',
+        city: u.city || '',
+        isRanked: Boolean(u.is_ranked),
+      }));
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, items });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Error buscando usuarios.' });
+  }
+});
+
+app.get('/api/chat/threads', requireAuth, (req, res) => {
+  try {
+    const blockedIds = getBlockedUserIds(req.user.id);
+    const rows = db
+      .prepare(
+        `SELECT * FROM dm_threads
+         WHERE (user1_id = ? OR user2_id = ?) AND status != 'declined'
+         ORDER BY datetime(last_message_at) DESC, id DESC`
+      )
+      .all(req.user.id, req.user.id);
+
+    const active = [];
+    const requests = [];
+    for (const row of rows) {
+      const otherId = Number(row.user1_id) === Number(req.user.id) ? Number(row.user2_id) : Number(row.user1_id);
+      if (blockedIds.has(otherId)) continue;
+      const serialized = serializeDmThread(row, req.user.id);
+      if (!serialized) continue;
+      if (serialized.isPendingIncoming) {
+        requests.push(serialized);
+      } else {
+        active.push(serialized);
+      }
+    }
+
+    const summary = getDmUnreadSummary(req.user.id);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      active,
+      requests,
+      totalUnread: summary.unreadCount,
+      pendingRequestsCount: summary.pendingRequestsCount,
+      myMediaShieldMode: req.user.dm_media_shield === 'strict' ? 'strict' : 'auto',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudieron cargar tus mensajes.' });
+  }
+});
+
+app.post('/api/chat/start', requireAuth, (req, res) => {
+  try {
+    const recipientAlias = normalizeAlias(req.body?.recipientAlias);
+    const initialMessage = String(req.body?.initialMessage || '').trim().slice(0, 1200);
+    if (!recipientAlias) {
+      return res.status(400).json({ error: 'Indica el @alias de la persona con quien deseas chatear.' });
+    }
+    const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(recipientAlias);
+    if (!target) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    if (Number(target.id) === Number(req.user.id)) {
+      return res.status(400).json({ error: 'No puedes abrir un chat privado contigo mismo.' });
+    }
+    if (isBlockedBetween(req.user.id, target.id)) {
+      return res.status(403).json({
+        blocked: true,
+        error: 'No puedes enviar mensajes a este perfil debido a un bloqueo activo.',
+      });
+    }
+
+    const u1 = Math.min(Number(req.user.id), Number(target.id));
+    const u2 = Math.max(Number(req.user.id), Number(target.id));
+    let thread = db.prepare('SELECT * FROM dm_threads WHERE user1_id = ? AND user2_id = ?').get(u1, u2);
+    let createdRequest = false;
+
+    if (!thread) {
+      const preview = initialMessage ? initialMessage.slice(0, 120) : 'Solicitud de permiso de chat';
+      const info = db
+        .prepare(
+          `INSERT INTO dm_threads (user1_id, user2_id, initiator_id, recipient_id, status, last_message_preview, last_message_at)
+           VALUES (?, ?, ?, ?, 'pending', ?, datetime('now'))`
+        )
+        .run(u1, u2, req.user.id, target.id, preview);
+      thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(info.lastInsertRowid);
+      createdRequest = true;
+    } else if (thread.status === 'declined') {
+      const preview = initialMessage ? initialMessage.slice(0, 120) : 'Solicitud de permiso de chat';
+      db.prepare(
+        `UPDATE dm_threads
+         SET initiator_id = ?, recipient_id = ?, status = 'pending', accepted_at = NULL,
+             last_message_preview = ?, last_message_at = datetime('now')
+         WHERE id = ?`
+      ).run(req.user.id, target.id, preview, thread.id);
+      thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+      createdRequest = true;
+    }
+
+    let createdMessage = null;
+    if (initialMessage) {
+      const existingMsgCount = Number(
+        db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ?').get(thread.id)?.c || 0
+      );
+      if (thread.status === 'accepted' || (thread.status === 'pending' && Number(thread.initiator_id) === Number(req.user.id) && existingMsgCount === 0)) {
+        const msgInfo = db
+          .prepare(
+            `INSERT INTO dm_messages (thread_id, sender_id, recipient_id, body, is_read)
+             VALUES (?, ?, ?, ?, 0)`
+          )
+          .run(thread.id, req.user.id, target.id, initialMessage);
+        db.prepare("UPDATE dm_threads SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
+          initialMessage.slice(0, 120),
+          thread.id
+        );
+        const msgRow = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msgInfo.lastInsertRowid);
+        createdMessage = serializeDmMessage(msgRow, req.user.id);
+        thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+      }
+    }
+
+    if (createdRequest || createdMessage) {
+      const targetSummary = getDmUnreadSummary(target.id);
+      if (thread.status === 'pending' && Number(thread.recipient_id) === Number(target.id)) {
+        createUserNotification({
+          userId: target.id,
+          type: 'dm_request',
+          actorAlias: req.user.alias,
+          actorName: req.user.display_name,
+          title: `💬 Solicitud de chat de @${req.user.alias}`,
+          body: initialMessage
+            ? `“${initialMessage.slice(0, 80)}” — Acepta o rechaza el permiso en Mensajes.`
+            : `${req.user.display_name} quiere pedirte permiso para chatear contigo.`,
+        });
+      }
+      broadcast('dm_event', {
+        kind: thread.status === 'pending' ? 'request' : 'message',
+        threadId: thread.id,
+        senderId: req.user.id,
+        targetUserId: target.id,
+        senderAlias: req.user.alias,
+        unreadDmCount: targetSummary.unreadCount,
+        pendingDmRequestsCount: targetSummary.pendingRequestsCount,
+      });
+    }
+
+    const messages = db
+      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? ORDER BY id ASC LIMIT 120')
+      .all(thread.id)
+      .map((m) => serializeDmMessage(m, req.user.id));
+
+    res.status(createdRequest ? 201 : 200).json({
+      ok: true,
+      thread: serializeDmThread(thread, req.user.id),
+      messages,
+      createdMessage,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo iniciar el chat.' });
+  }
+});
+
+app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
+  try {
+    const threadId = Number(req.params.id);
+    const thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(threadId);
+    if (!thread) return res.status(404).json({ error: 'Conversación no encontrada.' });
+    if (Number(thread.user1_id) !== Number(req.user.id) && Number(thread.user2_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'No tienes acceso a esta conversación.' });
+    }
+    const otherId = Number(thread.user1_id) === Number(req.user.id) ? Number(thread.user2_id) : Number(thread.user1_id);
+    if (isBlockedBetween(req.user.id, otherId)) {
+      return res.status(403).json({ blocked: true, error: 'Este chat no está disponible debido a un bloqueo activo.' });
+    }
+    if (thread.status === 'declined') {
+      return res.status(404).json({ error: 'Esta solicitud ya fue rechazada.' });
+    }
+
+    // Mark incoming messages read once accepted
+    if (thread.status === 'accepted') {
+      db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').run(
+        thread.id,
+        req.user.id
+      );
+    }
+
+    const messages = db
+      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? ORDER BY id ASC LIMIT 200')
+      .all(thread.id)
+      .map((m) => serializeDmMessage(m, req.user.id));
+    const summary = getDmUnreadSummary(req.user.id);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      thread: serializeDmThread(thread, req.user.id),
+      messages,
+      totalUnread: summary.unreadCount,
+      pendingRequestsCount: summary.pendingRequestsCount,
+      myMediaShieldMode: req.user.dm_media_shield === 'strict' ? 'strict' : 'auto',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudieron cargar los mensajes.' });
+  }
+});
+
+app.post('/api/chat/threads/:id/respond', requireAuth, (req, res) => {
+  try {
+    const threadId = Number(req.params.id);
+    const action = String(req.body?.action || '').trim().toLowerCase();
+    if (!['accept', 'decline'].includes(action)) {
+      return res.status(400).json({ error: 'Acción inválida. Usa accept o decline.' });
+    }
+    const thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(threadId);
+    if (!thread) return res.status(404).json({ error: 'Solicitud no encontrada.' });
+    if (Number(thread.recipient_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'Solo la persona que recibe la solicitud puede aceptar o rechazar el permiso.' });
+    }
+    if (thread.status !== 'pending') {
+      return res.json({ ok: true, thread: serializeDmThread(thread, req.user.id) });
+    }
+
+    if (action === 'accept') {
+      db.prepare(
+        "UPDATE dm_threads SET status = 'accepted', accepted_at = datetime('now') WHERE id = ?"
+      ).run(thread.id);
+      db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ?').run(thread.id, req.user.id);
+      const updated = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+
+      createUserNotification({
+        userId: thread.initiator_id,
+        type: 'dm_accepted',
+        actorAlias: req.user.alias,
+        actorName: req.user.display_name,
+        title: `✅ @${req.user.alias} aceptó chatear contigo`,
+        body: 'Ya tienen permiso mutuo para enviarse mensajes, fotos y videos en privado.',
+      });
+
+      const initSummary = getDmUnreadSummary(thread.initiator_id);
+      broadcast('dm_event', {
+        kind: 'accepted',
+        threadId: thread.id,
+        senderId: req.user.id,
+        targetUserId: thread.initiator_id,
+        senderAlias: req.user.alias,
+        unreadDmCount: initSummary.unreadCount,
+        pendingDmRequestsCount: initSummary.pendingRequestsCount,
+      });
+
+      const mySummary = getDmUnreadSummary(req.user.id);
+      return res.json({
+        ok: true,
+        status: 'accepted',
+        thread: serializeDmThread(updated, req.user.id),
+        totalUnread: mySummary.unreadCount,
+        pendingRequestsCount: mySummary.pendingRequestsCount,
+        message: 'Permiso aceptado. ¡Ya pueden chatear libremente!',
+      });
+    }
+
+    // Decline request cleanly
+    db.prepare("UPDATE dm_threads SET status = 'declined', last_message_preview = '' WHERE id = ?").run(thread.id);
+    db.prepare('DELETE FROM dm_messages WHERE thread_id = ?').run(thread.id);
+    const mySummary = getDmUnreadSummary(req.user.id);
+    broadcast('dm_event', {
+      kind: 'declined',
+      threadId: thread.id,
+      senderId: req.user.id,
+      targetUserId: thread.initiator_id,
+    });
+    res.json({
+      ok: true,
+      status: 'declined',
+      totalUnread: mySummary.unreadCount,
+      pendingRequestsCount: mySummary.pendingRequestsCount,
+      message: 'Solicitud de chat rechazada.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo responder a la solicitud.' });
+  }
+});
+
+app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
+  uploadChatMedia.single('media')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Archivo multimedia no válido.' });
+    next();
+  });
+}, async (req, res) => {
+  try {
+    const threadId = Number(req.params.id);
+    const thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(threadId);
+    if (!thread) {
+      if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+      return res.status(404).json({ error: 'Conversación no encontrada.' });
+    }
+    if (Number(thread.user1_id) !== Number(req.user.id) && Number(thread.user2_id) !== Number(req.user.id)) {
+      if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+      return res.status(403).json({ error: 'No perteneces a este chat.' });
+    }
+
+    const otherId = Number(thread.user1_id) === Number(req.user.id) ? Number(thread.user2_id) : Number(thread.user1_id);
+    const otherUser = db.prepare('SELECT * FROM users WHERE id = ?').get(otherId);
+    if (!otherUser || isBlockedBetween(req.user.id, otherId)) {
+      if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+      return res.status(403).json({ blocked: true, error: 'No puedes enviar mensajes a este perfil debido a un bloqueo activo.' });
+    }
+
+    const bodyText = String(req.body?.body || '').trim().slice(0, 1500);
+    const hasFile = Boolean(req.file);
+
+    if (!bodyText && !hasFile) {
+      return res.status(400).json({ error: 'Escribe un mensaje o adjunta una foto o video.' });
+    }
+
+    // Strict Instagram-style permission gate!
+    if (thread.status === 'declined') {
+      if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+      return res.status(403).json({ error: 'Esta solicitud de chat fue rechazada.' });
+    }
+    if (thread.status === 'pending') {
+      const existingCount = Number(
+        db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ?').get(thread.id)?.c || 0
+      );
+      if (Number(thread.recipient_id) === Number(req.user.id)) {
+        if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+        return res.status(403).json({
+          requiresPermission: true,
+          error: 'Primero pulsa "Aceptar permiso" para responder a esta persona.',
+        });
+      }
+      if (hasFile) {
+        if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+        return res.status(403).json({
+          requiresPermission: true,
+          error: `Podrás enviar fotos o videos en cuanto @${otherUser.alias} acepte tu permiso de chat.`,
+        });
+      }
+      if (existingCount >= 1) {
+        return res.status(403).json({
+          requiresPermission: true,
+          error: `Ya enviaste tu mensaje de solicitud. Espera a que @${otherUser.alias} acepte tu permiso para seguir chateando.`,
+        });
+      }
+    }
+
+    let mediaUrl = '';
+    let mediaType = '';
+    let mediaMime = '';
+    let isSensitive = 0;
+    let sensitivityReason = '';
+    let sensitivitySource = '';
+
+    if (hasFile) {
+      mediaUrl = `/assets/uploads/${req.file.filename}`;
+      mediaMime = String(req.file.mimetype || '').toLowerCase();
+      mediaType = mediaMime.startsWith('video/') ? 'video' : 'image';
+
+      const verdict = await analyzeChatMedia({
+        filePath: req.file.path,
+        mimeType: mediaMime,
+        originalName: req.file.originalname || '',
+        mediaType,
+        caption: bodyText,
+        previewFrameBase64: String(req.body?.previewFrame || ''),
+        clientSkinRatio: Number(req.body?.skinRatio || 0),
+        clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
+        senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
+        recipientShieldMode: otherUser.dm_media_shield === 'strict' ? 'strict' : 'auto',
+      });
+
+      isSensitive = verdict.isSensitive ? 1 : 0;
+      sensitivityReason = verdict.reason || '';
+      sensitivitySource = verdict.source || 'normal';
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO dm_messages
+          (thread_id, sender_id, recipient_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, recipient_revealed, is_read)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`
+      )
+      .run(
+        thread.id,
+        req.user.id,
+        otherId,
+        bodyText,
+        mediaUrl,
+        mediaType,
+        mediaMime,
+        isSensitive,
+        sensitivityReason,
+        sensitivitySource
+      );
+
+    const previewText = hasFile
+      ? isSensitive
+        ? mediaType === 'video'
+          ? '🛡️ Video protegido'
+          : '🛡️ Foto protegida'
+        : mediaType === 'video'
+        ? '🎥 Video'
+        : '📷 Foto'
+      : bodyText.slice(0, 120);
+
+    db.prepare("UPDATE dm_threads SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
+      previewText,
+      thread.id
+    );
+
+    const msgRow = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(info.lastInsertRowid);
+    const updatedThread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+    const otherSummary = getDmUnreadSummary(otherId);
+
+    createUserNotification({
+      userId: otherId,
+      type: thread.status === 'pending' ? 'dm_request' : 'dm_message',
+      actorAlias: req.user.alias,
+      actorName: req.user.display_name,
+      title:
+        thread.status === 'pending'
+          ? `💬 Solicitud de chat de @${req.user.alias}`
+          : `💬 Nuevo mensaje de @${req.user.alias}`,
+      body: previewText,
+    });
+
+    broadcast('dm_event', {
+      kind: thread.status === 'pending' ? 'request' : 'message',
+      threadId: thread.id,
+      messageId: msgRow.id,
+      senderId: req.user.id,
+      targetUserId: otherId,
+      senderAlias: req.user.alias,
+      unreadDmCount: otherSummary.unreadCount,
+      pendingDmRequestsCount: otherSummary.pendingRequestsCount,
+    });
+
+    res.status(201).json({
+      ok: true,
+      message: serializeDmMessage(msgRow, req.user.id),
+      thread: serializeDmThread(updatedThread, req.user.id),
+    });
+  } catch (err) {
+    if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+    res.status(500).json({ error: err.message || 'No se pudo enviar el mensaje.' });
+  }
+});
+
+app.post('/api/chat/messages/:id/reveal', requireAuth, (req, res) => {
+  try {
+    const msgId = Number(req.params.id);
+    const reveal = req.body?.reveal !== false;
+    const msg = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msgId);
+    if (!msg) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+    if (Number(msg.recipient_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'Solo quien recibe el contenido puede decidir si verlo u ocultarlo.' });
+    }
+    db.prepare('UPDATE dm_messages SET recipient_revealed = ? WHERE id = ?').run(reveal ? 1 : 0, msg.id);
+    const updated = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msg.id);
+    res.json({
+      ok: true,
+      message: serializeDmMessage(updated, req.user.id),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo actualizar la visibilidad del contenido.' });
+  }
+});
+
 // ---------- PROFILES, AVATAR & 4-PHOTO GALLERY ----------
 app.get('/api/profiles/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);
@@ -1278,10 +1944,48 @@ app.get('/api/profiles/:alias', (req, res) => {
   });
 });
 
+function sanitizeProfileBioLinks(rawInputs = []) {
+  const arr = Array.isArray(rawInputs) ? rawInputs : [];
+  const cleaned = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const rawUrl = typeof item === 'string' ? item : item?.url || '';
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) continue;
+    if (/^(javascript|data|vbscript|file):/i.test(trimmed)) {
+      return { error: 'Solo se permiten enlaces web seguros (http:// o https://).' };
+    }
+    const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      return { error: `El enlace "${trimmed.slice(0, 40)}" no tiene un formato válido.` };
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || !parsed.hostname.includes('.')) {
+      return { error: `El enlace "${trimmed.slice(0, 40)}" debe incluir un dominio válido (ej. instagram.com/tu_usuario).` };
+    }
+    const finalUrl = parsed.toString().slice(0, 260);
+    if (seen.has(finalUrl.toLowerCase())) continue;
+    seen.add(finalUrl.toLowerCase());
+    const hostClean = parsed.hostname.replace(/^www\./i, '');
+    const pathClean = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname.replace(/\/$/, '') : '';
+    const fallbackLabel = `${hostClean}${pathClean}`.slice(0, 38);
+    const customLabel = typeof item === 'object' && item?.label ? String(item.label).trim().slice(0, 48) : '';
+    cleaned.push({ url: finalUrl, label: customLabel || fallbackLabel });
+    if (cleaned.length >= 2) break;
+  }
+  return { links: cleaned };
+}
+
 app.put('/api/profile/me', requireAuth, (req, res) => {
   const displayName = String(req.body.displayName ?? req.user.display_name).trim().slice(0, 60);
   const city = String(req.body.city ?? req.user.city).trim().slice(0, 60);
-  const bio = String(req.body.bio ?? req.user.bio).trim().slice(0, 220);
+  const rawBio = String(req.body.bio ?? req.user.bio ?? '').trim();
+  if (rawBio.length > 160) {
+    return res.status(400).json({ error: 'La descripción del perfil permite un máximo de 160 caracteres (10 más que Instagram).' });
+  }
+  const bio = rawBio.slice(0, 160);
   const newAlias = req.body.alias ? normalizeAlias(req.body.alias) : req.user.alias;
   const gender = req.body.gender === 'hombre' ? 'hombre' : req.body.gender === 'mujer' ? 'mujer' : req.user.gender || 'mujer';
   const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
@@ -1300,9 +2004,30 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
     if (taken) return res.status(409).json({ error: `El alias @${newAlias} ya está en uso.` });
   }
 
+  let nextLinksJson = req.user.bio_links_json || '[]';
+  const hasLinksPayload =
+    Array.isArray(req.body.bioLinks) ||
+    Object.prototype.hasOwnProperty.call(req.body, 'bioLink1') ||
+    Object.prototype.hasOwnProperty.call(req.body, 'bioLink2');
+
+  if (hasLinksPayload) {
+    const rawList = Array.isArray(req.body.bioLinks)
+      ? req.body.bioLinks
+      : [req.body.bioLink1, req.body.bioLink2];
+    const nonEmptyCount = rawList.filter((x) => String(typeof x === 'string' ? x : x?.url || '').trim()).length;
+    if (nonEmptyCount > 2) {
+      return res.status(400).json({ error: 'Puedes agregar un máximo de 2 enlaces en tu perfil.' });
+    }
+    const parsedLinks = sanitizeProfileBioLinks(rawList);
+    if (parsedLinks.error) {
+      return res.status(400).json({ error: parsedLinks.error });
+    }
+    nextLinksJson = JSON.stringify(parsedLinks.links);
+  }
+
   db.prepare(
-    'UPDATE users SET display_name = ?, city = ?, bio = ?, alias = ?, gender = ?, theme_palette = ? WHERE id = ?'
-  ).run(displayName, city, bio, newAlias, gender, themePalette, req.user.id);
+    'UPDATE users SET display_name = ?, city = ?, bio = ?, bio_links_json = ?, alias = ?, gender = ?, theme_palette = ? WHERE id = ?'
+  ).run(displayName, city, bio, nextLinksJson, newAlias, gender, themePalette, req.user.id);
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const pub = sanitizeUser(updated, { includePrivate: true });
   broadcast('profile_updated', {

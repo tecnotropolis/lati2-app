@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v24 Ironclad Legal & User Blocking) */
-const CACHE_NAME = 'lati2-v24-legal-block';
+/* Lati2 — Service Worker (v25 Private DM Chat + AI Sexualized Media Shield) */
+const CACHE_NAME = 'lati2-v25-dm-shield';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

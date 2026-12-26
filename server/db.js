@@ -248,6 +248,41 @@ db.exec(`
     PRIMARY KEY (blocker_id, blocked_id)
   );
   CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);
+
+  CREATE TABLE IF NOT EXISTS dm_threads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user1_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user2_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    initiator_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    accepted_at TEXT,
+    last_message_preview TEXT DEFAULT '',
+    last_message_at TEXT DEFAULT (datetime('now')),
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user1_id, user2_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_dm_threads_u1 ON dm_threads(user1_id, last_message_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_dm_threads_u2 ON dm_threads(user2_id, last_message_at DESC);
+
+  CREATE TABLE IF NOT EXISTS dm_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    thread_id INTEGER NOT NULL REFERENCES dm_threads(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT DEFAULT '',
+    media_url TEXT DEFAULT '',
+    media_type TEXT DEFAULT '',
+    media_mime TEXT DEFAULT '',
+    is_sensitive INTEGER NOT NULL DEFAULT 0,
+    sensitivity_reason TEXT DEFAULT '',
+    sensitivity_source TEXT DEFAULT '',
+    recipient_revealed INTEGER NOT NULL DEFAULT 0,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_dm_messages_thread ON dm_messages(thread_id, id ASC);
+  CREATE INDEX IF NOT EXISTS idx_dm_messages_unread ON dm_messages(recipient_id, is_read);
 `);
 
 // Safe incremental migrations for existing databases
@@ -257,6 +292,9 @@ function ensureColumn(table, column, definition) {
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }
+
+ensureColumn('users', 'dm_media_shield', "TEXT DEFAULT 'auto'");
+ensureColumn('users', 'bio_links_json', "TEXT DEFAULT '[]'");
 
 ensureColumn('users', 'gift_credits', 'INTEGER DEFAULT 0');
 ensureColumn('users', 'failed_logins', 'INTEGER DEFAULT 0');
@@ -380,12 +418,29 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
   const progressPct = Math.min(100, Math.round((row.gifts_received / goal) * 1000) / 10);
   const remaining = Math.max(0, goal - row.gifts_received);
 
+  let bioLinks = [];
+  try {
+    const rawLinks = JSON.parse(row.bio_links_json || '[]');
+    if (Array.isArray(rawLinks)) {
+      bioLinks = rawLinks
+        .filter((item) => item && typeof item.url === 'string' && /^https?:\/\//i.test(item.url))
+        .slice(0, 2)
+        .map((item) => ({
+          url: String(item.url).slice(0, 260),
+          label: String(item.label || '').slice(0, 48),
+        }));
+    }
+  } catch {
+    bioLinks = [];
+  }
+
   const out = {
     id: row.id,
     alias: row.alias,
     displayName: row.display_name,
     city: row.city,
-    bio: row.bio,
+    bio: String(row.bio || '').slice(0, 160),
+    bioLinks,
     avatarUrl: safeAvatarUrl,
     gallery,
     verified: Boolean(row.verified),
@@ -408,6 +463,7 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
     out.freeGiftAvailable = Boolean(row.free_gift_available);
     out.giftCredits = Number(row.gift_credits || 0);
     out.isAdmin = Boolean(row.is_admin);
+    out.dmMediaShield = row.dm_media_shield === 'strict' ? 'strict' : 'auto';
   }
   return out;
 }

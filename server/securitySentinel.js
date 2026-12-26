@@ -27,6 +27,7 @@ const MONITORED_FILES = [
   'server/paymentAgent.js',
   'server/giftsCatalog.js',
   'server/liveBus.js',
+  'server/mediaModeration.js',
   'public/index.html',
   'public/app.js',
   'public/i18n.js',
@@ -150,7 +151,7 @@ function securityHeadersMiddleware(_req, res, next) {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), accelerometer=*, gyroscope=*');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
   );
   next();
 }

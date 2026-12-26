@@ -313,12 +313,25 @@
     });
     if (resolved === 'feed') loadFeed(true);
     if (resolved === 'ranking') loadRanking();
+    if (resolved === 'chat') {
+      if (typeof window.__lati2RefreshDm === 'function') window.__lati2RefreshDm();
+    }
     if (resolved === 'store') {
       renderPackagesAndStore();
       if (state.me) refreshInventory().catch(() => {});
     }
     if (resolved === 'profile' && state.me?.isAdmin) loadAdminOverview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function updateDmBadge(count) {
+    const n = Math.max(0, Number(count || 0));
+    state.unreadDmCount = n;
+    const badge = $('#header-dm-badge');
+    if (badge) {
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.hidden = n <= 0;
+    }
   }
 
   function triggerHeartCelebration() {
@@ -401,6 +414,26 @@
     const bioEl = $('#owner-bio-text');
     if (bioEl) bioEl.textContent = p.bio || '';
 
+    const bioLinksEl = $('#owner-bio-links');
+    if (bioLinksEl) {
+      const links = Array.isArray(p.bioLinks) ? p.bioLinks.slice(0, 2) : [];
+      if (links.length) {
+        bioLinksEl.hidden = false;
+        bioLinksEl.innerHTML = links
+          .map(
+            (lk) => `
+            <a class="sp-bio-link-pill" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">🔗</span>
+              <span>${escapeHtml(lk.label || lk.url.replace(/^https?:\/\/(www\.)?/i, ''))}</span>
+            </a>`
+          )
+          .join('');
+      } else {
+        bioLinksEl.hidden = true;
+        bioLinksEl.innerHTML = '';
+      }
+    }
+
     // Inline Instagram-style stats
     $('#owner-stat-gifts').textContent = p.giftsReceived.toLocaleString('es-VE');
     $('#owner-stat-followers').textContent = p.followersCount.toLocaleString('es-VE');
@@ -434,6 +467,13 @@
         : hasCredits
         ? `Regalar (${state.me.giftCredits})`
         : 'Enviar regalo';
+    }
+
+    const dmProfileBtn = $('#btn-dm-profile');
+    if (dmProfileBtn) {
+      dmProfileBtn.hidden = !(state.me && !isOwnProfile);
+      dmProfileBtn.dataset.dmAlias = p.alias;
+      dmProfileBtn.dataset.dmName = p.displayName || p.alias;
     }
 
     const blockProfileBtn = $('#btn-block-profile');
@@ -752,6 +792,9 @@
     const sessionCard = $('#acct-session-card');
     const logoutBtn = $('#btn-logout');
     const chgPwBtn = $('#btn-opt-change-pw');
+    const dmShieldOptBtn = $('#btn-opt-dm-shield');
+    const dmShieldPill = $('#opt-dm-shield-pill');
+    const dmShieldHint = $('#opt-dm-shield-hint');
     const blockedOptBtn = $('#btn-opt-blocked-users');
     const blockedOptCount = $('#opt-blocked-count');
     const delAcctBtn = $('#btn-opt-delete-account');
@@ -763,6 +806,16 @@
       if (sessionCard) sessionCard.hidden = false;
       logoutBtn.hidden = false;
       if (chgPwBtn) chgPwBtn.hidden = false;
+      if (dmShieldOptBtn) {
+        dmShieldOptBtn.hidden = false;
+        const isStrict = state.me.dmMediaShield === 'strict';
+        if (dmShieldPill) dmShieldPill.textContent = isStrict ? 'Estricto' : 'IA Auto';
+        if (dmShieldHint) {
+          dmShieldHint.textContent = isStrict
+            ? 'Pregunta siempre antes de mostrar fotos o videos recibidos'
+            : 'Protege automáticamente contenido sexualizado; el normal pasa directo';
+        }
+      }
       if (blockedOptBtn) blockedOptBtn.hidden = false;
       if (blockedOptCount) blockedOptCount.textContent = String(Number(state.blockedUsersCount || 0));
       if (delAcctBtn) delAcctBtn.hidden = Boolean(state.me.isAdmin);
@@ -808,7 +861,18 @@
       $('#edit-name').value = state.me.displayName || '';
       $('#edit-alias').value = state.me.alias || '';
       $('#edit-city').value = state.me.city || '';
-      $('#edit-bio').value = state.me.bio || '';
+      $('#edit-bio').value = String(state.me.bio || '').slice(0, 160);
+      const bioCounter = $('#edit-bio-counter');
+      if (bioCounter) {
+        const len = $('#edit-bio').value.length;
+        bioCounter.textContent = `${len} / 160`;
+        bioCounter.classList.toggle('is-near', len >= 140);
+      }
+      const myLinks = Array.isArray(state.me.bioLinks) ? state.me.bioLinks : [];
+      const link1El = $('#edit-link-1');
+      const link2El = $('#edit-link-2');
+      if (link1El) link1El.value = myLinks[0]?.url || '';
+      if (link2El) link2El.value = myLinks[1]?.url || '';
       const editGender = $('#edit-gender');
       if (editGender) editGender.value = state.me.gender || 'mujer';
       if (state.me.themePalette) applyTheme(state.me.themePalette, { persistRemote: false });
@@ -821,8 +885,10 @@
       if (sessionCard) sessionCard.hidden = true;
       logoutBtn.hidden = true;
       if (chgPwBtn) chgPwBtn.hidden = true;
+      if (dmShieldOptBtn) dmShieldOptBtn.hidden = true;
       if (blockedOptBtn) blockedOptBtn.hidden = true;
       if (delAcctBtn) delAcctBtn.hidden = true;
+      updateDmBadge(0);
       adminPanel.hidden = true;
       $('#store-wallet-badge').textContent = 'Saldo: 0';
       if (typeof window.__lati2SetAccountTab === 'function') window.__lati2SetAccountTab('settings');
@@ -1278,7 +1344,10 @@
               </button>
               ${
                 state.me && !u.isMe
-                  ? `<button type="button" class="ig-btn-block" data-feed-block="${escapeHtml(u.alias)}" data-feed-block-name="${escapeHtml(u.displayName)}" aria-label="Bloquear a @${escapeHtml(u.alias)}" title="Bloquear usuario">
+                  ? `<button type="button" class="ig-btn-dm" data-feed-dm="${escapeHtml(u.alias)}" data-feed-dm-name="${escapeHtml(u.displayName)}" aria-label="Enviar mensaje privado a @${escapeHtml(u.alias)}" title="Mensaje privado">
+                <span class="svg-ico">${ICONS.ui('send')}</span>
+              </button>
+              <button type="button" class="ig-btn-block" data-feed-block="${escapeHtml(u.alias)}" data-feed-block-name="${escapeHtml(u.displayName)}" aria-label="Bloquear a @${escapeHtml(u.alias)}" title="Bloquear usuario">
                 <span class="svg-ico">${ICONS.ui('ban')}</span>
               </button>`
                   : ''
@@ -2395,6 +2464,7 @@
     state.pendingInventoryTotal = Number(data.pendingInventoryTotal || 0);
     state.blockedUsersCount = Number(data.blockedUsersCount || 0);
     updateNotificationBadge(data.unreadNotifications || 0);
+    updateDmBadge(data.unreadDmCount || 0);
     if (!fromCache && data.featuredBlocked) {
       showToast('Este perfil no está disponible debido a un bloqueo activo.');
     }
@@ -4956,6 +5026,852 @@
         }
       } catch { /* ok */ }
     });
+
+    es.addEventListener('dm_event', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!state.me) return;
+        const myId = Number(state.me.id);
+        if (Number(data.targetUserId) === myId) {
+          if (data.unreadDmCount != null) updateDmBadge(data.unreadDmCount);
+          window.Lati2Sound?.success?.();
+        }
+        if (Number(data.targetUserId) === myId || Number(data.senderId) === myId) {
+          if (typeof window.__lati2OnDmRealtime === 'function') {
+            window.__lati2OnDmRealtime(data);
+          }
+        }
+      } catch { /* ok */ }
+    });
+  }
+
+  function bindV25DmAndBioLinks() {
+    // 1. Live 160-character profile description counter (10 more than Instagram's 150)
+    const editBioEl = $('#edit-bio');
+    const editBioCounter = $('#edit-bio-counter');
+    if (editBioEl && editBioCounter) {
+      const syncBioCounter = () => {
+        const len = String(editBioEl.value || '').length;
+        editBioCounter.textContent = `${len} / 160`;
+        editBioCounter.classList.toggle('is-near', len >= 140);
+      };
+      editBioEl.addEventListener('input', syncBioCounter);
+      syncBioCounter();
+    }
+
+    // 2. Toggle DM Media Shield in Mi Cuenta -> Ajustes (IA Auto vs Estricto)
+    $('#btn-opt-dm-shield')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (!state.me) {
+        openAuthDialog('login');
+        return;
+      }
+      const nextMode = state.me.dmMediaShield === 'strict' ? 'auto' : 'strict';
+      try {
+        const res = await api('/api/account/dm-shield', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: nextMode }),
+        });
+        if (res.user) state.me = res.user;
+        renderAuthChrome();
+        window.Lati2Sound?.success();
+        showToast(res.message || 'Preferencia de Escudo IA actualizada.');
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    });
+
+    // 3. Instagram-Style Private DM State & Helpers
+    const dmState = {
+      tab: 'active', // 'active' | 'requests'
+      activeThreads: [],
+      requestThreads: [],
+      openThread: null,
+      messages: [],
+      pendingFile: null,
+      pendingPreviewUrl: '',
+      pendingSkinStats: null,
+      sending: false,
+    };
+
+    function formatDmTime(iso) {
+      if (!iso) return '';
+      try {
+        const normalized = String(iso).includes('T') ? iso : `${String(iso).replace(' ', 'T')}Z`;
+        const d = new Date(normalized);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return '';
+      }
+    }
+
+    function clearPendingMedia() {
+      dmState.pendingFile = null;
+      dmState.pendingSkinStats = null;
+      if (dmState.pendingPreviewUrl) {
+        try { URL.revokeObjectURL(dmState.pendingPreviewUrl); } catch { /* ok */ }
+        dmState.pendingPreviewUrl = '';
+      }
+      const inp = $('#dm-media-input');
+      if (inp) inp.value = '';
+      const markBox = $('#dm-mark-sensitive');
+      if (markBox) markBox.checked = false;
+      const bar = $('#dm-media-preview-bar');
+      if (bar) bar.hidden = true;
+      const wrap = $('#dm-preview-thumb-wrap');
+      if (wrap) wrap.innerHTML = '';
+    }
+
+    // Fast offscreen canvas YCbCr skin-exposure analyzer + compact JPEG frame extractor (Photos & Videos!)
+    function analyzeCanvasSkin(canvas) {
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const w = canvas.width;
+        const h = canvas.height;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let skinPx = 0;
+        let totalPx = 0;
+        let centerSkin = 0;
+        let centerTotal = 0;
+        const xMin = Math.floor(w * 0.2);
+        const xMax = Math.floor(w * 0.8);
+        const yMin = Math.floor(h * 0.2);
+        const yMax = Math.floor(h * 0.8);
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            const a = data[i + 3];
+            if (a < 128) continue;
+            totalPx++;
+            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+            const yLuma = 0.299 * r + 0.587 * g + 0.114 * b;
+            const isSkin =
+              yLuma > 55 &&
+              cb >= 77 &&
+              cb <= 127 &&
+              cr >= 133 &&
+              cr <= 173 &&
+              r > g &&
+              r > b &&
+              r - g > 12;
+            if (isSkin) skinPx++;
+            if (x >= xMin && x <= xMax && y >= yMin && y <= yMax) {
+              centerTotal++;
+              if (isSkin) centerSkin++;
+            }
+          }
+        }
+        const previewFrame = canvas.toDataURL('image/jpeg', 0.65);
+        return {
+          skinRatio: totalPx ? Number((skinPx / totalPx).toFixed(3)) : 0,
+          centerSkinRatio: centerTotal ? Number((centerSkin / centerTotal).toFixed(3)) : 0,
+          previewFrame,
+        };
+      } catch {
+        return { skinRatio: 0, centerSkinRatio: 0, previewFrame: '' };
+      }
+    }
+
+    function inspectMediaFileForShield(file, previewUrl) {
+      return new Promise((resolve) => {
+        const done = (val) => resolve(val || { skinRatio: 0, centerSkinRatio: 0, previewFrame: '' });
+        const timer = setTimeout(() => done(null), 1800);
+        const isVideo = String(file?.type || '').startsWith('video/');
+
+        if (!isVideo) {
+          const img = new Image();
+          img.onload = () => {
+            clearTimeout(timer);
+            const c = document.createElement('canvas');
+            c.width = 96;
+            c.height = 96;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 96, 96);
+            done(analyzeCanvasSkin(c));
+          };
+          img.onerror = () => { clearTimeout(timer); done(null); };
+          img.src = previewUrl;
+          return;
+        }
+
+        const vid = document.createElement('video');
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.preload = 'metadata';
+        vid.onloadeddata = () => {
+          try {
+            vid.currentTime = Math.min(0.6, (vid.duration || 1) * 0.2);
+          } catch {
+            clearTimeout(timer);
+            done(null);
+          }
+        };
+        vid.onseeked = () => {
+          clearTimeout(timer);
+          try {
+            const c = document.createElement('canvas');
+            c.width = 96;
+            c.height = 96;
+            c.getContext('2d').drawImage(vid, 0, 0, 96, 96);
+            done(analyzeCanvasSkin(c));
+          } catch {
+            done(null);
+          }
+        };
+        vid.onerror = () => { clearTimeout(timer); done(null); };
+        vid.src = previewUrl;
+      });
+    }
+
+    function renderDmInbox() {
+      const list = $('#dm-threads-list');
+      const reqBadge = $('#dm-req-tab-badge');
+      const reqCount = dmState.requestThreads.length;
+      if (reqBadge) {
+        reqBadge.textContent = String(reqCount);
+        reqBadge.hidden = reqCount <= 0;
+      }
+      $$('[data-dm-tab]').forEach((b) => {
+        const active = b.dataset.dmTab === dmState.tab;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      if (!list) return;
+
+      const items = dmState.tab === 'requests' ? dmState.requestThreads : dmState.activeThreads;
+      if (!items.length) {
+        list.innerHTML =
+          dmState.tab === 'requests'
+            ? `<div class="dm-empty-state">
+                <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
+                <strong>No tienes solicitudes pendientes</strong>
+                <p>Cuando alguien nuevo quiera chatear contigo, aparecerá aquí para que tú decidas si le das permiso.</p>
+              </div>`
+            : `<div class="dm-empty-state">
+                <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
+                <strong>Tus mensajes privados</strong>
+                <p>Busca un @alias arriba o toca el botón de mensaje en cualquier perfil para pedir permiso y chatear.</p>
+              </div>`;
+        return;
+      }
+
+      list.innerHTML = items
+        .map((t) => {
+          const u = t.otherUser;
+          const isUnread = t.unreadCount > 0 || t.isPendingIncoming;
+          const tagHtml = t.isPendingIncoming
+            ? '<span class="dm-pill-tag is-req">Permiso</span>'
+            : t.isPendingOutgoing
+            ? '<span class="dm-pill-tag is-wait">Esperando</span>'
+            : t.unreadCount > 0
+            ? '<span class="dm-unread-dot" aria-label="No leído"></span>'
+            : '';
+          return `
+            <button type="button" class="dm-thread-row ${isUnread ? 'is-unread' : ''}" data-open-dm-thread="${t.id}">
+              <span class="dm-thread-avatar-wrap">
+                <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
+              </span>
+              <span class="dm-thread-meta">
+                <span class="dm-thread-top">
+                  <strong>${escapeHtml(u.displayName)}</strong>
+                  <span class="dm-thread-time">${escapeHtml(formatDmTime(t.lastMessageAt))}</span>
+                </span>
+                <span class="dm-thread-bottom">
+                  <span class="dm-thread-preview">${escapeHtml(t.lastMessagePreview || `@${u.alias}`)}</span>
+                  ${tagHtml}
+                </span>
+              </span>
+            </button>`;
+        })
+        .join('');
+    }
+
+    function renderDmThread() {
+      const inboxPane = $('#dm-inbox-pane');
+      const threadPane = $('#dm-thread-pane');
+      const t = dmState.openThread;
+      if (!t) {
+        if (inboxPane) inboxPane.hidden = false;
+        if (threadPane) threadPane.hidden = true;
+        return;
+      }
+      if (inboxPane) inboxPane.hidden = true;
+      if (threadPane) threadPane.hidden = false;
+
+      const peer = t.otherUser;
+      const peerAv = $('#dm-peer-avatar');
+      const peerName = $('#dm-peer-name');
+      const peerSub = $('#dm-peer-sub');
+      if (peerAv) peerAv.src = peer.avatarUrl || '/assets/brand/app-icon.jpg';
+      if (peerName) peerName.textContent = peer.displayName;
+      if (peerSub) {
+        peerSub.textContent = t.isPendingIncoming
+          ? `@${peer.alias} · Solicitud de permiso`
+          : t.isPendingOutgoing
+          ? `@${peer.alias} · Esperando permiso`
+          : `@${peer.alias} · Chat privado activo`;
+      }
+
+      const outBanner = $('#dm-pending-out-banner');
+      const outText = $('#dm-pending-out-text');
+      const permCard = $('#dm-permission-card');
+      const permTitle = $('#dm-perm-title');
+      const composer = $('#dm-composer');
+      const textInput = $('#dm-text-input');
+      const attachBtn = $('#btn-dm-attach');
+      const sendBtn = $('#btn-dm-send');
+
+      if (outBanner) {
+        outBanner.hidden = !t.isPendingOutgoing;
+        if (outText) {
+          outText.textContent =
+            t.messageCount === 0
+              ? `Envía 1 mensaje de presentación a @${peer.alias} para pedirle permiso de chatear. Fotos y videos se activan al aceptar.`
+              : `Ya enviaste tu solicitud a @${peer.alias}. Cuando acepte tu permiso podrán chatear en vivo y compartir fotos o videos.`;
+        }
+      }
+
+      if (permCard) {
+        permCard.hidden = !t.isPendingIncoming;
+        if (permTitle) permTitle.textContent = `¿Deseas permitir que @${peer.alias} chatee contigo?`;
+      }
+
+      if (composer) {
+        composer.hidden = Boolean(t.isPendingIncoming);
+      }
+      if (textInput) {
+        textInput.disabled = !t.canSendMessages;
+        textInput.placeholder = !t.canSendMessages
+          ? `Esperando a que @${peer.alias} acepte tu permiso...`
+          : t.isPendingOutgoing
+          ? `Escribe tu mensaje de solicitud a @${peer.alias}...`
+          : 'Escribe un mensaje...';
+      }
+      if (attachBtn) attachBtn.disabled = !t.canSendMedia;
+      if (sendBtn) sendBtn.disabled = !t.canSendMessages || dmState.sending;
+
+      // Render messages stream
+      const scroll = $('#dm-messages-scroll');
+      if (!scroll) return;
+      if (!dmState.messages.length) {
+        scroll.innerHTML = `
+          <div class="dm-empty-state" style="padding:28px 16px;">
+            <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
+            <strong>${escapeHtml(peer.displayName)} (@${escapeHtml(peer.alias)})</strong>
+            <p>${
+              t.isPendingOutgoing
+                ? 'Envía un saludo respetuoso para pedirle permiso de chatear en privado.'
+                : 'Aún no hay mensajes. ¡Empieza la conversación!'
+            }</p>
+          </div>`;
+        return;
+      }
+
+      scroll.innerHTML = dmState.messages
+        .map((m) => {
+          const hasMedia = Boolean(m.mediaUrl);
+          let mediaHtml = '';
+          if (hasMedia) {
+            if (m.shouldBlurForViewer) {
+              const mediaKindLabel = m.mediaType === 'video' ? 'Video posiblemente sexualizado' : 'Foto posiblemente sexualizada';
+              const backdropEl =
+                m.mediaType === 'video'
+                  ? `<video class="dm-sensitive-backdrop" src="${escapeHtml(m.mediaUrl)}" muted playsinline preload="metadata"></video>`
+                  : `<img class="dm-sensitive-backdrop" src="${escapeHtml(m.mediaUrl)}" alt="Contenido protegido">`;
+              mediaHtml = `
+                <div class="dm-sensitive-wrap">
+                  ${backdropEl}
+                  <div class="dm-sensitive-card">
+                    <div class="dm-sensitive-ico"><span class="svg-ico">${ICONS.ui('eyeOff')}</span></div>
+                    <span class="dm-sensitive-badge">🛡️ ${escapeHtml(mediaKindLabel)}</span>
+                    <p class="dm-sensitive-q">¿Deseas ver este contenido?</p>
+                    <p class="dm-sensitive-reason">${escapeHtml(m.sensitivityReason || 'Protegido automáticamente por el Escudo IA de Lati2.')}</p>
+                    <div class="dm-sensitive-actions">
+                      <button type="button" class="btn-dm-reveal" data-dm-reveal-id="${m.id}">Sí, ver contenido</button>
+                      <button type="button" class="btn-dm-keep-hidden" data-dm-block-sender="${escapeHtml(peer.alias)}" data-dm-block-name="${escapeHtml(peer.displayName)}">Mantener oculto · Bloquear</button>
+                    </div>
+                  </div>
+                </div>`;
+            } else {
+              const hideAgainBtn =
+                m.isSensitive && !m.isMine
+                  ? `<button type="button" class="dm-hide-again-btn" data-dm-hide-id="${m.id}">Ocultar</button>`
+                  : '';
+              const senderShieldNote =
+                m.isSensitive && m.isMine
+                  ? `<div class="dm-sender-shield-tag">🛡️ Enviado con aviso previo al receptor</div>`
+                  : '';
+              if (m.mediaType === 'video') {
+                mediaHtml = `
+                  <div class="dm-media-wrap">
+                    <video class="dm-media-video" src="${escapeHtml(m.mediaUrl)}" controls playsinline preload="metadata"></video>
+                    ${hideAgainBtn}
+                  </div>${senderShieldNote}`;
+              } else {
+                mediaHtml = `
+                  <div class="dm-media-wrap">
+                    <img class="dm-media-img" src="${escapeHtml(m.mediaUrl)}" alt="Foto enviada en chat" loading="lazy" data-dm-zoom-img="${escapeHtml(m.mediaUrl)}">
+                    ${hideAgainBtn}
+                  </div>${senderShieldNote}`;
+              }
+            }
+          }
+
+          const bodyHtml = m.body
+            ? `<div class="${hasMedia ? 'dm-bubble-caption' : ''}">${escapeHtml(m.body)}</div>`
+            : '';
+
+          return `
+            <div class="dm-msg-row ${m.isMine ? 'is-mine' : 'is-peer'}" data-dm-msg-id="${m.id}">
+              <div class="dm-bubble ${hasMedia ? 'has-media' : ''}">
+                ${mediaHtml}
+                ${bodyHtml}
+              </div>
+              <span class="dm-msg-time">${escapeHtml(formatDmTime(m.createdAt))}</span>
+            </div>`;
+        })
+        .join('');
+
+      requestAnimationFrame(() => {
+        scroll.scrollTop = scroll.scrollHeight;
+      });
+    }
+
+    async function loadDmInbox({ keepOpenThread = false } = {}) {
+      if (!state.me) return;
+      try {
+        const res = await api('/api/chat/threads');
+        dmState.activeThreads = Array.isArray(res.active) ? res.active : [];
+        dmState.requestThreads = Array.isArray(res.requests) ? res.requests : [];
+        updateDmBadge(res.totalUnread || 0);
+        if (!keepOpenThread) {
+          dmState.openThread = null;
+          clearPendingMedia();
+        }
+        renderDmInbox();
+        renderDmThread();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function openDmThreadById(threadId) {
+      if (!state.me) {
+        openAuthDialog('login');
+        return;
+      }
+      try {
+        const res = await api(`/api/chat/threads/${encodeURIComponent(threadId)}/messages`);
+        dmState.openThread = res.thread;
+        dmState.messages = Array.isArray(res.messages) ? res.messages : [];
+        updateDmBadge(res.totalUnread || 0);
+        renderDmThread();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function startDmWithAlias(alias) {
+      if (!state.me) {
+        showToast('Inicia sesión o crea tu cuenta gratis para enviar mensajes privados.');
+        openAuthDialog('register');
+        return;
+      }
+      const clean = String(alias || '').trim().toLowerCase();
+      if (!clean || clean === String(state.me.alias || '').toLowerCase()) return;
+      setActiveView('chat');
+      const searchBox = $('#dm-user-search');
+      const searchRes = $('#dm-search-results');
+      if (searchBox) searchBox.value = '';
+      if (searchRes) searchRes.hidden = true;
+      try {
+        const res = await api('/api/chat/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipientAlias: clean }),
+        });
+        dmState.openThread = res.thread;
+        dmState.messages = Array.isArray(res.messages) ? res.messages : [];
+        renderDmThread();
+        if (res.thread?.isPendingOutgoing && dmState.messages.length === 0) {
+          showToast(`Envía un mensaje para pedirle permiso de chat a @${clean}.`);
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    window.__lati2RefreshDm = () => {
+      if (!dmState.openThread) {
+        loadDmInbox();
+      } else {
+        openDmThreadById(dmState.openThread.id);
+      }
+    };
+
+    window.__lati2OnDmRealtime = (evData) => {
+      if (state.activeView !== 'chat') return;
+      if (dmState.openThread && Number(dmState.openThread.id) === Number(evData.threadId)) {
+        if (evData.kind === 'declined') {
+          showToast('La solicitud de chat fue rechazada.');
+          loadDmInbox({ keepOpenThread: false });
+        } else {
+          openDmThreadById(dmState.openThread.id);
+        }
+      } else {
+        loadDmInbox({ keepOpenThread: Boolean(dmState.openThread) });
+      }
+    };
+
+    // Entry point buttons: Header DM, Profile DM, Feed DM
+    $('#btn-open-dm')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (!state.me) {
+        showToast('Inicia sesión o crea tu cuenta gratis para usar Mensajes privados.');
+        openAuthDialog('register');
+        return;
+      }
+      dmState.openThread = null;
+      setActiveView('chat');
+      loadDmInbox();
+    });
+
+    $('#btn-dm-profile')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const alias = $('#btn-dm-profile')?.dataset.dmAlias || state.featured?.alias;
+      if (alias) startDmWithAlias(alias);
+    });
+
+    $('#btn-dm-refresh')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      loadDmInbox({ keepOpenThread: false });
+    });
+
+    $('#btn-dm-back')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      dmState.openThread = null;
+      clearPendingMedia();
+      loadDmInbox({ keepOpenThread: false });
+    });
+
+    $('#btn-dm-peer-profile')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const alias = dmState.openThread?.otherUser?.alias;
+      if (alias) loadProfileByAlias(alias, true);
+    });
+
+    // Block peer straight from DM header or Request consent card
+    async function blockCurrentDmPeer() {
+      const peer = dmState.openThread?.otherUser;
+      if (!peer) return;
+      const confirmed = window.confirm(
+        `¿Bloquear a ${peer.displayName} (@${peer.alias})?\n\nYa no podrá chatear contigo ni ver tu perfil, fotos o corazón.`
+      );
+      if (!confirmed) return;
+      try {
+        const res = await api(`/api/blocks/${encodeURIComponent(peer.alias)}`, { method: 'POST' });
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+        state.blockedUsersCount = Number(res.blockedCount ?? (state.blockedUsersCount || 0) + 1);
+        const countEl = $('#opt-blocked-count');
+        if (countEl) countEl.textContent = String(state.blockedUsersCount);
+        window.Lati2Sound?.success();
+        showToast(res.message || `Bloqueaste a @${peer.alias}.`);
+        dmState.openThread = null;
+        clearPendingMedia();
+        await loadDmInbox({ keepOpenThread: false });
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    }
+
+    $('#btn-dm-block-peer')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      blockCurrentDmPeer();
+    });
+    $('#btn-dm-block-from-req')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      blockCurrentDmPeer();
+    });
+
+    // Accept / Decline permission request
+    $('#btn-dm-accept')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      const t = dmState.openThread;
+      if (!t) return;
+      try {
+        const res = await api(`/api/chat/threads/${t.id}/respond`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'accept' }),
+        });
+        dmState.openThread = res.thread;
+        updateDmBadge(res.totalUnread || 0);
+        window.Lati2Sound?.success();
+        showToast(res.message || 'Permiso aceptado. ¡Ya pueden chatear!');
+        renderDmThread();
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    });
+
+    $('#btn-dm-decline')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      const t = dmState.openThread;
+      if (!t) return;
+      try {
+        const res = await api(`/api/chat/threads/${t.id}/respond`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'decline' }),
+        });
+        updateDmBadge(res.totalUnread || 0);
+        dmState.openThread = null;
+        showToast(res.message || 'Solicitud rechazada.');
+        await loadDmInbox({ keepOpenThread: false });
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    });
+
+    // Search users to start a new DM
+    let dmSearchTimer = null;
+    const dmSearchInput = $('#dm-user-search');
+    const dmSearchResults = $('#dm-search-results');
+    dmSearchInput?.addEventListener('input', () => {
+      clearTimeout(dmSearchTimer);
+      const q = (dmSearchInput.value || '').trim();
+      if (!q) {
+        if (dmSearchResults) dmSearchResults.hidden = true;
+        return;
+      }
+      dmSearchTimer = setTimeout(async () => {
+        try {
+          const res = await api(`/api/chat/search?q=${encodeURIComponent(q)}`);
+          const items = Array.isArray(res.items) ? res.items : [];
+          if (!dmSearchResults) return;
+          dmSearchResults.hidden = false;
+          if (!items.length) {
+            dmSearchResults.innerHTML = '<div class="empty-note" style="padding:10px;">No encontramos usuarios con ese nombre o @alias.</div>';
+            return;
+          }
+          dmSearchResults.innerHTML = items
+            .map(
+              (u) => `
+              <button type="button" class="dm-search-row" data-dm-start-alias="${escapeHtml(u.alias)}">
+                <span class="dm-search-row-left">
+                  <img src="${escapeHtml(u.avatarUrl)}" alt="${escapeHtml(u.displayName)}">
+                  <span>
+                    <strong>${escapeHtml(u.displayName)}</strong>
+                    <span>@${escapeHtml(u.alias)}${u.city ? ` · ${escapeHtml(u.city)}` : ''}</span>
+                  </span>
+                </span>
+                <span class="dm-search-cta">Chatear</span>
+              </button>`
+            )
+            .join('');
+        } catch {
+          if (dmSearchResults) dmSearchResults.hidden = true;
+        }
+      }, 220);
+    });
+
+    // Photo & Video attachment picker + client-side visual preview & skin analysis
+    $('#btn-dm-attach')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (!dmState.openThread?.canSendMedia) {
+        showToast('Espera a que acepte tu permiso de chat para enviar fotos o videos.');
+        return;
+      }
+      $('#dm-media-input')?.click();
+    });
+
+    $('#dm-media-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 25 * 1024 * 1024) {
+        showToast('El archivo supera el límite máximo de 25 MB.');
+        clearPendingMedia();
+        return;
+      }
+      clearPendingMedia();
+      dmState.pendingFile = file;
+      const previewUrl = URL.createObjectURL(file);
+      dmState.pendingPreviewUrl = previewUrl;
+      const isVideo = String(file.type || '').startsWith('video/');
+
+      const wrap = $('#dm-preview-thumb-wrap');
+      const nameEl = $('#dm-preview-filename');
+      const bar = $('#dm-media-preview-bar');
+      if (wrap) {
+        wrap.innerHTML = isVideo
+          ? `<video src="${previewUrl}" muted playsinline></video>`
+          : `<img src="${previewUrl}" alt="Vista previa">`;
+      }
+      if (nameEl) nameEl.textContent = `${isVideo ? '🎥 ' : '📷 '}${file.name}`;
+      if (bar) bar.hidden = false;
+
+      // Compute non-blocking visual frame telemetry for the AI/Visual shield
+      dmState.pendingSkinStats = await inspectMediaFileForShield(file, previewUrl);
+    });
+
+    $('#btn-dm-clear-media')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      clearPendingMedia();
+    });
+
+    // Send text, photo, or video message
+    $('#dm-composer')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const t = dmState.openThread;
+      if (!t || dmState.sending) return;
+      const input = $('#dm-text-input');
+      const text = (input?.value || '').trim();
+      const file = dmState.pendingFile;
+      if (!text && !file) return;
+
+      dmState.sending = true;
+      const sendBtn = $('#btn-dm-send');
+      if (sendBtn) sendBtn.disabled = true;
+
+      try {
+        let res;
+        if (file) {
+          const fd = new FormData();
+          fd.append('media', file);
+          if (text) fd.append('body', text);
+          if ($('#dm-mark-sensitive')?.checked) fd.append('markSensitive', 'true');
+          const stats = dmState.pendingSkinStats || (await inspectMediaFileForShield(file, dmState.pendingPreviewUrl));
+          if (stats) {
+            fd.append('skinRatio', String(stats.skinRatio || 0));
+            fd.append('centerSkinRatio', String(stats.centerSkinRatio || 0));
+            if (stats.previewFrame) fd.append('previewFrame', stats.previewFrame);
+          }
+          res = await api(`/api/chat/threads/${t.id}/messages`, {
+            method: 'POST',
+            body: fd,
+            timeoutMs: 35000,
+          });
+        } else {
+          res = await api(`/api/chat/threads/${t.id}/messages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ body: text }),
+          });
+        }
+
+        if (input) input.value = '';
+        clearPendingMedia();
+        if (res.thread) dmState.openThread = res.thread;
+        if (res.message) dmState.messages.push(res.message);
+        window.Lati2Sound?.tap();
+        renderDmThread();
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      } finally {
+        dmState.sending = false;
+        if (sendBtn) sendBtn.disabled = !dmState.openThread?.canSendMessages;
+      }
+    });
+
+    // Delegated clicks inside DM & Feed DM buttons
+    document.addEventListener('click', async (e) => {
+      const feedDmBtn = e.target.closest('[data-feed-dm]');
+      if (feedDmBtn) {
+        window.Lati2Sound?.tap();
+        const alias = feedDmBtn.dataset.feedDm;
+        if (alias) startDmWithAlias(alias);
+        return;
+      }
+
+      const startBtn = e.target.closest('[data-dm-start-alias]');
+      if (startBtn) {
+        window.Lati2Sound?.tap();
+        startDmWithAlias(startBtn.dataset.dmStartAlias);
+        return;
+      }
+
+      const dmTabBtn = e.target.closest('[data-dm-tab]');
+      if (dmTabBtn) {
+        window.Lati2Sound?.tap();
+        dmState.tab = dmTabBtn.dataset.dmTab === 'requests' ? 'requests' : 'active';
+        renderDmInbox();
+        return;
+      }
+
+      const threadRow = e.target.closest('[data-open-dm-thread]');
+      if (threadRow) {
+        window.Lati2Sound?.tap();
+        openDmThreadById(Number(threadRow.dataset.openDmThread));
+        return;
+      }
+
+      // Reveal sensitive photo/video after answering "Sí, ver contenido"
+      const revealBtn = e.target.closest('[data-dm-reveal-id]');
+      if (revealBtn) {
+        window.Lati2Sound?.tap();
+        const msgId = Number(revealBtn.dataset.dmRevealId);
+        revealBtn.disabled = true;
+        try {
+          const res = await api(`/api/chat/messages/${msgId}/reveal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reveal: true }),
+          });
+          dmState.messages = dmState.messages.map((m) => (m.id === msgId ? res.message : m));
+          renderDmThread();
+        } catch (err) {
+          showToast(err.message);
+          revealBtn.disabled = false;
+        }
+        return;
+      }
+
+      // Re-hide revealed sensitive photo/video
+      const hideBtn = e.target.closest('[data-dm-hide-id]');
+      if (hideBtn) {
+        window.Lati2Sound?.tap();
+        const msgId = Number(hideBtn.dataset.dmHideId);
+        try {
+          const res = await api(`/api/chat/messages/${msgId}/reveal`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reveal: false }),
+          });
+          dmState.messages = dmState.messages.map((m) => (m.id === msgId ? res.message : m));
+          renderDmThread();
+        } catch (err) {
+          showToast(err.message);
+        }
+        return;
+      }
+
+      // Keep hidden & block sender right from sensitive shield card
+      const blockSenderBtn = e.target.closest('[data-dm-block-sender]');
+      if (blockSenderBtn) {
+        window.Lati2Sound?.tap();
+        blockCurrentDmPeer();
+        return;
+      }
+
+      // Click revealed DM photo to open full-screen preview
+      const zoomImg = e.target.closest('[data-dm-zoom-img]');
+      if (zoomImg) {
+        const src = zoomImg.dataset.dmZoomImg;
+        if (src) window.open(src, '_blank', 'noopener');
+      }
+    });
   }
 
   function initLiveRealtimeSync() {
@@ -5000,11 +5916,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v24-legal-block').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v25-dm-shield').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=24')
+        .register('/sw.js?v=25')
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -5025,6 +5941,7 @@
   bindEvents();
   bindV6Controls();
   bindV20FeedAndOptions();
+  bindV25DmAndBioLinks();
   bootstrap()
     .then(() => {
       checkStripeReturn();
