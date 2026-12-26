@@ -29,10 +29,12 @@ const MONITORED_FILES = [
   'server/liveBus.js',
   'public/index.html',
   'public/app.js',
+  'public/i18n.js',
   'public/icons.js',
   'public/sounds.js',
   'public/styles.css',
   'public/sw.js',
+  'public/terminos.html',
   'package.json',
   'LICENSE_AND_IP.md',
 ];

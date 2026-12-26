@@ -4368,6 +4368,38 @@
     });
 
     // 2. Complete Options Controls
+    function renderLanguagePickerGrid() {
+      const grid = $('#lang-picker-grid');
+      if (!grid || !window.Lati2I18n) return;
+      const activeCode = window.Lati2I18n.getLang();
+      grid.innerHTML = window.Lati2I18n.LANGUAGES.map(
+        (lang) => `
+          <button type="button" class="lang-option-btn ${lang.code === activeCode ? 'is-active' : ''}" data-pick-lang="${escapeHtml(lang.code)}" aria-pressed="${lang.code === activeCode ? 'true' : 'false'}">
+            <span class="lang-flag" aria-hidden="true">${lang.flag}</span>
+            <span class="lang-meta">
+              <strong>${escapeHtml(lang.name)}</strong>
+              <span>${escapeHtml(lang.region)}</span>
+            </span>
+            <span class="lang-check" aria-hidden="true">✓</span>
+          </button>`
+      ).join('');
+    }
+
+    $('#btn-opt-language')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      renderLanguagePickerGrid();
+      openDialog('dialog-language');
+    });
+
+    $('#lang-picker-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-pick-lang]');
+      if (!btn || !window.Lati2I18n) return;
+      const info = window.Lati2I18n.setLang(btn.dataset.pickLang);
+      window.Lati2Sound?.success();
+      closeDialog('dialog-language');
+      showToast(`${info.flag} ${info.name}`);
+    });
+
     $('#btn-opt-sound')?.addEventListener('click', () => {
       if (window.Lati2Sound) {
         const next = window.Lati2Sound.toggle();
@@ -4661,11 +4693,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v20-feed-boutique').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v21-i18n').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=20')
+        .register('/sw.js?v=21')
         .then((reg) => {
           reg.update().catch(() => {});
         })
