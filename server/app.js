@@ -1121,9 +1121,9 @@ app.delete('/api/account', requireAuth, (req, res) => {
       ['DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', [uid, uid]],
       ['DELETE FROM dm_messages WHERE sender_id = ? OR recipient_id = ?', [uid, uid]],
       ['DELETE FROM dm_threads WHERE user1_id = ? OR user2_id = ?', [uid, uid]],
-      ['DELETE FROM dm_group_message_reveals WHERE user_id = ?', [uid]],
-      ['DELETE FROM dm_group_messages WHERE sender_id = ?', [uid]],
-      ['DELETE FROM dm_group_members WHERE user_id = ?', [uid]],
+      ['DELETE FROM dm_group_message_reveals WHERE user_id = ? OR message_id IN (SELECT id FROM dm_group_messages WHERE sender_id = ? OR group_id IN (SELECT id FROM dm_groups WHERE creator_id = ?))', [uid, uid, uid]],
+      ['DELETE FROM dm_group_messages WHERE sender_id = ? OR group_id IN (SELECT id FROM dm_groups WHERE creator_id = ?)', [uid, uid]],
+      ['DELETE FROM dm_group_members WHERE user_id = ? OR group_id IN (SELECT id FROM dm_groups WHERE creator_id = ?)', [uid, uid]],
       ['DELETE FROM dm_groups WHERE creator_id = ?', [uid]],
       ['DELETE FROM users WHERE id = ?', [uid]],
     ];
@@ -1135,7 +1135,7 @@ app.delete('/api/account', requireAuth, (req, res) => {
       }
     }
     res.clearCookie('latido_session');
-    broadcastLiveEvent('profile_updated', { alias, deleted: true });
+    broadcast('profile_updated', { alias, deleted: true });
     res.json({ ok: true, message: 'Tu cuenta y todos tus datos han sido eliminados permanentemente.' });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo eliminar la cuenta.' });

@@ -5749,7 +5749,7 @@
     };
 
     window.__lati2OnDmRealtime = (evData) => {
-      if (state.activeView !== 'chat') return;
+      if (state.activeView !== 'chat' || dmState.openingDirect) return;
       if (evData.kind === 'group_message' || evData.kind === 'group_invite') {
         if (dmState.openGroup && Number(dmState.openGroup.id) === Number(evData.groupId)) {
           openDmGroupById(dmState.openGroup.id);
