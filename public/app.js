@@ -436,6 +436,13 @@
         : 'Enviar regalo';
     }
 
+    const blockProfileBtn = $('#btn-block-profile');
+    if (blockProfileBtn) {
+      blockProfileBtn.hidden = !(state.me && !isOwnProfile);
+      blockProfileBtn.dataset.blockAlias = p.alias;
+      blockProfileBtn.dataset.blockName = p.displayName || p.alias;
+    }
+
     $('#store-recipient-label').textContent = `@${p.alias} (${p.displayName})`;
 
     renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
@@ -745,6 +752,8 @@
     const sessionCard = $('#acct-session-card');
     const logoutBtn = $('#btn-logout');
     const chgPwBtn = $('#btn-opt-change-pw');
+    const blockedOptBtn = $('#btn-opt-blocked-users');
+    const blockedOptCount = $('#opt-blocked-count');
     const delAcctBtn = $('#btn-opt-delete-account');
     const adminPanel = $('#admin-panel');
 
@@ -754,6 +763,8 @@
       if (sessionCard) sessionCard.hidden = false;
       logoutBtn.hidden = false;
       if (chgPwBtn) chgPwBtn.hidden = false;
+      if (blockedOptBtn) blockedOptBtn.hidden = false;
+      if (blockedOptCount) blockedOptCount.textContent = String(Number(state.blockedUsersCount || 0));
       if (delAcctBtn) delAcctBtn.hidden = Boolean(state.me.isAdmin);
 
       const heroAvatar = $('#acct-hero-avatar');
@@ -810,6 +821,7 @@
       if (sessionCard) sessionCard.hidden = true;
       logoutBtn.hidden = true;
       if (chgPwBtn) chgPwBtn.hidden = true;
+      if (blockedOptBtn) blockedOptBtn.hidden = true;
       if (delAcctBtn) delAcctBtn.hidden = true;
       adminPanel.hidden = true;
       $('#store-wallet-badge').textContent = 'Saldo: 0';
@@ -1264,6 +1276,13 @@
               <button type="button" class="ig-btn-share" data-feed-share="${escapeHtml(u.alias)}" aria-label="Compartir perfil de @${escapeHtml(u.alias)}">
                 <span class="svg-ico">${ICONS.ui('share')}</span>
               </button>
+              ${
+                state.me && !u.isMe
+                  ? `<button type="button" class="ig-btn-block" data-feed-block="${escapeHtml(u.alias)}" data-feed-block-name="${escapeHtml(u.displayName)}" aria-label="Bloquear a @${escapeHtml(u.alias)}" title="Bloquear usuario">
+                <span class="svg-ico">${ICONS.ui('ban')}</span>
+              </button>`
+                  : ''
+              }
             </div>
             <span class="ig-card-fol-count">${Number(u.followersCount || 0).toLocaleString('es-VE')} seg.</span>
           </div>
@@ -2374,7 +2393,11 @@
     state.inventoryTotal = Number(data.inventoryTotal || 0);
     state.pendingInventory = data.pendingInventory || [];
     state.pendingInventoryTotal = Number(data.pendingInventoryTotal || 0);
+    state.blockedUsersCount = Number(data.blockedUsersCount || 0);
     updateNotificationBadge(data.unreadNotifications || 0);
+    if (!fromCache && data.featuredBlocked) {
+      showToast('Este perfil no está disponible debido a un bloqueo activo.');
+    }
 
     // ALWAYS ensure a logged-in user without an explicit /u/:alias link lands directly on THEIR OWN profile!
     if (state.me && !aliasParam) {
@@ -3209,9 +3232,17 @@
     $('#form-register').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('#reg-feedback').textContent = '';
+      const acceptBox = $('#reg-accept');
+      if (!acceptBox || !acceptBox.checked) {
+        $('#reg-feedback').textContent =
+          'Debes aceptar los Términos y Condiciones (Versión 2026.2), la Política de Privacidad y las Normas de Cero Discriminación y Cero Violencia para crear tu cuenta.';
+        acceptBox?.focus();
+        window.Lati2Sound?.error?.();
+        return;
+      }
       if (!e.currentTarget.reportValidity()) return;
       const body = Object.fromEntries(new FormData(e.currentTarget).entries());
-      body.acceptTerms = $('#reg-accept').checked;
+      body.acceptTerms = Boolean(acceptBox.checked);
       try {
         const res = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         if (res.sessionToken) saveSessionToken(res.sessionToken);
@@ -4353,6 +4384,40 @@
         return;
       }
 
+      // Block user from Feed card
+      const feedBlockBtn = e.target.closest('[data-feed-block]');
+      if (feedBlockBtn) {
+        window.Lati2Sound?.tap();
+        const alias = feedBlockBtn.dataset.feedBlock;
+        const name = feedBlockBtn.dataset.feedBlockName || alias;
+        if (alias) await blockUserByAlias(alias, name);
+        return;
+      }
+
+      // Unblock user inside Blocked Users modal
+      const unblockBtn = e.target.closest('[data-unblock-alias]');
+      if (unblockBtn) {
+        window.Lati2Sound?.tap();
+        const alias = unblockBtn.dataset.unblockAlias;
+        if (alias) {
+          unblockBtn.disabled = true;
+          try {
+            const res = await api(`/api/blocks/${encodeURIComponent(alias)}`, { method: 'DELETE' });
+            try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+            window.Lati2Sound?.success();
+            showToast(res.message || `Has desbloqueado a @${alias}.`);
+            await loadBlockedUsers();
+            if ($('#view-feed') && !$('#view-feed').hidden) loadFeed(true);
+            scheduleRankingRefresh();
+          } catch (err) {
+            window.Lati2Sound?.error();
+            showToast(err.message);
+            unblockBtn.disabled = false;
+          }
+        }
+        return;
+      }
+
       // In-app Legal Center triggers & tabs
       const legalOpenBtn = e.target.closest('[data-open-legal]');
       if (legalOpenBtn) {
@@ -4368,6 +4433,93 @@
         openLegalDialog(legalTabBtn.dataset.legalTab || 'terminos');
         return;
       }
+    });
+
+    async function loadBlockedUsers() {
+      const listEl = $('#blocked-users-list');
+      const countEl = $('#opt-blocked-count');
+      if (!state.me) return;
+      if (listEl) listEl.innerHTML = '<div class="empty-note">Cargando usuarios bloqueados...</div>';
+      try {
+        const res = await api('/api/blocks');
+        const items = Array.isArray(res.blocked) ? res.blocked : [];
+        state.blockedUsersCount = items.length;
+        if (countEl) countEl.textContent = String(items.length);
+        if (!listEl) return;
+        if (!items.length) {
+          listEl.innerHTML = '<div class="empty-note">No has bloqueado a ningún usuario.</div>';
+          return;
+        }
+        listEl.innerHTML = items
+          .map(
+            (u) => `
+            <div class="blocked-user-row">
+              <div class="blocked-user-info">
+                <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
+                <div class="blocked-user-meta">
+                  <strong>${escapeHtml(u.displayName)}</strong>
+                  <span>@${escapeHtml(u.alias)}</span>
+                </div>
+              </div>
+              <button type="button" class="btn-unblock-sm" data-unblock-alias="${escapeHtml(u.alias)}">Desbloquear</button>
+            </div>`
+          )
+          .join('');
+      } catch (err) {
+        if (listEl) listEl.innerHTML = `<div class="empty-note">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function blockUserByAlias(alias, displayName) {
+      if (!state.me) {
+        showToast('Inicia sesión para bloquear usuarios.');
+        openAuthDialog('login');
+        return;
+      }
+      const clean = String(alias || '').trim().toLowerCase();
+      if (!clean || clean === String(state.me.alias || '').toLowerCase()) return;
+      const confirmed = window.confirm(
+        `¿Bloquear a ${displayName || `@${clean}`} (@${clean})?\n\nEsta persona no podrá ver tu perfil, corazón, fotos ni seguidores, ni podrá seguirte, comentar o enviarte regalos. Puedes desbloquearla cuando quieras en Mi Cuenta → Ajustes.`
+      );
+      if (!confirmed) return;
+      try {
+        const res = await api(`/api/blocks/${encodeURIComponent(clean)}`, { method: 'POST' });
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+        state.blockedUsersCount = Number(state.blockedUsersCount || 0) + 1;
+        const countEl = $('#opt-blocked-count');
+        if (countEl) countEl.textContent = String(state.blockedUsersCount);
+        state.feedItems = (state.feedItems || []).filter((x) => x.alias !== clean);
+        state.spotlightUsers = (state.spotlightUsers || []).filter((x) => x.alias !== clean);
+        if (Array.isArray(state.feedStories)) {
+          state.feedStories = state.feedStories.filter((x) => x.alias !== clean);
+          renderFeedStories?.();
+        }
+        renderFeedCards();
+        renderSpotlightChips();
+        scheduleRankingRefresh();
+        window.Lati2Sound?.success();
+        showToast(res.message || `@${clean} fue bloqueado. Ya no podrá ver tu perfil.`);
+        if (state.featured && state.featured.alias === clean) {
+          await loadProfileByAlias(state.me.alias, true);
+        }
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    }
+
+    $('#btn-block-profile')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const btn = $('#btn-block-profile');
+      const alias = btn?.dataset.blockAlias || state.featured?.alias;
+      const name = btn?.dataset.blockName || state.featured?.displayName || alias;
+      if (alias) blockUserByAlias(alias, name);
+    });
+
+    $('#btn-opt-blocked-users')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openDialog('dialog-blocked-users');
+      loadBlockedUsers();
     });
 
     // Feed search & pagination
@@ -4691,7 +4843,7 @@
           localStorage.removeItem(BOOT_CACHE_KEY);
         } catch { /* ok */ }
         closeDialog('dialog-delete-account');
-        renderAuthState();
+        renderAuthChrome();
         setActiveView('landing');
         showToast(res.message || 'Tu cuenta fue eliminada permanentemente.');
       } catch (err) {
@@ -4848,11 +5000,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v23-landing2027').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v24-legal-block').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=23')
+        .register('/sw.js?v=24')
         .then((reg) => {
           reg.update().catch(() => {});
         })

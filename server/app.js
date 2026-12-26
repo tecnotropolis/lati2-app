@@ -506,9 +506,36 @@ function isRealBinanceWallet(address, network) {
   return false;
 }
 
+const CURRENT_TERMS_VERSION = '2026.2';
+
+function isBlockedBetween(userAId, userBId) {
+  if (!userAId || !userBId || Number(userAId) === Number(userBId)) return false;
+  const row = db
+    .prepare(
+      `SELECT 1 FROM user_blocks
+       WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)
+       LIMIT 1`
+    )
+    .get(userAId, userBId, userBId, userAId);
+  return Boolean(row);
+}
+
+function getBlockedUserIds(viewerId) {
+  const set = new Set();
+  if (!viewerId) return set;
+  db.prepare('SELECT blocker_id, blocked_id FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?')
+    .all(viewerId, viewerId)
+    .forEach((r) => {
+      if (Number(r.blocker_id) !== Number(viewerId)) set.add(Number(r.blocker_id));
+      if (Number(r.blocked_id) !== Number(viewerId)) set.add(Number(r.blocked_id));
+    });
+  return set;
+}
+
 app.get('/api/bootstrap', (req, res) => {
   const settings = getAllSettings();
   const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY price_usd ASC, rowid ASC').all();
+  const blockedIds = req.user ? getBlockedUserIds(req.user.id) : new Set();
   const stats = {
     totalUsers: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
     rankedUsers: db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_ranked = 1').get().c,
@@ -520,8 +547,14 @@ app.get('/api/bootstrap', (req, res) => {
 
   const featuredAlias = normalizeAlias(req.query.alias);
   let featuredRow = null;
+  let featuredBlocked = false;
   if (featuredAlias) {
-    featuredRow = db.prepare('SELECT * FROM users WHERE alias = ?').get(featuredAlias);
+    const candidate = db.prepare('SELECT * FROM users WHERE alias = ?').get(featuredAlias);
+    if (candidate && req.user && isBlockedBetween(req.user.id, candidate.id)) {
+      featuredBlocked = true;
+    } else {
+      featuredRow = candidate;
+    }
   }
   if (!featuredRow && req.user) {
     featuredRow = req.user;
@@ -539,18 +572,28 @@ app.get('/api/bootstrap', (req, res) => {
   const unreadNotifications = req.user
     ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
     : 0;
+  const blockedUsersCount = req.user
+    ? db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE blocker_id = ?').get(req.user.id).c
+    : 0;
 
   const topRanked = db
-    .prepare('SELECT * FROM users WHERE is_ranked = 1 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 3')
+    .prepare('SELECT * FROM users WHERE is_ranked = 1 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 8')
     .all()
+    .filter((r) => !blockedIds.has(Number(r.id)))
+    .slice(0, 3)
     .map((r) => sanitizeUser(r));
   const topRising = db
-    .prepare('SELECT * FROM users WHERE is_ranked = 0 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 2')
+    .prepare('SELECT * FROM users WHERE is_ranked = 0 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 8')
     .all()
+    .filter((r) => !blockedIds.has(Number(r.id)))
+    .slice(0, 2)
     .map((r) => sanitizeUser(r));
 
   res.setHeader('Cache-Control', 'no-store');
   res.json({
+    featuredBlocked,
+    blockedUsersCount,
+    termsVersion: CURRENT_TERMS_VERSION,
     brand: {
       ...config.BRAND,
       name: settings.brandName,
@@ -656,7 +699,9 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ error: 'Crea una contraseña de al menos 6 caracteres.' });
     }
     if (!acceptTerms) {
-      return res.status(400).json({ error: 'Debes confirmar que deseas unirte a la plataforma.' });
+      return res.status(400).json({
+        error: 'Debes leer y aceptar los Términos y Condiciones, la Política de Privacidad y las Normas de la Comunidad para registrarte.',
+      });
     }
 
     const totalUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
@@ -684,16 +729,21 @@ app.post('/api/auth/register', async (req, res) => {
       : gender === 'hombre'
       ? 'masculino'
       : 'femenino';
+    const acceptedIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '')
+      .split(',')[0]
+      .trim()
+      .slice(0, 64);
 
     const result = db
       .prepare(
         `INSERT INTO users (
           alias, display_name, email, phone, city, password_hash,
           gender, theme_palette,
+          terms_accepted_at, terms_version, terms_accepted_ip,
           verified, verification_code, free_gift_available, gift_credits
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, 0)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, 0, ?, 1, 0)`
       )
-      .run(alias, displayName, email, phone, city, passHash, gender, themePalette, code);
+      .run(alias, displayName, email, phone, city, passHash, gender, themePalette, CURRENT_TERMS_VERSION, acceptedIp, code);
 
     const userId = Number(result.lastInsertRowid);
     const sessionToken = createSession(res, userId, req);
@@ -1027,6 +1077,7 @@ app.delete('/api/account', requireAuth, (req, res) => {
       ['DELETE FROM photo_likes WHERE user_id = ? OR owner_user_id = ?', [uid, uid]],
       ['DELETE FROM photo_comments WHERE author_user_id = ? OR owner_user_id = ?', [uid, uid]],
       ['DELETE FROM follows WHERE follower_id = ? OR following_id = ?', [uid, uid]],
+      ['DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', [uid, uid]],
       ['DELETE FROM users WHERE id = ?', [uid]],
     ];
     for (const [sql, params] of cleanupTables) {
@@ -1123,11 +1174,102 @@ app.get('/api/account/activity', requireAuth, (req, res) => {
   }
 });
 
+// ---------- USER BLOCKING (PREVENT BLOCKED USERS FROM VIEWING PROFILE OR INTERACTING) ----------
+app.get('/api/blocks', requireAuth, (req, res) => {
+  try {
+    const rows = db
+      .prepare(
+        `SELECT b.created_at AS blocked_at, u.id, u.alias, u.display_name, u.avatar_url, u.city
+         FROM user_blocks b
+         JOIN users u ON u.id = b.blocked_id
+         WHERE b.blocker_id = ?
+         ORDER BY b.created_at DESC`
+      )
+      .all(req.user.id);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      count: rows.length,
+      items: rows.map((r) => ({
+        alias: r.alias,
+        displayName: r.display_name,
+        avatarUrl: r.avatar_url || '/assets/brand/app-icon.jpg',
+        city: r.city || '',
+        blockedAt: r.blocked_at,
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo cargar tu lista de bloqueados.' });
+  }
+});
+
+app.post('/api/blocks/:alias', requireAuth, (req, res) => {
+  try {
+    const alias = normalizeAlias(req.params.alias);
+    const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+    if (!target) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    if (target.id === req.user.id) {
+      return res.status(400).json({ error: 'No puedes bloquearte a ti mismo.' });
+    }
+
+    db.prepare('INSERT OR IGNORE INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)').run(req.user.id, target.id);
+
+    // Cleanly sever mutual follow relationships so blocked user no longer follows or appears connected
+    const del1 = db.prepare('DELETE FROM follows WHERE follower_id = ? AND following_id = ?').run(req.user.id, target.id);
+    if (del1.changes > 0) {
+      db.prepare('UPDATE users SET followers_count = MAX(0, followers_count - 1) WHERE id = ?').run(target.id);
+    }
+    const del2 = db.prepare('DELETE FROM follows WHERE follower_id = ? AND following_id = ?').run(target.id, req.user.id);
+    if (del2.changes > 0) {
+      db.prepare('UPDATE users SET followers_count = MAX(0, followers_count - 1) WHERE id = ?').run(req.user.id);
+    }
+
+    const blockedCount = db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE blocker_id = ?').get(req.user.id).c;
+    res.json({
+      ok: true,
+      blocked: true,
+      alias: target.alias,
+      displayName: target.display_name,
+      blockedCount,
+      message: `Bloqueaste a @${target.alias}. Ya no podrá ver tu perfil, fotos ni interactuar contigo.`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo bloquear a este usuario.' });
+  }
+});
+
+app.delete('/api/blocks/:alias', requireAuth, (req, res) => {
+  try {
+    const alias = normalizeAlias(req.params.alias);
+    const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+    if (!target) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+    db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?').run(req.user.id, target.id);
+    const blockedCount = db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE blocker_id = ?').get(req.user.id).c;
+    res.json({
+      ok: true,
+      blocked: false,
+      alias: target.alias,
+      blockedCount,
+      message: `Desbloqueaste a @${target.alias}.`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo desbloquear a este usuario.' });
+  }
+});
+
 // ---------- PROFILES, AVATAR & 4-PHOTO GALLERY ----------
 app.get('/api/profiles/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);
   const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
   if (!user) return res.status(404).json({ error: 'Participante no encontrado.' });
+  if (req.user && isBlockedBetween(req.user.id, user.id)) {
+    return res.status(403).json({
+      blocked: true,
+      error: 'Este perfil no está disponible debido a una restricción de bloqueo.',
+    });
+  }
   res.json({
     profile: buildProfilePayload(user, req.user),
     photoMeta: buildPhotosMeta(user, req.user),
@@ -1247,6 +1389,9 @@ app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.params.alias));
   if (!target) return res.status(404).json({ error: 'Participante no encontrado.' });
   if (target.id === req.user.id) return res.status(400).json({ error: 'No puedes seguirte a ti mismo.' });
+  if (isBlockedBetween(req.user.id, target.id)) {
+    return res.status(403).json({ error: 'No puedes seguir a este usuario debido a un bloqueo activo.' });
+  }
 
   const existing = db
     .prepare('SELECT 1 FROM follows WHERE follower_id = ? AND following_id = ?')
@@ -1283,6 +1428,9 @@ app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
 app.get('/api/profiles/:alias/followers', (req, res) => {
   const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.params.alias));
   if (!target) return res.status(404).json({ error: 'Participante no encontrado.' });
+  if (req.user && isBlockedBetween(req.user.id, target.id)) {
+    return res.status(403).json({ blocked: true, error: 'Este perfil no está disponible.' });
+  }
 
   const q = String(req.query.q || '').trim().toLowerCase();
   const params = [target.id];
@@ -1479,6 +1627,9 @@ app.post('/api/photos/like', requireAuth, (req, res) => {
   const owner = db.prepare('SELECT id, alias, display_name FROM users WHERE alias = ?').get(normalizeAlias(req.body.alias));
   const photoUrl = String(req.body.photoUrl || '').trim();
   if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+  if (isBlockedBetween(req.user.id, owner.id)) {
+    return res.status(403).json({ error: 'No puedes interactuar con este perfil.' });
+  }
 
   const existing = db
     .prepare('SELECT id FROM photo_likes WHERE owner_user_id = ? AND photo_url = ? AND liker_user_id = ?')
@@ -1519,6 +1670,9 @@ app.post('/api/photos/comment', requireAuth, (req, res) => {
   const photoUrl = String(req.body.photoUrl || '').trim();
   const content = String(req.body.content || '').trim().slice(0, 260);
   if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+  if (isBlockedBetween(req.user.id, owner.id)) {
+    return res.status(403).json({ error: 'No puedes comentar en este perfil.' });
+  }
   if (!content) return res.status(400).json({ error: 'Escribe un comentario antes de enviar.' });
 
   const ins = db
@@ -1554,7 +1708,7 @@ app.post('/api/photos/comment', requireAuth, (req, res) => {
   res.status(201).json({ comment, commentCount });
 });
 
-// ---------- NATIONAL RANKING (100K+ READY) ----------
+// ---------- TOP LATIDOS GLOBAL (100K+ READY) ----------
 app.get('/api/ranking', (req, res) => {
   const tab = req.query.tab === 'rising' ? 'rising' : 'ranked';
   const q = String(req.query.q || '').trim().toLowerCase().replace(/^@+/, '');
@@ -1563,36 +1717,26 @@ app.get('/api/ranking', (req, res) => {
   const offset = (page - 1) * limit;
 
   const isRankedFlag = tab === 'ranked' ? 1 : 0;
-  let rows = [];
-  let total = 0;
+  const whereParts = ['is_ranked = ?'];
+  const params = [isRankedFlag];
 
+  if (req.user) {
+    whereParts.push(
+      'id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM user_blocks WHERE blocked_id = ?)'
+    );
+    params.push(req.user.id, req.user.id);
+  }
   if (q) {
     const like = `%${q}%`;
-    total = db
-      .prepare(
-        `SELECT COUNT(*) AS c FROM users
-         WHERE is_ranked = ? AND (lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)`
-      )
-      .get(isRankedFlag, like, like, like).c;
-    rows = db
-      .prepare(
-        `SELECT * FROM users
-         WHERE is_ranked = ? AND (lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)
-         ORDER BY gifts_received DESC, followers_count DESC, id ASC
-         LIMIT ? OFFSET ?`
-      )
-      .all(isRankedFlag, like, like, like, limit, offset);
-  } else {
-    total = db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_ranked = ?').get(isRankedFlag).c;
-    rows = db
-      .prepare(
-        `SELECT * FROM users
-         WHERE is_ranked = ?
-         ORDER BY gifts_received DESC, followers_count DESC, id ASC
-         LIMIT ? OFFSET ?`
-      )
-      .all(isRankedFlag, limit, offset);
+    whereParts.push('(lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)');
+    params.push(like, like, like);
   }
+
+  const whereSql = `WHERE ${whereParts.join(' AND ')}`;
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM users ${whereSql}`).get(...params).c;
+  const rows = db
+    .prepare(`SELECT * FROM users ${whereSql} ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT ? OFFSET ?`)
+    .all(...params, limit, offset);
 
   res.json({
     tab,
@@ -1614,6 +1758,13 @@ app.get('/api/feed', (req, res) => {
 
   const whereParts = [];
   const params = [];
+
+  if (req.user) {
+    whereParts.push(
+      'id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM user_blocks WHERE blocked_id = ?)'
+    );
+    params.push(req.user.id, req.user.id);
+  }
 
   if (filter === 'closest') {
     whereParts.push('is_ranked = 0');
@@ -1642,9 +1793,15 @@ app.get('/api/feed', (req, res) => {
 
   const storyRows =
     page === 1
-      ? db
-          .prepare('SELECT * FROM users ORDER BY is_ranked DESC, gifts_received DESC, id DESC LIMIT 14')
-          .all()
+      ? req.user
+        ? db
+            .prepare(
+              `SELECT * FROM users
+               WHERE id NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM user_blocks WHERE blocked_id = ?)
+               ORDER BY is_ranked DESC, gifts_received DESC, id DESC LIMIT 14`
+            )
+            .all(req.user.id, req.user.id)
+        : db.prepare('SELECT * FROM users ORDER BY is_ranked DESC, gifts_received DESC, id DESC LIMIT 14').all()
       : [];
 
   const myFollows = new Set();
@@ -1720,6 +1877,9 @@ app.post('/api/gifts/send-free', requireAuth, async (req, res) => {
     if (recipient.id === req.user.id) {
       return res.status(400).json({ error: 'Tu primer regalo gratis debe enviarse a otro participante.' });
     }
+    if (isBlockedBetween(req.user.id, recipient.id)) {
+      return res.status(403).json({ error: 'No puedes enviar obsequios a este perfil debido a un bloqueo activo.' });
+    }
 
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
     if (!gift) return res.status(400).json({ error: 'Regalo no válido.' });
@@ -1787,6 +1947,9 @@ app.post('/api/gifts/send-with-credits', requireAuth, async (req, res) => {
     if (deliveryMode === 'send_other') {
       recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
       if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+      if (isBlockedBetween(req.user.id, recipient.id)) {
+        return res.status(403).json({ error: 'No puedes enviar obsequios a este perfil debido a un bloqueo activo.' });
+      }
     }
 
     db.prepare('UPDATE users SET gift_credits = gift_credits - ? WHERE id = ?').run(qty, req.user.id);
@@ -1986,6 +2149,9 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     } else {
       recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(recipientAlias);
       if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+      if (req.user && isBlockedBetween(req.user.id, recipient.id)) {
+        return res.status(403).json({ error: 'No puedes enviar obsequios a este perfil debido a un bloqueo activo.', blocked: true });
+      }
     }
 
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(giftSlug);

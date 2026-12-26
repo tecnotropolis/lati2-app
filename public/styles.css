@@ -5859,5 +5859,141 @@ dialog.modal-dialog {
   border-radius: 14px;
 }
 
+/* =====================================================================
+   V24: MANDATORY LEGAL ACCEPTANCE BOX & USER BLOCKING SYSTEM
+   ===================================================================== */
+.reg-legal-box {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: rgba(232, 75, 138, 0.06);
+  border: 1px solid rgba(232, 75, 138, 0.24);
+  margin: 4px 0 8px;
+  cursor: pointer;
+}
+.reg-legal-box input[type="checkbox"] {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: var(--rose, #E84B8A);
+  cursor: pointer;
+}
+.reg-legal-box span {
+  font-size: 12.2px;
+  line-height: 1.48;
+  color: var(--ink-soft, #4B3C49);
+}
+.reg-legal-box strong {
+  color: var(--ink, #1D1520);
+}
+.reg-legal-box .inline-link {
+  color: var(--rose-deep, #C82D6D);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
+.sp-btn-block {
+  color: var(--ink-muted, #7A6B78);
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.sp-btn-block:hover,
+.sp-btn-block:focus-visible {
+  color: #DC2626;
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
 
+.ig-btn-block {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(30, 22, 34, 0.1);
+  background: rgba(255, 255, 255, 0.86);
+  color: #7A6B78;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.ig-btn-block:hover,
+.ig-btn-block:focus-visible {
+  color: #DC2626;
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+.ig-btn-block .svg-ico {
+  width: 16px;
+  height: 16px;
+}
+
+.blocked-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.blocked-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #FBF8FB;
+  border: 1px solid rgba(30, 22, 34, 0.08);
+}
+.blocked-user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.blocked-user-info img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 40px;
+  border: 1px solid rgba(30, 22, 34, 0.1);
+}
+.blocked-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.blocked-user-meta strong {
+  font-size: 13.5px;
+  color: var(--ink, #1D1520);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blocked-user-meta span {
+  font-size: 12px;
+  color: var(--ink-muted, #7A6B78);
+}
+.btn-unblock-sm {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 75, 138, 0.35);
+  background: #FFFFFF;
+  color: var(--rose-deep, #C82D6D);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.btn-unblock-sm:hover {
+  background: var(--rose, #E84B8A);
+  color: #FFFFFF;
+  border-color: var(--rose, #E84B8A);
+}

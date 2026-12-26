@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=22">
+  <link rel="stylesheet" href="/styles.css?v=24">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -492,6 +492,9 @@
           <button type="button" class="sp-btn-icon" id="btn-generate-story" title="Compartir tarjeta QR" aria-label="Compartir tarjeta QR">
             <span class="svg-ico" data-ico="share"></span>
           </button>
+          <button type="button" class="sp-btn-icon sp-btn-block" id="btn-block-profile" title="Bloquear usuario" aria-label="Bloquear usuario" hidden>
+            <span class="svg-ico" data-ico="ban"></span>
+          </button>
         </div>
 
         <!-- Compact Interactive Liquid Crystal Heart Module -->
@@ -953,6 +956,16 @@
             <span class="acct-chevron" aria-hidden="true">›</span>
           </button>
 
+          <button type="button" class="acct-list-row is-btn" id="btn-opt-blocked-users" hidden>
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="ban"></span></div>
+            <div class="acct-row-text">
+              <strong>Usuarios bloqueados</strong>
+              <span>Personas que no pueden ver tu perfil ni interactuar contigo</span>
+            </div>
+            <span class="acct-lang-chip" id="opt-blocked-count">0</span>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
           <button type="button" class="acct-list-row is-btn" id="btn-opt-change-pw" hidden>
             <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="lock"></span></div>
             <div class="acct-row-text">
@@ -1321,10 +1334,17 @@
         <div id="reg-email-error" class="error-msg">Ingresa un correo válido.</div>
       </div>
 
-      <label class="checkbox-field">
-        <input type="checkbox" id="reg-accept" name="acceptTerms" required>
-        <span>Acepto los <button type="button" class="inline-legal-btn" data-open-legal="terminos">Términos y Condiciones</button> y la <button type="button" class="inline-legal-btn" data-open-legal="privacidad">Política de Privacidad</button> de Lati2 y activo mi 1er regalo gratis.</span>
-      </label>
+      <div class="reg-legal-box">
+        <label class="checkbox-field">
+          <input type="checkbox" id="reg-accept" name="acceptTerms" required>
+          <span>
+            Confirmo que tengo la edad mínima legal (o supervisión expresa de mis padres/representantes) y acepto obligatoriamente los
+            <button type="button" class="inline-legal-btn" data-open-legal="terminos">Términos y Condiciones</button>,
+            la <button type="button" class="inline-legal-btn" data-open-legal="privacidad">Política de Privacidad</button> y las
+            <button type="button" class="inline-legal-btn" data-open-legal="normas">Normas de Cero Discriminación y Cero Violencia</button> de Lati2.
+          </span>
+        </label>
+      </div>
       <p class="form-feedback" id="reg-feedback" role="alert"></p>
       <button type="submit" class="btn-rose btn-full">Confirmar y unirme</button>
     </form>
@@ -1805,12 +1825,12 @@
     <button type="button" class="lp-btn-primary" id="lp-dlg-join">Crear mi Corazón Gratis →</button>
   </dialog>
 
-  <!-- DIALOG 7: CENTRO LEGAL LATI2 (Términos, Privacidad y Normas de la Comunidad) -->
+  <!-- DIALOG 7: CENTRO LEGAL LATI2 (Términos, Privacidad y Normas de la Comunidad — Versión 2026.2) -->
   <dialog id="dialog-legal" class="modal-dialog modal-wide legal-modal" closedby="any" aria-labelledby="legal-dialog-title">
     <div class="dialog-header">
       <div>
         <h1 id="legal-dialog-title">Centro Legal de Lati2</h1>
-        <p class="legal-modal-sub">Estándares internacionales · Actualizado 2026</p>
+        <p class="legal-modal-sub">Versión 2026.2 · Aceptación obligatoria al registrarse</p>
       </div>
       <button type="button" class="dialog-close" data-close-dialog="dialog-legal" aria-label="Cerrar">×</button>
     </div>
@@ -1823,50 +1843,57 @@
 
     <div class="legal-scroll-body">
       <section class="legal-pane" id="legal-pane-terminos">
-        <h3>1. Uso de la Plataforma y Elegibilidad</h3>
-        <p>Lati2 es una red social interactiva abierta a usuarios mayores de 13 años (o edad mínima legal local). Para realizar compras de obsequios digitales o paquetes, debes ser <strong>mayor de 18 años</strong> o contar con autorización de tu representante legal.</p>
+        <h3>1. Aceptación Obligatoria y Naturaleza del Servicio</h3>
+        <p>El registro y uso de <strong>Lati2</strong> requiere la aceptación expresa, libre e informada de estos Términos y Condiciones (Versión 2026.2), la Política de Privacidad y las Normas de la Comunidad. Al crear tu cuenta, registramos la fecha y versión aceptada.</p>
 
-        <h3>2. Obsequios Digitales y Saldo (Bienes Virtuales)</h3>
+        <h3>2. Menores de Edad y Responsabilidad Exclusiva de Padres y Representantes</h3>
+        <ul>
+          <li><strong>Prohibición absoluta a menores de 13 años:</strong> Ningún niño o niña menor de 13 años (o edad mínima digital de su país) puede registrarse ni usar Lati2.</li>
+          <li><strong>Adolescentes de 13 a 17 años:</strong> Solo pueden acceder con autorización expresa y supervisión activa de sus padres, madres o representantes legales.</li>
+          <li><strong>Compras solo para mayores de 18 años:</strong> Toda compra de obsequios digitales, paquetes o pagos por Pago Móvil o Binance USDT es exclusiva de personas mayores de 18 años.</li>
+          <li><strong>Responsabilidad exclusiva de los padres:</strong> Permitir, autorizar, entregar dispositivos o facilitar el acceso de menores de edad a internet y redes sociales recae <strong>exclusiva e íntegramente</strong> en los padres, madres o tutores legales. Lati2 no asume responsabilidad por accesos realizados por menores con datos alterados o sin supervisión parental, y eliminará de inmediato cualquier cuenta reportada de un menor sin autorización.</li>
+        </ul>
+
+        <h3>3. Obsequios Digitales y Saldo (Bienes Virtuales)</h3>
         <ul>
           <li>Los obsequios digitales, paquetes prepagados y posiciones en <strong>Top Latidos</strong> son artículos virtuales de entretenimiento social.</li>
           <li><strong>Sin valor monetario ni reembolso:</strong> Al igual que TikTok Gifts o Twitch Bits, los obsequios no tienen valor en efectivo, no son canjeables por dinero real ni reembolsables una vez acreditados, salvo error técnico verificado o lo exigido por ley.</li>
-          <li><strong>Prohibida la reventa:</strong> Está prohibido comprar, vender o transferir cuentas, saldos o regalos fuera de la tienda oficial de Lati2.</li>
           <li><strong>Pagos verificados:</strong> Todos los pagos en Pago Móvil (Bs. a tasa BCV oficial) y Binance USDT (mínimo $10,00 USD) pasan por verificación real antes de acreditarse.</li>
         </ul>
 
-        <h3>3. Propiedad Intelectual y Licencia</h3>
-        <p>El software, marca <strong>Lati2</strong>, mascota, diseño visual, código fuente y catálogo de obsequios están protegidos por leyes nacionales e internacionales de derechos de autor (Convenio de Berna y tratados OMPI). Conservas la propiedad de las fotos que subes a tu perfil y otorgas a Lati2 una licencia limitada para mostrarlas dentro de la plataforma.</p>
-
-        <h3>4. Suspensión y Limitación de Responsabilidad</h3>
-        <p>Podemos suspender cuentas involucradas en fraude de comprobantes, bots, suplantación de identidad o incumplimiento de nuestras normas. El servicio se ofrece “tal cual” con monitoreo de seguridad 24/7.</p>
+        <h3>4. Propiedad Intelectual y Deslinde</h3>
+        <p>El software, marca <strong>Lati2</strong>, mascota, diseño visual, código fuente y catálogo de obsequios están protegidos por leyes nacionales e internacionales de derechos de autor (Convenio de Berna y tratados OMPI). Lati2 es una plataforma neutral de entretenimiento social; cada usuario es único responsable civil y penalmente del contenido que publique. Podemos suspender o eliminar cuentas sin previo aviso ante fraude, bots o incumplimiento grave.</p>
       </section>
 
       <section class="legal-pane" id="legal-pane-privacidad" hidden>
-        <h3>1. Datos que Recopilamos</h3>
-        <p>Recopilamos únicamente lo necesario para operar tu perfil: nombre público, alias único, correo electrónico, teléfono (para verificación y recuperación), ciudad, biografía, fotos voluntarias y registros de obsequios.</p>
+        <h3>1. Datos que Recopilamos y Registro Legal</h3>
+        <p>Recopilamos únicamente lo necesario para operar tu perfil: nombre público, alias único, correo electrónico, teléfono (verificación y recuperación), ciudad, biografía, fotos voluntarias, registro auditable de aceptación de términos y transacciones de obsequios.</p>
 
-        <h3>2. Cero Tarjetas Guardadas</h3>
+        <h3>2. Cero Tarjetas Guardadas y Cifrado</h3>
         <p>Lati2 <strong>nunca almacena</strong> números de tarjetas de crédito, códigos CVV ni credenciales bancarias en sus servidores. Tus contraseñas se protegen con hash criptográfico salteado (scrypt) y cookies HttpOnly.</p>
 
-        <h3>3. Privacidad Exclusiva de Remitentes</h3>
-        <p>Solo el dueño de cada cuenta puede ver el historial detallado de quién le envió cada obsequio. Los visitantes solo ven el total de regalos del corazón, fotos públicas y posición en Top Latidos.</p>
+        <h3>3. Privacidad de Remitentes y Bloqueo de Usuarios</h3>
+        <ul>
+          <li><strong>Solo tú ves quién te regala:</strong> Únicamente el dueño de la cuenta puede ver el detalle de quién envió cada obsequio.</li>
+          <li><strong>Bloqueo instantáneo:</strong> Puedes bloquear a cualquier persona desde su perfil o desde el Feed. Un usuario bloqueado <strong>no podrá ver tu perfil, corazón, fotos ni seguidores</strong>, ni podrá seguirte, comentar, dar like o enviarte obsequios. Puedes gestionar y desbloquear cuentas cuando quieras en <em>Mi Cuenta → Ajustes → Usuarios bloqueados</em>.</li>
+        </ul>
 
-        <h3>4. Tus Derechos (GDPR / Control Total)</h3>
-        <p>Puedes editar tu información en cualquier momento, cambiar tu contraseña o <strong>eliminar permanentemente tu cuenta</strong> y todos tus datos directamente desde <em>Mi Cuenta → Opciones</em>.</p>
+        <h3>4. Eliminación de Datos y Protección de Menores</h3>
+        <p>Puedes editar tus datos, cambiar tu contraseña o <strong>eliminar permanentemente tu cuenta</strong> desde <em>Mi Cuenta → Ajustes</em>. Padres o representantes pueden solicitar la eliminación inmediata de cuentas creadas por menores.</p>
       </section>
 
       <section class="legal-pane" id="legal-pane-normas" hidden>
-        <h3>1. Respeto y Convivencia Sana</h3>
-        <p>No toleramos acoso, intimidación, discursos de odio, amenazas ni discriminación en comentarios, mensajes de regalo o biografías.</p>
+        <h3>1. Cero Discriminación de Ningún Tipo</h3>
+        <p><strong>Lati2 NO promueve, respalda, aprueba ni tolera</strong> ningún tipo de discriminación, exclusión, burla o discurso de odio por motivos de <strong>raza, color de piel, etnia, nacionalidad, idioma, ideología u opinión política, religión o creencias, sexo, identidad de género u orientación sexual</strong>.</p>
 
-        <h3>2. Contenido Seguro en Galerías</h3>
-        <p>Están estrictamente prohibidos el contenido sexual explícito, violencia gráfica, explotación de menores, doxxing (publicar datos privados de terceros) y material ilegal.</p>
+        <h3>2. Tolerancia Cero a la Violencia de Género y Toda Forma de Violencia</h3>
+        <p><strong>Lati2 NO promueve ni tolera la violencia de género</strong> (violencia física, psicológica, verbal, sexual, digital o simbólica contra mujeres o cualquier persona), ni <strong>ningún tipo de violencia</strong>: acoso, intimidación, amenazas, incitación al odio, violencia doméstica, autolesiones o maltrato.</p>
 
-        <h3>3. Integridad del Top Latidos y Cero Fraude</h3>
-        <p>Está prohibido enviar comprobantes bancarios o hashes de criptomonedas alterados, duplicados o falsos, así como automatizar cuentas o manipular seguidores.</p>
+        <h3>3. Protección Absoluta de Menores y Contenido Seguro</h3>
+        <p>Tolerancia cero frente a explotación o abuso infantil (CSAM/CSAE), sexualización de menores, desnudos explícitos, violencia gráfica, suplantación de identidad o publicación de datos privados de terceros (doxxing).</p>
 
-        <h3>4. Seguridad de Menores y Reportes</h3>
-        <p>Protegemos activamente a la comunidad con controles anti-spam y verificación automática. Las cuentas que infrinjan estas normas serán restringidas o eliminadas sin previo aviso.</p>
+        <h3>4. Integridad del Top Latidos y Sanciones</h3>
+        <p>Está prohibido enviar comprobantes bancarios o hashes USDT falsos, duplicados o alterados, así como automatizar cuentas o bots. Cualquier infracción conlleva la <strong>suspensión inmediata o eliminación permanente</strong> de la cuenta sin derecho a reembolso, y cooperación con las autoridades competentes cuando la ley lo exija.</p>
       </section>
     </div>
 
@@ -1935,11 +1962,25 @@
     <div class="lang-picker-grid" id="lang-picker-grid" data-no-i18n="true" role="radiogroup" aria-label="Idioma de la aplicación"></div>
   </dialog>
 
+  <!-- DIALOG 11: USUARIOS BLOQUEADOS (PRIVACIDAD Y CONTROL DE PERFIL) -->
+  <dialog id="dialog-blocked-users" class="modal-dialog" closedby="any" aria-labelledby="blocked-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="blocked-dialog-title">Usuarios bloqueados</h1>
+        <p class="legal-modal-sub">Las personas bloqueadas no pueden ver tu perfil, fotos, corazón ni interactuar contigo.</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-blocked-users" aria-label="Cerrar">×</button>
+    </div>
+    <div id="blocked-users-list" class="blocked-users-list">
+      <div class="empty-note">No has bloqueado a ningún usuario.</div>
+    </div>
+  </dialog>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
-  <script src="/icons.js?v=21" defer></script>
+  <script src="/icons.js?v=24" defer></script>
   <script src="/sounds.js?v=17" defer></script>
-  <script src="/i18n.js?v=22" defer></script>
-  <script src="/app.js?v=23" defer></script>
+  <script src="/i18n.js?v=24" defer></script>
+  <script src="/app.js?v=24" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

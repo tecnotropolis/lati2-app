@@ -167,6 +167,13 @@
       'Confirmar nueva contraseña': 'Confirm new password',
       'Listo': 'Done',
       'Cerrar': 'Close',
+      'Usuarios bloqueados': 'Blocked users',
+      'Gestiona quién no puede ver tu perfil ni interactuar contigo': 'Manage who cannot view your profile or interact with you',
+      'Las personas bloqueadas no pueden ver tu perfil, fotos, corazón ni interactuar contigo.': 'Blocked people cannot view your profile, photos, heart, or interact with you.',
+      'No has bloqueado a ningún usuario.': 'You have not blocked any users.',
+      'Desbloquear': 'Unblock',
+      'Bloquear usuario': 'Block user',
+      'Versión 2026.2 · Aceptación obligatoria al registrarse': 'Version 2026.2 · Mandatory acceptance upon signup',
     },
     pt: {
       'Top Latidos · Sin fronteras': 'Top Latidos · Sem fronteiras',

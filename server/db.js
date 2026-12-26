@@ -240,6 +240,14 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_recovery_user ON password_recovery_codes(user_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS user_blocks (
+    blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (blocker_id, blocked_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked ON user_blocks(blocked_id);
 `);
 
 // Safe incremental migrations for existing databases
@@ -255,6 +263,9 @@ ensureColumn('users', 'failed_logins', 'INTEGER DEFAULT 0');
 ensureColumn('users', 'locked_until', 'TEXT');
 ensureColumn('users', 'gender', "TEXT DEFAULT 'mujer'");
 ensureColumn('users', 'theme_palette', "TEXT DEFAULT 'femenino'");
+ensureColumn('users', 'terms_accepted_at', 'TEXT');
+ensureColumn('users', 'terms_version', "TEXT DEFAULT ''");
+ensureColumn('users', 'terms_accepted_ip', "TEXT DEFAULT ''");
 ensureColumn('payments', 'order_type', "TEXT NOT NULL DEFAULT 'gift'");
 ensureColumn('payments', 'package_slug', "TEXT DEFAULT ''");
 ensureColumn('payments', 'delivery_mode', "TEXT NOT NULL DEFAULT 'send_other'");

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v23 Editorial Landing 2027) */
-const CACHE_NAME = 'lati2-v23-landing2027';
+/* Lati2 — Service Worker (v24 Ironclad Legal & User Blocking) */
+const CACHE_NAME = 'lati2-v24-legal-block';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
