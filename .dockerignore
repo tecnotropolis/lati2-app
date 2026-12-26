@@ -1,0 +1,7 @@
+node_modules
+.git
+.env
+server/latido.sqlite
+server/latido.sqlite-wal
+server/latido.sqlite-shm
+*.log
