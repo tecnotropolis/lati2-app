@@ -1360,11 +1360,27 @@
 
     const net = $('#binance-network').value;
     const bin = state.settings?.binance || {};
+    const binMinUsd = Number(bin.minUsd || 10);
+    const belowBinMin = totalUsd < binMinUsd;
     const addrVal = net === 'BEP20' ? bin.bep20Address : bin.trc20Address;
     const netReady = net === 'BEP20' ? Boolean(bin.bep20Configured) : Boolean(bin.trc20Configured);
     const binRefField = $('#binance-ref-field');
-    if (binRefField) binRefField.hidden = !netReady;
-    if (netReady && addrVal) {
+    if (binRefField) binRefField.hidden = !netReady || belowBinMin;
+    if (belowBinMin) {
+      $('#binance-details-box').innerHTML = `
+        <div style="font-size:12px;line-height:1.45;color:var(--ink-muted);">
+          <strong style="color:var(--ink);display:block;margin-bottom:4px;">Binance USDT disponible a partir de $${formatUsd(binMinUsd)} USD</strong>
+          Tu compra actual es de <strong>$${formatUsd(totalUsd)} USD</strong>. Para evitar comisiones de red en montos pequeños, usa Pago Móvil o sube tu compra a $${formatUsd(binMinUsd)} USD.
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+            ${
+              state.checkoutMode === 'gift'
+                ? `<button type="button" class="btn-rose btn-sm" data-chk-preset-usd="${binMinUsd}">Subir a $${formatUsd(binMinUsd)} USD</button>`
+                : ''
+            }
+            <button type="button" class="btn-ghost btn-sm" data-pay-method="pago_movil">Pagar en Bs. (Pago Móvil)</button>
+          </div>
+        </div>`;
+    } else if (netReady && addrVal) {
       $('#binance-details-box').innerHTML = `
         <div class="binance-qr-row">
           <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="84" height="84">
@@ -1395,13 +1411,15 @@
     $('#panel-binance-usdt').hidden = state.checkoutMethod !== 'binance_usdt';
 
     const submitBtn = $('#btn-submit-checkout');
-    const blockedBinance = state.checkoutMethod === 'binance_usdt' && !netReady;
+    const blockedBinance = state.checkoutMethod === 'binance_usdt' && (!netReady || belowBinMin);
     submitBtn.disabled = blockedBinance;
     submitBtn.textContent =
       state.checkoutMethod === 'pago_movil'
         ? `Confirmar Pago Móvil · Bs. ${totalBsFormatted}`
         : state.checkoutMethod === 'binance_usdt'
-        ? blockedBinance
+        ? belowBinMin
+          ? `Mínimo $${formatUsd(binMinUsd)} USD para Binance USDT`
+          : !netReady
           ? 'Billetera USDT en activación (usa Pago Móvil)'
           : `Confirmar USDT · ${totalUsdStr} USDT`
         : `Pagar con Tarjeta · $${formatUsd(totalUsd)}`;
@@ -2522,7 +2540,9 @@
       const methodBtn = e.target.closest('[data-pay-method]');
       if (methodBtn) {
         state.checkoutMethod = methodBtn.dataset.payMethod;
-        $$('[data-pay-method]').forEach((b) => b.classList.toggle('is-active', b === methodBtn));
+        $$('.method-tab[data-pay-method]').forEach((b) =>
+          b.classList.toggle('is-active', b.dataset.payMethod === state.checkoutMethod)
+        );
         updateCheckoutSummaryAndPayments();
         return;
       }
@@ -3279,6 +3299,18 @@
       } else if (state.checkoutMethod === 'binance_usdt') {
         const net = $('#binance-network').value;
         const bin = state.settings?.binance || {};
+        const binMinUsd = Number(bin.minUsd || 10);
+        const currentTotalUsd =
+          state.checkoutMode === 'package' && state.checkoutPackage
+            ? Number(state.checkoutPackage.priceUsd || 0)
+            : state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 0.2
+            ? Math.round(state.checkoutCustomUsd * 100) / 100
+            : Math.round(Number(state.checkoutGift?.price_usd || 0.2) * Math.max(1, Number($('#chk-qty').value || 1)) * 100) / 100;
+        if (currentTotalUsd < binMinUsd) {
+          window.Lati2Sound?.error();
+          $('#checkout-feedback').textContent = `Los pagos por Binance USDT están disponibles desde $${formatUsd(binMinUsd)} USD. Sube el monto o usa Pago Móvil.`;
+          return;
+        }
         const netReady = net === 'BEP20' ? Boolean(bin.bep20Configured) : Boolean(bin.trc20Configured);
         if (!netReady) {
           window.Lati2Sound?.error();

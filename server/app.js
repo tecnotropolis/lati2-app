@@ -578,6 +578,7 @@ app.get('/api/bootstrap', (req, res) => {
         configured:
           isRealBinanceWallet(settings.binanceTrc20, 'TRC20') ||
           isRealBinanceWallet(settings.binanceBep20, 'BEP20'),
+        minUsd: config.PAYMENTS.binance.minUsd,
         binancePayId: settings.binancePayId,
       },
       stripeEnabled: config.PAYMENTS.stripe.enabled,
@@ -1589,6 +1590,12 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
       return res.status(400).json({ error: 'Ingresa la referencia de tu Pago Móvil.' });
     }
     if (method === 'binance_usdt') {
+      const minBinanceUsd = config.PAYMENTS.binance.minUsd;
+      if (pkg.priceUsd < minBinanceUsd) {
+        return res.status(400).json({
+          error: `Los pagos por Binance USDT están disponibles a partir de $${minBinanceUsd.toFixed(2).replace('.', ',')} USD. Usa Pago Móvil (Bs. BCV) o elige un paquete desde $${minBinanceUsd.toFixed(2).replace('.', ',')} USD.`,
+        });
+      }
       const targetNet = network === 'TRC20' ? 'TRC20' : 'BEP20';
       const currentSettings = getAllSettings();
       const targetWallet = targetNet === 'TRC20' ? currentSettings.binanceTrc20 : currentSettings.binanceBep20;
@@ -1745,6 +1752,12 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       return res.status(400).json({ error: 'Ingresa el número de referencia de tu Pago Móvil.' });
     }
     if (method === 'binance_usdt') {
+      const minBinanceUsd = config.PAYMENTS.binance.minUsd;
+      if (amountUsd < minBinanceUsd) {
+        return res.status(400).json({
+          error: `Los pagos por Binance USDT están disponibles a partir de $${minBinanceUsd.toFixed(2).replace('.', ',')} USD. Usa Pago Móvil (Bs. BCV) o aumenta tu compra a $${minBinanceUsd.toFixed(2).replace('.', ',')} USD o más.`,
+        });
+      }
       const targetNet = network === 'TRC20' ? 'TRC20' : 'BEP20';
       const currentSettings = getAllSettings();
       const targetWallet = targetNet === 'TRC20' ? currentSettings.binanceTrc20 : currentSettings.binanceBep20;

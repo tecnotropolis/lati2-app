@@ -95,6 +95,7 @@ module.exports = {
       trc20Address: process.env.BINANCE_TRC20 || 'TQHH3PFAXoKSHzUQwbH43mB65jsn1Mu5Md',
       bep20Address: process.env.BINANCE_BEP20 || '0xfc0b24a907023aba72b952566fa90b456fdeb56e',
       binancePayId: process.env.BINANCE_PAY_ID || '',
+      minUsd: Number(process.env.BINANCE_MIN_USD || 10),
     },
     stripe: {
       enabled: Boolean(process.env.STRIPE_SECRET_KEY),
