@@ -4848,11 +4848,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v22-account').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v23-landing2027').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=22')
+        .register('/sw.js?v=23')
         .then((reg) => {
           reg.update().catch(() => {});
         })

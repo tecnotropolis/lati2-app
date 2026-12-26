@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v22 Account Hub + i18n) */
-const CACHE_NAME = 'lati2-v22-account';
+/* Lati2 — Service Worker (v23 Editorial Landing 2027) */
+const CACHE_NAME = 'lati2-v23-landing2027';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

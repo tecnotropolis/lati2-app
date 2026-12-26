@@ -335,6 +335,12 @@
   };
   $('lp-btn-join')?.addEventListener('click', openJoinModal);
   $('lp-dlg-join')?.addEventListener('click', openJoinModal);
+  $('lp-btn-open-feed')?.addEventListener('click', () => {
+    sfx()?.tap?.();
+    const dockFeed = document.getElementById('dock-feed');
+    if (dockFeed) dockFeed.click();
+    else window.location.href = '/';
+  });
   $('lp-btn-explore-top')?.addEventListener('click', () => {
     sfx()?.tap?.();
     const dockRank = document.getElementById('dock-ranking');
