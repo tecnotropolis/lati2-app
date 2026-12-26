@@ -491,6 +491,21 @@ function buildPhotosMeta(ownerRow, viewerUser) {
   return meta;
 }
 
+const PLACEHOLDER_WALLETS = new Set([
+  'TX9kLati2USDT8wQp2nVzR7mK4xJ9vP3sH',
+  '0x71C9Lati2USDT4B2e8A91c5F30dE7a2C8941',
+  'TX9kLatidoDemo8wQp2nVzR7mK4xJ9vP3sH',
+]);
+
+function isRealBinanceWallet(address, network) {
+  const clean = String(address || '').trim();
+  if (!clean || PLACEHOLDER_WALLETS.has(clean)) return false;
+  if (/lati2usdt|latidodemo|demo/i.test(clean)) return false;
+  if (network === 'TRC20') return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(clean);
+  if (network === 'BEP20') return /^0x[0-9a-fA-F]{40}$/.test(clean);
+  return false;
+}
+
 app.get('/api/bootstrap', (req, res) => {
   const settings = getAllSettings();
   const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY price_usd ASC, rowid ASC').all();
@@ -556,11 +571,17 @@ app.get('/api/bootstrap', (req, res) => {
         holder: settings.pagoMovilHolder,
       },
       binance: {
-        trc20Address: settings.binanceTrc20,
-        bep20Address: settings.binanceBep20,
+        trc20Address: isRealBinanceWallet(settings.binanceTrc20, 'TRC20') ? settings.binanceTrc20 : '',
+        bep20Address: isRealBinanceWallet(settings.binanceBep20, 'BEP20') ? settings.binanceBep20 : '',
+        trc20Configured: isRealBinanceWallet(settings.binanceTrc20, 'TRC20'),
+        bep20Configured: isRealBinanceWallet(settings.binanceBep20, 'BEP20'),
+        configured:
+          isRealBinanceWallet(settings.binanceTrc20, 'TRC20') ||
+          isRealBinanceWallet(settings.binanceBep20, 'BEP20'),
         binancePayId: settings.binancePayId,
       },
       stripeEnabled: config.PAYMENTS.stripe.enabled,
+      productionPaymentsMode: true,
       mailFromAddress: settings.mailFromAddress,
       mailFromName: settings.mailFromName,
     },
@@ -1554,16 +1575,31 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
     const method = String(req.body.method || '');
     const network = String(req.body.network || '').trim();
     const referenceCode = String(req.body.referenceCode || '').trim().slice(0, 120);
-    const instantSandbox = req.body.instantSandbox === true || req.body.instantSandbox === 'true';
+    const instantSandbox = false;
 
-    if (!['pago_movil', 'card_usd', 'binance_usdt'].includes(method)) {
-      return res.status(400).json({ error: 'Selecciona un método de pago válido.' });
+    if (!['pago_movil', 'binance_usdt'].includes(method)) {
+      return res.status(400).json({
+        error:
+          method === 'card_usd'
+            ? 'Los pagos con tarjeta requieren una pasarela oficial conectada. Usa Pago Móvil o Binance USDT.'
+            : 'Selecciona un método de pago válido.',
+      });
     }
     if (method === 'pago_movil' && referenceCode.length < 4) {
       return res.status(400).json({ error: 'Ingresa la referencia de tu Pago Móvil.' });
     }
-    if (method === 'binance_usdt' && referenceCode.length < 4) {
-      return res.status(400).json({ error: 'Ingresa el TxID o referencia de tu transferencia USDT.' });
+    if (method === 'binance_usdt') {
+      const targetNet = network === 'TRC20' ? 'TRC20' : 'BEP20';
+      const currentSettings = getAllSettings();
+      const targetWallet = targetNet === 'TRC20' ? currentSettings.binanceTrc20 : currentSettings.binanceBep20;
+      if (!isRealBinanceWallet(targetWallet, targetNet)) {
+        return res.status(400).json({
+          error: `La billetera oficial USDT (${targetNet}) está en activación. Usa Pago Móvil por ahora.`,
+        });
+      }
+      if (referenceCode.length < 4) {
+        return res.status(400).json({ error: 'Ingresa el TxID o referencia de tu transferencia USDT.' });
+      }
     }
 
     const exchangeRate = getCurrentBcvInfo().rate;
@@ -1571,7 +1607,7 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
     const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
     const orderCode = `PKG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const receiptUrl = req.file ? `/assets/uploads/${req.file.filename}` : '';
-    const safeRef = method === 'card_usd' ? 'CARD-ONETIME-NO-STORE' : referenceCode;
+    const safeRef = referenceCode;
 
     const insertedPkg = db.prepare(
       `INSERT INTO payments (
@@ -1590,7 +1626,7 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
       amountBs,
       exchangeRate,
       method,
-      network || (method === 'card_usd' ? 'ONETIME_CARD_USD' : method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'TRC20'),
+      network || (method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'BEP20'),
       safeRef,
       receiptUrl
     );
@@ -1600,7 +1636,7 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
       paymentId,
       orderCode,
       method,
-      network: network || 'TRC20',
+      network: network || 'BEP20',
       referenceCode: safeRef,
       expectedUsd: amountUsd,
       expectedBs: amountBs,
@@ -1672,10 +1708,15 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     const payerEmail = String(req.body.payerEmail || req.user?.email || '').trim().toLowerCase();
     const message = String(req.body.message || '').trim().slice(0, 180);
     const isAnonymous = req.body.isAnonymous === true || req.body.isAnonymous === 'true';
-    const instantSandbox = req.body.instantSandbox === true || req.body.instantSandbox === 'true';
+    const instantSandbox = false;
 
-    if (!['pago_movil', 'card_usd', 'binance_usdt'].includes(method)) {
-      return res.status(400).json({ error: 'Selecciona un método de pago válido.' });
+    if (!['pago_movil', 'binance_usdt'].includes(method)) {
+      return res.status(400).json({
+        error:
+          method === 'card_usd'
+            ? 'Los pagos con tarjeta requieren una pasarela oficial conectada. Usa Pago Móvil o Binance USDT.'
+            : 'Selecciona un método de pago válido.',
+      });
     }
 
     let recipient = null;
@@ -1703,16 +1744,23 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     if (method === 'pago_movil' && referenceCode.length < 4) {
       return res.status(400).json({ error: 'Ingresa el número de referencia de tu Pago Móvil.' });
     }
-    if (method === 'binance_usdt' && referenceCode.length < 4) {
-      return res.status(400).json({ error: 'Ingresa el hash TxID de tu transferencia USDT.' });
-    }
-    if (method === 'card_usd' && String(req.body.cardConfirmed || '') !== '1') {
-      return res.status(400).json({ error: 'Completa los datos de tu tarjeta en dólares para este pago único.' });
+    if (method === 'binance_usdt') {
+      const targetNet = network === 'TRC20' ? 'TRC20' : 'BEP20';
+      const currentSettings = getAllSettings();
+      const targetWallet = targetNet === 'TRC20' ? currentSettings.binanceTrc20 : currentSettings.binanceBep20;
+      if (!isRealBinanceWallet(targetWallet, targetNet)) {
+        return res.status(400).json({
+          error: `La billetera oficial USDT (${targetNet}) está en activación. Usa Pago Móvil por ahora.`,
+        });
+      }
+      if (referenceCode.length < 4) {
+        return res.status(400).json({ error: 'Ingresa el hash TxID de tu transferencia USDT.' });
+      }
     }
 
     const orderCode = `LAT-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const receiptUrl = req.file ? `/assets/uploads/${req.file.filename}` : '';
-    const safeReference = method === 'card_usd' ? 'CARD-ONETIME-NO-STORE' : referenceCode;
+    const safeReference = referenceCode;
 
     const insertPay = db
       .prepare(
@@ -1734,7 +1782,7 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
         amountBs,
         exchangeRate,
         method,
-        network || (method === 'card_usd' ? 'ONETIME_CARD_USD' : method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'TRC20'),
+        network || (method === 'pago_movil' ? 'PAGO_MOVIL_PERSONAL' : 'BEP20'),
         safeReference,
         receiptUrl,
         message,
@@ -1746,7 +1794,7 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       paymentId,
       orderCode,
       method,
-      network: network || 'TRC20',
+      network: network || 'BEP20',
       referenceCode: safeReference,
       expectedUsd: amountUsd,
       expectedBs: amountBs,
@@ -2096,7 +2144,9 @@ app.get('/api/qr-wallet', async (req, res) => {
     const network = String(req.query.network || 'BEP20').toUpperCase();
     const settings = getAllSettings();
     const address = network === 'TRC20' ? settings.binanceTrc20 : settings.binanceBep20;
-    if (!address) return res.status(404).send('Wallet no configurada');
+    if (!isRealBinanceWallet(address, network === 'TRC20' ? 'TRC20' : 'BEP20')) {
+      return res.status(404).send('Wallet USDT oficial en activación');
+    }
     const png = await QRCode.toBuffer(address, {
       type: 'png',
       width: 240,
@@ -2116,7 +2166,7 @@ app.post('/api/stripe/create-session', async (req, res) => {
   try {
     if (!config.PAYMENTS.stripe.enabled) {
       return res.status(503).json({
-        error: 'Stripe Live aún no tiene clave configurada. Agrega STRIPE_SECRET_KEY o usa la validación de prueba.',
+        error: 'La pasarela oficial de tarjeta aún no está vinculada. Usa Pago Móvil o Binance USDT.',
         stripeEnabled: false,
       });
     }

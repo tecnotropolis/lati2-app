@@ -1361,35 +1361,50 @@
     const net = $('#binance-network').value;
     const bin = state.settings?.binance || {};
     const addrVal = net === 'BEP20' ? bin.bep20Address : bin.trc20Address;
-    $('#binance-details-box').innerHTML = `
-      <div class="binance-qr-row">
-        <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="84" height="84">
-        <div class="binance-qr-meta">
-          <div class="detail-line"><span>Total</span><strong>${totalUsdStr} USDT</strong></div>
-          <code style="display:block;margin:4px 0 5px;">${escapeHtml(addrVal)}</code>
-          <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar wallet ${escapeHtml(net)}</button>
-        </div>
-      </div>`;
+    const netReady = net === 'BEP20' ? Boolean(bin.bep20Configured) : Boolean(bin.trc20Configured);
+    const binRefField = $('#binance-ref-field');
+    if (binRefField) binRefField.hidden = !netReady;
+    if (netReady && addrVal) {
+      $('#binance-details-box').innerHTML = `
+        <div class="binance-qr-row">
+          <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="84" height="84">
+          <div class="binance-qr-meta">
+            <div class="detail-line"><span>Total</span><strong>${totalUsdStr} USDT</strong></div>
+            <code style="display:block;margin:4px 0 5px;">${escapeHtml(addrVal)}</code>
+            <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar wallet ${escapeHtml(net)}</button>
+          </div>
+        </div>`;
+    } else {
+      $('#binance-details-box').innerHTML = `
+        <div style="font-size:12px;line-height:1.45;color:var(--ink-muted);">
+          <strong style="color:var(--ink);display:block;margin-bottom:3px;">Billetera USDT (${escapeHtml(net)}) en activación</strong>
+          Aún no se ha vinculado la dirección oficial de depósito para esta red. Usa <strong>Pago Móvil (Bs. BCV)</strong> ahora mismo para completar tu compra de inmediato.
+        </div>`;
+    }
 
     const stripeLive = Boolean(state.settings?.stripeEnabled);
-    const stripePill = $('#stripe-mode-pill');
-    const cardManual = $('#card-manual-fields');
-    if (stripePill) stripePill.textContent = stripeLive ? 'Stripe Live' : 'Pago único';
-    if (cardManual) cardManual.hidden = stripeLive;
+    const cardTab = $('#tab-method-card-usd');
+    if (cardTab) cardTab.hidden = !stripeLive;
+    if (state.checkoutMethod === 'card_usd' && !stripeLive) {
+      state.checkoutMethod = 'pago_movil';
+      $$('[data-pay-method]').forEach((b) => b.classList.toggle('is-active', b.dataset.payMethod === 'pago_movil'));
+    }
 
     $('#panel-pago-movil').hidden = state.checkoutMethod !== 'pago_movil';
-    $('#panel-card-usd').hidden = state.checkoutMethod !== 'card_usd';
+    $('#panel-card-usd').hidden = !stripeLive || state.checkoutMethod !== 'card_usd';
     $('#panel-binance-usdt').hidden = state.checkoutMethod !== 'binance_usdt';
-    $('#sandbox-toggle-row').hidden = state.checkoutMethod === 'card_usd' && stripeLive;
 
-    $('#btn-submit-checkout').textContent =
+    const submitBtn = $('#btn-submit-checkout');
+    const blockedBinance = state.checkoutMethod === 'binance_usdt' && !netReady;
+    submitBtn.disabled = blockedBinance;
+    submitBtn.textContent =
       state.checkoutMethod === 'pago_movil'
         ? `Confirmar Pago Móvil · Bs. ${totalBsFormatted}`
         : state.checkoutMethod === 'binance_usdt'
-        ? `Confirmar USDT · ${totalUsdStr} USDT`
-        : stripeLive
-        ? `Pagar con Tarjeta · $${formatUsd(totalUsd)}`
-        : `Confirmar Tarjeta · $${formatUsd(totalUsd)}`;
+        ? blockedBinance
+          ? 'Billetera USDT en activación (usa Pago Móvil)'
+          : `Confirmar USDT · ${totalUsdStr} USDT`
+        : `Pagar con Tarjeta · $${formatUsd(totalUsd)}`;
   }
 
   function renderFollowersList() {
@@ -3255,7 +3270,6 @@
 
       const fd = new FormData();
       fd.append('method', state.checkoutMethod);
-      fd.append('instantSandbox', String($('#chk-instant-sandbox').checked));
 
       if (state.checkoutMethod === 'pago_movil') {
         fd.append('network', 'PAGO_MOVIL_PERSONAL');
@@ -3263,47 +3277,50 @@
         const file = $('#pm-receipt').files?.[0];
         if (file) fd.append('receipt', file);
       } else if (state.checkoutMethod === 'binance_usdt') {
-        fd.append('network', $('#binance-network').value);
-        fd.append('referenceCode', $('#binance-reference').value.trim());
-      } else if (state.checkoutMethod === 'card_usd') {
-        if (state.settings?.stripeEnabled) {
-          try {
-            const payload =
-              state.checkoutMode === 'package'
-                ? { mode: 'package', packageSlug: state.checkoutPackage.slug }
-                : {
-                    mode: 'gift',
-                    deliveryMode: state.checkoutDeliveryMode,
-                    recipientAlias: $('#chk-recipient').value.trim(),
-                    giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
-                    quantity: Number($('#chk-qty').value || 1),
-                    customAmountUsd: state.checkoutCustomUsd || undefined,
-                    senderName: $('#chk-sender-name').value.trim(),
-                    payerEmail: $('#chk-email').value.trim(),
-                    message: $('#chk-message').value.trim(),
-                    isAnonymous: $('#chk-anon').checked,
-                  };
-            const stripeRes = await api('/api/stripe/create-session', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-            });
-            window.location.href = stripeRes.checkoutUrl;
-            return;
-          } catch (err) {
-            window.Lati2Sound?.error();
-            $('#checkout-feedback').textContent = err.message;
-            return;
-          }
-        }
-        const digits = $('#cc-number').value.replace(/\D/g, '');
-        if (digits.length < 13) {
+        const net = $('#binance-network').value;
+        const bin = state.settings?.binance || {};
+        const netReady = net === 'BEP20' ? Boolean(bin.bep20Configured) : Boolean(bin.trc20Configured);
+        if (!netReady) {
           window.Lati2Sound?.error();
-          $('#checkout-feedback').textContent = 'Ingresa un número de tarjeta válido para este pago único.';
+          $('#checkout-feedback').textContent = 'Esta red USDT está en activación. Usa Pago Móvil por ahora.';
           return;
         }
-        fd.append('network', 'ONETIME_CARD_USD');
-        fd.append('cardConfirmed', '1');
+        fd.append('network', net);
+        fd.append('referenceCode', $('#binance-reference').value.trim());
+      } else if (state.checkoutMethod === 'card_usd') {
+        if (!state.settings?.stripeEnabled) {
+          window.Lati2Sound?.error();
+          $('#checkout-feedback').textContent = 'El pago con tarjeta requiere pasarela oficial conectada. Usa Pago Móvil o Binance USDT.';
+          return;
+        }
+        try {
+          const payload =
+            state.checkoutMode === 'package'
+              ? { mode: 'package', packageSlug: state.checkoutPackage.slug }
+              : {
+                  mode: 'gift',
+                  deliveryMode: state.checkoutDeliveryMode,
+                  recipientAlias: $('#chk-recipient').value.trim(),
+                  giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
+                  quantity: Number($('#chk-qty').value || 1),
+                  customAmountUsd: state.checkoutCustomUsd || undefined,
+                  senderName: $('#chk-sender-name').value.trim(),
+                  payerEmail: $('#chk-email').value.trim(),
+                  message: $('#chk-message').value.trim(),
+                  isAnonymous: $('#chk-anon').checked,
+                };
+          const stripeRes = await api('/api/stripe/create-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          window.location.href = stripeRes.checkoutUrl;
+          return;
+        } catch (err) {
+          window.Lati2Sound?.error();
+          $('#checkout-feedback').textContent = err.message;
+          return;
+        }
       }
 
       try {

@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=17">
+  <link rel="stylesheet" href="/styles.css?v=18">
   <link rel="stylesheet" href="/descargar.css?v=17">
 </head>
 <body>
@@ -1247,7 +1247,7 @@
             <strong>Binance USDT</strong>
             <span>BEP20 / TRC20</span>
           </button>
-          <button type="button" class="method-tab" data-pay-method="card_usd">
+          <button type="button" class="method-tab" data-pay-method="card_usd" id="tab-method-card-usd" hidden>
             <strong>Tarjeta USD</strong>
             <span>Visa / Master</span>
           </button>
@@ -1277,7 +1277,7 @@
           </select>
         </div>
         <div class="bank-details-box" id="binance-details-box"></div>
-        <div class="field">
+        <div class="field" id="binance-ref-field">
           <label for="binance-reference">TxID / Hash USDT</label>
           <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega el TxID de Binance">
         </div>
@@ -1288,34 +1288,10 @@
           <span class="glass-tag">Visa</span>
           <span class="glass-tag">Mastercard</span>
           <span class="glass-tag">Wally / Zinli</span>
-          <span class="glass-tag" id="stripe-mode-pill">Pago único</span>
+          <span class="glass-tag" id="stripe-mode-pill">Pasarela Oficial</span>
         </div>
-        <div id="card-manual-fields">
-          <div class="field">
-            <label for="cc-name">Titular</label>
-            <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre en la tarjeta">
-          </div>
-          <div class="field">
-            <label for="cc-number">Número de tarjeta</label>
-            <input id="cc-number" type="text" autocomplete="off" inputmode="numeric" maxlength="25" placeholder="4242 4242 4242 4242">
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="cc-exp">Vence</label>
-              <input id="cc-exp" type="text" autocomplete="off" maxlength="5" placeholder="08/29">
-            </div>
-            <div class="field">
-              <label for="cc-csc">CVV</label>
-              <input id="cc-csc" type="text" autocomplete="off" inputmode="numeric" maxlength="4" placeholder="123">
-            </div>
-          </div>
-        </div>
+        <p class="muted-copy" style="margin:2px 0 0;font-size:12px;">Pago procesado en pasarela cifrada oficial. Lati2 nunca almacena datos de tu tarjeta.</p>
       </div>
-
-      <label class="checkbox-field chk-sandbox-mini" id="sandbox-toggle-row">
-        <input type="checkbox" id="chk-instant-sandbox">
-        <span>Modo prueba rápida (sin verificación real)</span>
-      </label>
 
       <p class="form-feedback" id="checkout-feedback" role="alert"></p>
       <button type="submit" class="btn-rose btn-full" id="btn-submit-checkout">Confirmar pago</button>
@@ -1536,7 +1512,7 @@
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=17" defer></script>
   <script src="/sounds.js?v=17" defer></script>
-  <script src="/app.js?v=17" defer></script>
+  <script src="/app.js?v=18" defer></script>
   <script src="/descargar.js?v=17" defer></script>
 </body>
 </html>

@@ -1517,8 +1517,9 @@ input:user-valid, input.user-valid-fallback { border-color: var(--emerald); }
 
 .method-fieldset { border: none; padding: 0; margin: 0; }
 .method-fieldset legend { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
-.method-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.method-tab { border: 1px solid rgba(28, 25, 38, 0.14); background: #FFFFFF; border-radius: 12px; padding: 7px 5px; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.method-tabs { display: flex; gap: 6px; }
+.method-tab { flex: 1 1 0; border: 1px solid rgba(28, 25, 38, 0.14); background: #FFFFFF; border-radius: 12px; padding: 8px 6px; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+.method-tab[hidden] { display: none; }
 .method-tab strong { font-size: 12px; }
 .method-tab span { font-size: 10px; color: var(--ink-subtle); }
 .method-tab.is-active { border-color: var(--rose); background: linear-gradient(135deg, #F05292, #E0489A); color: #FFFFFF; }

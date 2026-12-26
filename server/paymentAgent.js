@@ -366,17 +366,6 @@ async function runPaymentVerificationAgent({
       return { autoApprove: true, verdict: 'AUTO_APPROVED_ONCHAIN_USDT', ...onChain };
     }
 
-    if (instantSandbox) {
-      const res = {
-        autoApprove: true,
-        verdict: 'SANDBOX_DEMO_APPROVED',
-        confidence: 0.5,
-        reasoning: `Modo Demo activo (${onChain.reasoning}). En producción solo aprueba tras confirmación real en blockchain.`,
-      };
-      logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: true });
-      return res;
-    }
-
     logAgentVerdict({
       paymentId,
       orderCode,
@@ -421,50 +410,36 @@ async function runPaymentVerificationAgent({
 
       if (amountClose && refMatches && !aiVision.fraud_signals) {
         const res = {
-          autoApprove: Boolean(instantSandbox),
-          verdict: instantSandbox ? 'AUTO_APPROVED_AI_VISION_DEMO' : 'AI_RECEIPT_VERIFIED_AWAITING_BANK',
+          autoApprove: false,
+          verdict: 'AI_RECEIPT_VERIFIED_AWAITING_BANK',
           confidence: Number(aiVision.confidence || 0.88),
-          reasoning: `Agente IA Gemini Vision verificó captura válida: Bs. ${aiVision.amount_bs} ref ${aiVision.reference} (${aiVision.bank || 'Pago Móvil'}). ${
-            instantSandbox ? 'Acreditado en modo demo.' : 'Esperando confirmación del abono bancario.'
-          }`,
+          reasoning: `Agente IA verificó captura válida: Bs. ${aiVision.amount_bs} ref ${aiVision.reference} (${aiVision.bank || 'Pago Móvil'}). En espera de confirmación del abono bancario.`,
           extracted: aiVision,
         };
-        logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: res.autoApprove });
+        logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: false });
         return res;
       }
-    }
-
-    if (instantSandbox) {
-      const res = {
-        autoApprove: true,
-        verdict: 'SANDBOX_DEMO_APPROVED',
-        confidence: 0.5,
-        reasoning: 'Acreditado en Modo Demo. En producción el Agente IA exige coincidencia con notificación bancaria de abono.',
-        extracted: aiVision || {},
-      };
-      logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: true });
-      return res;
     }
 
     const res = {
       autoApprove: false,
       verdict: 'AWAITING_BANK_CREDIT_MATCH',
       confidence: 0.6,
-      reasoning: `Pago Móvil ref ${referenceCode} (Bs. ${expectedBs.toFixed(2)}) en espera de notificación de abono bancario o confirmación manual.`,
+      reasoning: `Pago Móvil ref ${referenceCode} (Bs. ${expectedBs.toFixed(2)}) en espera de verificación bancaria real.`,
       extracted: aiVision || {},
     };
     logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: false });
     return res;
   }
 
-  // 3. ONE-TIME CARD USD
+  // 3. CARD USD — ONLY VIA CONNECTED REAL GATEWAY (NEVER SIMULATED)
   const res = {
-    autoApprove: true,
-    verdict: 'CARD_ONETIME_AUTHORIZED',
-    confidence: 0.98,
-    reasoning: 'Pago único con tarjeta USD autorizado (cero datos de tarjeta almacenados).',
+    autoApprove: false,
+    verdict: 'CARD_GATEWAY_REQUIRED',
+    confidence: 1.0,
+    reasoning: 'Los pagos con tarjeta solo se aprueban mediante pasarela oficial conectada (Stripe / NOWPayments).',
   };
-  logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: true });
+  logAgentVerdict({ paymentId, orderCode, method, ...res, autoApproved: false });
   return res;
 }
 
