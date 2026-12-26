@@ -1,11 +1,14 @@
-/* Lati2 — Service Worker (v8 Real Pago Movil + Binance QR + Stripe + PWA) */
-const CACHE_NAME = 'lati2-v8-payments';
+/* Lati2 — Service Worker (v9 Interactive Landing + Real Payments + PWA) */
+const CACHE_NAME = 'lati2-v9-landing';
 const STATIC_ASSETS = [
   '/',
+  '/descargar',
   '/styles.css',
+  '/descargar.css',
   '/icons.js',
   '/sounds.js',
   '/app.js',
+  '/descargar.js',
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
   '/assets/brand/mascot-icon.jpg',

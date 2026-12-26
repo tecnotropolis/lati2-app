@@ -8,185 +8,297 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Descargar Lati2 — App para iPhone y Android</title>
-  <meta name="description" content="Descarga e instala Lati2 en tu iPhone o Android. Llena tu corazón con 200 regalos y entra al Ranking Nacional.">
+  <title>Lati2 — Haz que todo el país haga latir tu corazón</title>
+  <meta name="description" content="Descubre Lati2: recibe regalos, llena tu corazón líquido hasta 200 y entra al Ranking Nacional. Tu 1er regalo al unirte es 100% gratis.">
   <meta name="theme-color" content="#E9C8E4">
-  <meta property="og:title" content="Descargar Lati2 — Ranking Nacional del Corazón">
-  <meta property="og:description" content="Instala Lati2 gratis en Android o iPhone y recibe tu primer regalo gratis.">
+  <meta property="og:title" content="Lati2 — ¿Lograrás llenar tu corazón y entrar al Ranking Nacional?">
+  <meta property="og:description" content="Prueba el corazón interactivo, recibe tu 1er regalo gratis y descarga Lati2 en iPhone o Android.">
   <meta property="og:image" content="/assets/brand/app-icon.jpg">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/brand/app-icon.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="/assets/brand/app-icon.jpg">
   <link rel="stylesheet" href="/styles.css">
-  <style>
-    .dl-shell {
-      max-width: 440px;
-      margin: 0 auto;
-      padding: 24px 16px 40px;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 14px;
-    }
-    .dl-hero {
-      background: var(--glass-bg-strong);
-      border: 1px solid var(--glass-border);
-      border-radius: 28px;
-      padding: 26px 20px 22px;
-      box-shadow: var(--glass-inset), 0 18px 46px rgba(132, 114, 152, 0.16);
-      backdrop-filter: blur(26px);
-      -webkit-backdrop-filter: blur(26px);
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    .dl-app-icon {
-      width: 88px;
-      height: 88px;
-      border-radius: 24px;
-      object-fit: cover;
-      border: 2px solid rgba(255, 255, 255, 0.96);
-      box-shadow: 0 14px 32px rgba(214, 51, 116, 0.22);
-    }
-    .dl-title {
-      margin: 2px 0 0;
-      font-size: 26px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
-    .dl-sub {
-      margin: 0;
-      font-size: 13.5px;
-      color: var(--ink-muted);
-      max-width: 300px;
-    }
-    .dl-badges {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: center;
-      margin: 2px 0 4px;
-    }
-    .dl-btn-stack {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      margin-top: 6px;
-    }
-    .dl-btn-primary {
-      width: 100%;
-      height: 46px;
-      border: none;
-      border-radius: 999px;
-      background: var(--cta-grad);
-      color: #FFFFFF;
-      font-size: 14.5px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 8px 20px var(--rose-glow);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .dl-btn-secondary {
-      width: 100%;
-      height: 44px;
-      border-radius: 999px;
-      border: 1px solid var(--glass-border);
-      background: rgba(255, 255, 255, 0.84);
-      color: var(--ink);
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .dl-steps-card {
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 22px;
-      padding: 16px;
-      box-shadow: var(--glass-inset), var(--glass-shadow);
-      backdrop-filter: blur(20px);
-    }
-    .dl-steps-card h2 {
-      margin: 0 0 8px;
-      font-size: 14.5px;
-      font-weight: 800;
-    }
-    .dl-steps-list {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 13px;
-      color: var(--ink-muted);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .dl-steps-list strong { color: var(--ink); }
-    .dl-qr-card {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      border-radius: 22px;
-      padding: 14px;
-      box-shadow: var(--glass-inset), var(--glass-shadow);
-      backdrop-filter: blur(20px);
-    }
-    .dl-qr-card img {
-      width: 84px;
-      height: 84px;
-      border-radius: 14px;
-      background: #FFFFFF;
-      border: 1px solid rgba(28, 25, 38, 0.08);
-      flex-shrink: 0;
-    }
-    .dl-qr-card h3 { margin: 0 0 3px; font-size: 13.5px; font-weight: 800; }
-    .dl-qr-card p { margin: 0; font-size: 12px; color: var(--ink-muted); }
-  </style>
+  <link rel="stylesheet" href="/descargar.css">
 </head>
 <body>
   <div class="aurora-backdrop" aria-hidden="true"></div>
-  <main class="dl-shell">
-    <section class="dl-hero">
-      <img src="/assets/brand/app-icon.jpg" alt="Lati2 App" class="dl-app-icon" width="88" height="88">
-      <h1 class="dl-title">Lati2</h1>
-      <p class="dl-sub">Llena tu corazón con 200 regalos, entra al Ranking Nacional y recibe tu 1er regalo gratis.</p>
-      <div class="dl-badges">
-        <span class="glass-tag">iPhone (iOS)</span>
-        <span class="glass-tag">Android</span>
-        <span class="glass-tag">Gratis</span>
+
+  <main class="lp-shell">
+    <!-- Sticky Top Bar -->
+    <header class="lp-topbar">
+      <a href="/" class="lp-brand" aria-label="Abrir Lati2">
+        <img src="/assets/brand/app-icon.jpg" alt="Lati2" width="34" height="34">
+        <span class="lp-brand-text">
+          <strong>Lati2</strong>
+          <span>Ranking Nacional</span>
+        </span>
+      </a>
+      <div class="lp-top-actions">
+        <button type="button" class="lp-icon-btn" id="lp-btn-sound" aria-label="Activar o silenciar sonidos" title="Sonidos">🔊</button>
+        <a href="/" class="lp-mini-cta">Entrar</a>
+      </div>
+    </header>
+
+    <!-- HERO + PLAYABLE INTERACTIVE HEART SANDBOX -->
+    <section class="lp-card lp-hero" aria-labelledby="lp-hero-heading">
+      <span class="lp-live-pill">
+        <span class="lp-live-dot" aria-hidden="true"></span>
+        App Oficial · iPhone &amp; Android · Gratis
+      </span>
+
+      <h1 class="lp-hero-title" id="lp-hero-heading">
+        Haz que todo el país haga <span>latir tu corazón</span>
+      </h1>
+
+      <p class="lp-hero-sub">
+        Crea tu <strong>@alias</strong>, compártelo en tus estados de WhatsApp y llena tu corazón líquido con <strong>200 regalos</strong> para entrar al Ranking Nacional.
+      </p>
+
+      <!-- Live Theme Customizer -->
+      <div class="lp-theme-bar" role="group" aria-label="Prueba los colores de Lati2">
+        <button type="button" class="lp-theme-dot active" data-lp-theme="femenino" style="--swatch:#E11D6D">Rosa</button>
+        <button type="button" class="lp-theme-dot" data-lp-theme="masculino" style="--swatch:#1D6CE1">Azul</button>
+        <button type="button" class="lp-theme-dot" data-lp-theme="lavanda" style="--swatch:#7C3AED">Lavanda</button>
+        <button type="button" class="lp-theme-dot" data-lp-theme="esmeralda" style="--swatch:#059669">Menta</button>
       </div>
 
-      <div class="dl-btn-stack">
-        <button type="button" class="dl-btn-primary" id="btn-dl-install">Descargar e Instalar Lati2</button>
-        <a href="/" class="dl-btn-secondary">Abrir Lati2 en el navegador</a>
+      <!-- Playable Interactive Heart Demo -->
+      <div class="lp-demo-stage" id="lp-demo-stage">
+        <div class="lp-demo-head">
+          <span class="lp-demo-tag">✨ Pruébalo ahora</span>
+          <span class="lp-demo-count" id="lp-demo-count">196 / 200 regalos</span>
+        </div>
+
+        <div class="lp-heart-arena">
+          <div class="lp-orbit lp-orbit-outer" aria-hidden="true"></div>
+          <div class="lp-orbit lp-orbit-inner" aria-hidden="true"></div>
+          <div class="lp-burst-layer" id="lp-burst-layer" aria-hidden="true"></div>
+
+          <button type="button" class="lp-heart-btn" id="lp-heart-btn" aria-label="Enviar regalo de prueba al corazón">
+            <svg viewBox="0 0 180 170" width="122" height="116" aria-hidden="true">
+              <defs>
+                <clipPath id="lp-heart-clip">
+                  <path d="M90 156 C86 156 18 112 18 58 C18 30 40 12 65 12 C79 12 87 20 90 28 C93 20 101 12 115 12 C140 12 162 30 162 58 C162 112 94 156 90 156 Z"/>
+                </clipPath>
+                <linearGradient id="lp-liq-grad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FF78A9"/>
+                  <stop offset="55%" stop-color="#F0246C"/>
+                  <stop offset="100%" stop-color="#9A0C42"/>
+                </linearGradient>
+                <linearGradient id="lp-glass-shine" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                  <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.1"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <!-- Crystal shell -->
+              <path d="M90 156 C86 156 18 112 18 58 C18 30 40 12 65 12 C79 12 87 20 90 28 C93 20 101 12 115 12 C140 12 162 30 162 58 C162 112 94 156 90 156 Z" fill="rgba(255,255,255,0.26)"/>
+              <!-- Animated sloshing liquid -->
+              <g clip-path="url(#lp-heart-clip)">
+                <g id="lp-liquid-group">
+                  <path id="lp-wave-back" d="M-40 42 Q 45 30 90 42 T 220 42 L 220 200 L -40 200 Z" fill="rgba(255, 194, 220, 0.55)"/>
+                  <path id="lp-wave-front" d="M-40 46 Q 45 58 90 46 T 220 46 L 220 200 L -40 200 Z" fill="url(#lp-liq-grad)"/>
+                  <circle cx="62" cy="96" r="4" fill="rgba(255,255,255,0.45)"/>
+                  <circle cx="114" cy="112" r="3" fill="rgba(255,255,255,0.4)"/>
+                  <circle cx="88" cy="128" r="2.5" fill="rgba(255,255,255,0.42)"/>
+                </g>
+              </g>
+              <!-- Glass specular highlight & rim -->
+              <path d="M90 156 C86 156 18 112 18 58 C18 30 40 12 65 12 C79 12 87 20 90 28 C93 20 101 12 115 12 C140 12 162 30 162 58 C162 112 94 156 90 156 Z" fill="url(#lp-glass-shine)" stroke="rgba(255,255,255,0.92)" stroke-width="4.5"/>
+              <path d="M36 52 C38 35 50 26 65 25" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="4.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="lp-demo-bar" aria-hidden="true">
+          <div class="lp-demo-bar-fill" id="lp-demo-bar-fill"></div>
+        </div>
+
+        <p class="lp-demo-status" id="lp-demo-status">Toca un regalo abajo — ¡solo faltan 4 para entrar al Ranking!</p>
+
+        <div class="lp-gift-dock">
+          <button type="button" class="lp-gift-chip" data-demo-gift="🌹" data-demo-name="Rosa"><span>🌹</span>Rosa</button>
+          <button type="button" class="lp-gift-chip" data-demo-gift="💍" data-demo-name="Anillo"><span>💍</span>Anillo</button>
+          <button type="button" class="lp-gift-chip" data-demo-gift="👑" data-demo-name="Corona"><span>👑</span>Corona</button>
+          <button type="button" class="lp-gift-chip" data-demo-gift="🔥" data-demo-name="Latido"><span>🔥</span>Latido</button>
+        </div>
+
+        <label class="lp-tilt-row">
+          <span>Inclina el líquido:</span>
+          <input type="range" id="lp-tilt-slider" min="-28" max="28" value="0" aria-label="Inclinar líquido del corazón">
+        </label>
+
+        <button type="button" class="lp-reset-btn" id="lp-demo-reset" hidden>↻ Probar animación otra vez</button>
+      </div>
+
+      <!-- Main CTAs -->
+      <div class="lp-cta-stack">
+        <button type="button" class="lp-btn-primary" id="btn-dl-install">
+          📲 Descargar e Instalar Lati2 Gratis
+        </button>
+        <a href="/" class="lp-btn-secondary">
+          ✨ Entrar directo a la App →
+        </a>
+      </div>
+
+      <div class="lp-trust-row">
+        <span class="glass-tag">🎁 1er regalo gratis</span>
+        <span class="glass-tag">🔒 Remitentes privados</span>
+        <span class="glass-tag">⚡ Pago Móvil &amp; USDT</span>
       </div>
     </section>
 
-    <section class="dl-steps-card" id="dl-ios-guide">
-      <h2>Cómo instalar en iPhone y Android</h2>
-      <ol class="dl-steps-list">
-        <li><strong>En Android (Chrome):</strong> toca <em>Descargar e Instalar Lati2</em> arriba (o menú ⋮ → <em>Instalar app</em>).</li>
-        <li><strong>En iPhone (Safari):</strong> toca el botón <strong>Compartir (↑)</strong> en la barra inferior y elige <strong>Agregar a pantalla de inicio</strong>.</li>
-        <li>Listo: aparecerá el ícono oficial de <strong>Lati2</strong> en tu teléfono con pantalla completa y sonidos.</li>
-      </ol>
+    <!-- LIVE NUMBERS STRIP -->
+    <section class="lp-stats-grid lp-reveal" aria-label="Datos en vivo de Lati2">
+      <div class="lp-stat-tile">
+        <strong id="lp-stat-goal">200</strong>
+        <span>Regalos = Ranking</span>
+      </div>
+      <div class="lp-stat-tile">
+        <strong id="lp-stat-gifts">20</strong>
+        <span>Obsequios $0,99</span>
+      </div>
+      <div class="lp-stat-tile">
+        <strong id="lp-stat-bcv">BCV</strong>
+        <span>Tasa oficial hoy</span>
+      </div>
     </section>
 
-    <section class="dl-qr-card">
-      <img src="/api/qr-download" alt="Código QR de descarga de Lati2" width="84" height="84">
-      <div>
-        <h3>Comparte la descarga</h3>
-        <p>Escanea este código QR desde cualquier teléfono para instalar Lati2 al instante.</p>
+    <!-- HOW IT WORKS — INTERACTIVE 3-STEP SWITCHER -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-how-title">
+      <span class="lp-sec-kicker">Cómo funciona</span>
+      <h2 class="lp-sec-title" id="lp-how-title">Tu fama empieza en 3 pasos</h2>
+      <p class="lp-sec-sub">Toca cada paso para descubrir cómo miles de personas convierten seguidores en latidos reales.</p>
+
+      <div class="lp-step-tabs" role="tablist" aria-label="Pasos de Lati2">
+        <button type="button" class="lp-step-tab active" role="tab" aria-selected="true" data-step="1">1. Tu @alias</button>
+        <button type="button" class="lp-step-tab" role="tab" aria-selected="false" data-step="2">2. Comparte</button>
+        <button type="button" class="lp-step-tab" role="tab" aria-selected="false" data-step="3">3. Ranking</button>
+      </div>
+
+      <div class="lp-step-panel" id="lp-step-panel">
+        <div class="lp-step-icon" id="lp-step-icon" aria-hidden="true">💘</div>
+        <div>
+          <h3 id="lp-step-heading">Crea tu corazón y recibe tu 1er regalo gratis</h3>
+          <p id="lp-step-copy">Regístrate en segundos con tu correo y teléfono, sube hasta 4 fotos a tu galería, personaliza tus colores (Rosa, Azul, Lavanda o Menta) y regala gratis a otro participante.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT MAKES LATI2 UNIQUE -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-feat-title">
+      <span class="lp-sec-kicker">¿Para qué sirve Lati2?</span>
+      <h2 class="lp-sec-title" id="lp-feat-title">Diseñada para enganchar y hacerte viral</h2>
+      <p class="lp-sec-sub">Cada detalle está pensado para compartir en estados de WhatsApp, Instagram y TikTok.</p>
+
+      <div class="lp-features-grid">
+        <article class="lp-feat-item">
+          <span class="lp-feat-badge" aria-hidden="true">💎</span>
+          <strong>Corazón con física real</strong>
+          <span>Tócalo en grande e inclina tu celular: el líquido se mueve de lado a lado con sonido real.</span>
+        </article>
+        <article class="lp-feat-item">
+          <span class="lp-feat-badge" aria-hidden="true">📲</span>
+          <strong>Tarjeta QR para Estados</strong>
+          <span>Genera tu tarjeta 9:16 lista para WhatsApp e IG. Al tocarla, llegan directo a regalarte.</span>
+        </article>
+        <article class="lp-feat-item">
+          <span class="lp-feat-badge" aria-hidden="true">🕵️</span>
+          <strong>Privacidad total</strong>
+          <span>Solo el dueño del corazón sabe quién le envió cada regalo. Ningún extraño ve tus remitentes.</span>
+        </article>
+        <article class="lp-feat-item">
+          <span class="lp-feat-badge" aria-hidden="true">🛡️</span>
+          <strong>Cero tarjetas guardadas</strong>
+          <span>Pagos verificados con Pago Móvil BCV, Binance USDT o tarjeta sin almacenar tus datos.</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE PACK SAVINGS SIMULATOR -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-pack-title">
+      <span class="lp-sec-kicker">Ahorra hasta 20%</span>
+      <h2 class="lp-sec-title" id="lp-pack-title">Calcula tu paquete de obsequios</h2>
+      <p class="lp-sec-sub">¿No quieres pagar uno por uno? Elige un paquete prepago y manda regalos al instante:</p>
+
+      <div class="lp-pack-pills" role="group" aria-label="Seleccionar paquete de regalos">
+        <button type="button" class="lp-pack-pill" data-pack="10"><strong>10</strong><span>-5%</span></button>
+        <button type="button" class="lp-pack-pill" data-pack="20"><strong>20</strong><span>-10%</span></button>
+        <button type="button" class="lp-pack-pill active" data-pack="50"><strong>50</strong><span>-15%</span></button>
+        <button type="button" class="lp-pack-pill" data-pack="100"><strong>100</strong><span>-20%</span></button>
+      </div>
+
+      <div class="lp-pack-result">
+        <div class="lp-pack-price">
+          <strong id="lp-pack-usd">$42,08 USD</strong>
+          <small id="lp-pack-ves">≈ Bs. 39.932,51 (tasa BCV)</small>
+        </div>
+        <div class="lp-pack-save">
+          <span class="lp-save-badge" id="lp-pack-save">Ahorras $7,42</span>
+          <small id="lp-pack-note">50 regalos listos</small>
+        </div>
+      </div>
+
+      <div class="lp-pay-pills">
+        <span class="glass-tag">🏦 Pago Móvil (BDV)</span>
+        <span class="glass-tag">🪙 Binance USDT</span>
+        <span class="glass-tag">💳 Tarjeta USD</span>
+      </div>
+    </section>
+
+    <!-- LIVE TOP RANKING PREVIEW -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-rank-title">
+      <span class="lp-sec-kicker">En vivo ahora</span>
+      <h2 class="lp-sec-title" id="lp-rank-title">Corazones liderando hoy</h2>
+      <p class="lp-sec-sub">Toca cualquier perfil para verlo dentro de Lati2 o enviarle tu 1er regalo gratis.</p>
+      <div class="lp-rank-list" id="lp-rank-list">
+        <div class="lp-rank-row">
+          <span class="lp-rank-pos">1</span>
+          <div class="lp-rank-info">
+            <strong>Cargando ranking nacional...</strong>
+            <span>Conectando en vivo con Lati2</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ ACCORDION (Native <details> per Modern Web Guidance) -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-faq-title">
+      <span class="lp-sec-kicker">Preguntas frecuentes</span>
+      <h2 class="lp-sec-title" id="lp-faq-title">Todo lo que debes saber</h2>
+
+      <div class="lp-faq">
+        <details open>
+          <summary>¿Es gratis descargar y crear mi cuenta en Lati2?</summary>
+          <p>Sí, es 100% gratis en iPhone y Android. Además, al confirmar tu registro recibes tu <strong>primer regalo gratis</strong> para enviarlo a quien quieras.</p>
+        </details>
+        <details>
+          <summary>¿Cómo entro al Ranking Nacional?</summary>
+          <p>Cada regalo llena tu corazón desde 0 hasta 200. Al completar los <strong>200 regalos</strong>, entras automáticamente al Ranking Nacional con insignia destacada.</p>
+        </details>
+        <details>
+          <summary>¿Otras personas pueden ver quién me regala?</summary>
+          <p>No. La privacidad es sagrada en Lati2: <strong>únicamente el dueño del corazón</strong> puede ver el historial de quién le envió cada obsequio.</p>
+        </details>
+        <details>
+          <summary>¿Cómo instalo el ícono en iPhone o Android?</summary>
+          <p>En <strong>Android</strong> toca "Descargar e Instalar Lati2 Gratis" arriba. En <strong>iPhone (Safari)</strong> toca el botón <strong>Compartir (↑)</strong> abajo y elige <strong>Agregar a pantalla de inicio</strong>.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- FINAL DOWNLOAD & VIRAL SHARE CARD -->
+    <section class="lp-card lp-reveal" aria-labelledby="lp-share-title">
+      <div class="lp-qr-hub">
+        <img src="/api/qr-download" alt="Código QR de descarga de Lati2" width="92" height="92" loading="lazy">
+        <div class="lp-qr-copy">
+          <h3 id="lp-share-title">Invita y reta a tus amigos</h3>
+          <p>Escanea el QR o comparte este link en tus estados para que descarguen Lati2 y te ayuden a llenar tu corazón.</p>
+          <div class="lp-share-row">
+            <button type="button" class="lp-share-btn" id="lp-btn-copy">📋 Copiar link</button>
+            <a href="#" class="lp-share-btn wa" id="lp-btn-wa" target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -195,7 +307,22 @@
     </footer>
   </main>
 
+  <!-- Native <dialog> Install Guide for iPhone / Android fallback -->
+  <dialog class="lp-install-dialog" id="lp-install-dialog" aria-labelledby="lp-dlg-title">
+    <div class="lp-dialog-head">
+      <h3 id="lp-dlg-title">Instala Lati2 en tu teléfono</h3>
+      <button type="button" class="lp-dialog-close" id="lp-dlg-close" aria-label="Cerrar">×</button>
+    </div>
+    <ol class="lp-os-steps" id="lp-os-steps">
+      <li><strong>En iPhone (Safari):</strong> toca el botón <strong>Compartir (↑)</strong> en la barra inferior y elige <strong>Agregar a pantalla de inicio</strong>.</li>
+      <li><strong>En Android (Chrome):</strong> toca el menú <strong>⋮</strong> arriba a la derecha y selecciona <strong>Instalar app</strong>.</li>
+      <li>¡Listo! Tendrás el ícono oficial de <strong>Lati2</strong> en tu pantalla con pantalla completa, giroscopio y sonidos.</li>
+    </ol>
+    <a href="/" class="lp-btn-primary">Abrir Lati2 ahora mismo →</a>
+  </dialog>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
+  <script src="/sounds.js" defer></script>
   <script src="/descargar.js" defer></script>
 </body>
 </html>
