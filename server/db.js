@@ -326,6 +326,15 @@ db.exec(`
     revealed INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (message_id, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS gallery_photo_uploads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    photo_url TEXT NOT NULL,
+    month_key TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_gallery_uploads_user_month ON gallery_photo_uploads(user_id, month_key);
 `);
 
 // Safe incremental migrations for existing databases
@@ -452,6 +461,65 @@ function uploadUrlExists(url) {
   );
 }
 
+const MONTHS_ES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+function getCurrentGalleryMonthInfo(nowDate = new Date()) {
+  // Venezuela time (UTC-4) for natural calendar-month resets
+  const veDate = new Date(nowDate.getTime() - 4 * 60 * 60 * 1000);
+  const year = veDate.getUTCFullYear();
+  const monthIdx = veDate.getUTCMonth(); // 0..11
+  const monthNum = String(monthIdx + 1).padStart(2, '0');
+  const nextMonthIdx = (monthIdx + 1) % 12;
+  const monthLabel = MONTHS_ES[monthIdx] || monthNum;
+  const nextMonthLabel = MONTHS_ES[nextMonthIdx] || '';
+  return {
+    monthKey: `${year}-${monthNum}`,
+    monthLabel,
+    nextResetLabel: `1 de ${nextMonthLabel}`,
+  };
+}
+
+function getGalleryQuota(userId, activeGalleryUrls = null) {
+  const monthlyLimit = config.BRAND.maxGalleryPhotosPerMonth || config.BRAND.maxGalleryPhotos || 4;
+  const maxTotal = config.BRAND.maxGalleryTotalPhotos || 240;
+  const info = getCurrentGalleryMonthInfo();
+  let uploadedThisMonth = 0;
+  if (userId) {
+    const rows = db
+      .prepare('SELECT photo_url FROM gallery_photo_uploads WHERE user_id = ? AND month_key = ?')
+      .all(userId, info.monthKey);
+    if (Array.isArray(activeGalleryUrls)) {
+      const activeSet = new Set(activeGalleryUrls);
+      uploadedThisMonth = rows.filter((r) => activeSet.has(r.photo_url)).length;
+    } else {
+      uploadedThisMonth = rows.length;
+    }
+  }
+  const remainingThisMonth = Math.max(0, monthlyLimit - uploadedThisMonth);
+  return {
+    uploadedThisMonth,
+    monthlyLimit,
+    remainingThisMonth,
+    maxTotal,
+    monthKey: info.monthKey,
+    monthLabel: info.monthLabel,
+    nextResetLabel: info.nextResetLabel,
+  };
+}
+
 function sanitizeUser(row, { includePrivate = false } = {}) {
   if (!row) return null;
   let gallery = [];
@@ -518,6 +586,7 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
     out.giftCredits = Number(row.gift_credits || 0);
     out.isAdmin = Boolean(row.is_admin);
     out.dmMediaShield = row.dm_media_shield === 'strict' ? 'strict' : 'auto';
+    out.galleryQuota = getGalleryQuota(row.id, gallery);
   }
   return out;
 }
@@ -833,4 +902,6 @@ module.exports = {
   computeUserRank,
   sanitizeUser,
   uploadUrlExists,
+  getGalleryQuota,
+  getCurrentGalleryMonthInfo,
 };

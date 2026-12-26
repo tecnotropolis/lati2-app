@@ -28,6 +28,8 @@ const {
   setSetting,
   sanitizeUser,
   uploadUrlExists,
+  getGalleryQuota,
+  getCurrentGalleryMonthInfo,
 } = require('./db');
 const { sendPseudoEmail } = require('./mailer');
 const { getDriveStatus, backupSnapshotToDrive } = require('./driveBackup');
@@ -1165,6 +1167,7 @@ app.delete('/api/account', requireAuth, (req, res) => {
       ['DELETE FROM user_gift_inventory WHERE user_id = ?', [uid]],
       ['DELETE FROM photo_likes WHERE user_id = ? OR owner_user_id = ?', [uid, uid]],
       ['DELETE FROM photo_comments WHERE author_user_id = ? OR owner_user_id = ?', [uid, uid]],
+      ['DELETE FROM gallery_photo_uploads WHERE user_id = ?', [uid]],
       ['DELETE FROM follows WHERE follower_id = ? OR following_id = ?', [uid, uid]],
       ['DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', [uid, uid]],
       ['DELETE FROM dm_messages WHERE sender_id = ? OR recipient_id = ?', [uid, uid]],
@@ -2666,17 +2669,34 @@ app.post('/api/profile/gallery', requireAuth, upload.single('photo'), (req, res)
   if (!Array.isArray(gallery)) gallery = [];
   gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
 
-  if (gallery.length >= config.BRAND.maxGalleryPhotos) {
+  const maxTotal = config.BRAND.maxGalleryTotalPhotos || 240;
+  if (gallery.length >= maxTotal) {
     fs.rmSync(req.file.path, { force: true });
     return res
       .status(400)
-      .json({ error: `Tu galería admite un máximo de ${config.BRAND.maxGalleryPhotos} fotos.` });
+      .json({ error: `Has alcanzado el límite máximo de ${maxTotal} fotos almacenadas en tu galería.` });
   }
+
+  const quota = getGalleryQuota(req.user.id, gallery);
+  if (quota.remainingThisMonth <= 0) {
+    fs.rmSync(req.file.path, { force: true });
+    return res.status(400).json({
+      error: `Ya subiste tus ${quota.monthlyLimit} fotos de ${quota.monthLabel}. Podrás agregar ${quota.monthlyLimit} fotos nuevas a partir del ${quota.nextResetLabel} (o eliminar una foto de este mes para cambiarla).`,
+      galleryQuota: quota,
+    });
+  }
+
   const url = `/assets/uploads/${req.file.filename}`;
   gallery.push(url);
   db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+  db.prepare('INSERT INTO gallery_photo_uploads (user_id, photo_url, month_key) VALUES (?, ?, ?)').run(
+    req.user.id,
+    url,
+    quota.monthKey
+  );
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  res.json({ gallery, user: sanitizeUser(updated, { includePrivate: true }) });
+  const nextQuota = getGalleryQuota(req.user.id, gallery);
+  res.json({ gallery, galleryQuota: nextQuota, user: sanitizeUser(updated, { includePrivate: true }) });
 });
 
 app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
@@ -2695,6 +2715,9 @@ app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
   }
   const [removedUrl] = gallery.splice(idx, 1);
   db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+  if (removedUrl) {
+    db.prepare('DELETE FROM gallery_photo_uploads WHERE user_id = ? AND photo_url = ?').run(req.user.id, removedUrl);
+  }
   if (removedUrl && removedUrl.startsWith('/assets/uploads/')) {
     const filename = path.basename(removedUrl.split('?')[0]);
     if (filename && !filename.includes('..')) {
@@ -2702,7 +2725,8 @@ app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
     }
   }
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  res.json({ gallery, user: sanitizeUser(updated, { includePrivate: true }) });
+  const nextQuota = getGalleryQuota(req.user.id, gallery);
+  res.json({ gallery, galleryQuota: nextQuota, user: sanitizeUser(updated, { includePrivate: true }) });
 });
 
 app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {

@@ -388,8 +388,8 @@
 
     const inlineUploadBtn = $('#btn-gallery-upload-inline');
     if (inlineUploadBtn) {
-      const count = (p.gallery || []).length;
-      inlineUploadBtn.hidden = !(isOwnProfile && count < (state.brand.maxGalleryPhotos || 4));
+      const q = getMyGalleryQuota();
+      inlineUploadBtn.hidden = !(isOwnProfile && q.remainingThisMonth > 0);
     }
 
     const crown = $('#heart-crown');
@@ -486,7 +486,13 @@
     $('#store-recipient-label').textContent = `@${p.alias} (${p.displayName})`;
 
     renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
-    $('#gallery-counter').textContent = `${(p.gallery || []).length} / ${state.brand.maxGalleryPhotos}`;
+    const totalPhotos = (p.gallery || []).length;
+    if (isOwnProfile) {
+      const q = getMyGalleryQuota();
+      $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'} · ${q.uploadedThisMonth}/${q.monthlyLimit} este mes`;
+    } else {
+      $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'}`;
+    }
 
     // Smart Productive Strip (Owner: Viral QR + Boost Heart | Visitor: 1-Tap Express Gifts)
     const smartStrip = $('#sp-smart-strip');
@@ -580,11 +586,25 @@
     }
   }
 
+  function getMyGalleryQuota() {
+    const q = state.me?.galleryQuota;
+    const monthlyLimit = Number(q?.monthlyLimit || state.brand.maxGalleryPhotosPerMonth || state.brand.maxGalleryPhotos || 4);
+    const uploadedThisMonth = Number(q?.uploadedThisMonth || 0);
+    const remainingThisMonth = q ? Number(q.remainingThisMonth ?? Math.max(0, monthlyLimit - uploadedThisMonth)) : monthlyLimit;
+    return {
+      uploadedThisMonth,
+      monthlyLimit,
+      remainingThisMonth: Math.max(0, remainingThisMonth),
+      monthLabel: q?.monthLabel || 'este mes',
+      nextResetLabel: q?.nextResetLabel || 'el 1 del próximo mes',
+    };
+  }
+
   function renderGalleryGrid(selector, gallery, editable, ownerName, ownerAlias) {
     const container = $(selector);
     if (!container) return;
     const isSocialFeed = selector === '#owner-gallery-grid';
-    const max = state.brand.maxGalleryPhotos || 4;
+    const q = getMyGalleryQuota();
     const photos = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
 
     if (isSocialFeed) {
@@ -612,34 +632,52 @@
         })
         .join('');
 
-      if (editable && photos.length < max) {
+      if (editable && q.remainingThisMonth > 0) {
         html += `
           <div class="sp-photo-tile">
             <button type="button" class="sp-photo-add-btn" data-add-gallery="1">
               <span class="svg-ico">${ICONS.ui('plus')}</span>
-              <span>Subir foto (${photos.length}/${max})</span>
+              <span>Subir foto (${q.uploadedThisMonth}/${q.monthlyLimit} este mes)</span>
             </button>
+          </div>`;
+      } else if (editable && q.remainingThisMonth === 0) {
+        html += `
+          <div class="sp-photo-tile">
+            <div class="sp-photo-add-btn" style="cursor:default;opacity:0.82;">
+              <span>✨ ${q.monthlyLimit}/${q.monthlyLimit} en ${escapeHtml(q.monthLabel)}</span>
+              <small style="font-size:11px;opacity:0.85;">+${q.monthlyLimit} fotos el ${escapeHtml(q.nextResetLabel)}</small>
+            </div>
           </div>`;
       }
       container.innerHTML = html;
       return;
     }
 
-    // Compact manage grid inside Mi Cuenta
-    let html = '';
-    for (let i = 0; i < max; i++) {
-      const url = photos[i];
-      if (url) {
-        html += `
-          <div class="gallery-slot">
-            <img src="${escapeHtml(url)}" alt="Foto ${i + 1}"
-              data-photo-viewer-src="${escapeHtml(url)}"
-              data-photo-viewer-alias="${escapeHtml(ownerAlias || state.me?.alias || '')}"
-              data-photo-viewer-name="${escapeHtml(ownerName || '')}">
-            ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
-          </div>`;
-      } else if (editable) {
-        html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:18px;">+</span><span>Foto ${i + 1}</span></button></div>`;
+    // Compact manage grid inside Mi Cuenta (shows all accumulated photos + remaining slots this month)
+    const quotaSub = $('#acct-gallery-quota-sub');
+    if (quotaSub && editable) {
+      quotaSub.textContent =
+        q.remainingThisMonth > 0
+          ? `${photos.length} en galería · ${q.uploadedThisMonth}/${q.monthlyLimit} usadas en ${q.monthLabel} (te quedan ${q.remainingThisMonth} este mes)`
+          : `${photos.length} en galería · Cupo de ${q.monthLabel} completo (${q.monthlyLimit}/${q.monthlyLimit}) · Renueva el ${q.nextResetLabel}`;
+    }
+
+    let html = photos
+      .map(
+        (url, i) => `
+        <div class="gallery-slot">
+          <img src="${escapeHtml(url)}" alt="Foto ${i + 1}"
+            data-photo-viewer-src="${escapeHtml(url)}"
+            data-photo-viewer-alias="${escapeHtml(ownerAlias || state.me?.alias || '')}"
+            data-photo-viewer-name="${escapeHtml(ownerName || '')}">
+          ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
+        </div>`
+      )
+      .join('');
+
+    if (editable) {
+      for (let s = 0; s < q.remainingThisMonth; s++) {
+        html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:18px;">+</span><span>Mes ${q.uploadedThisMonth + s + 1}/${q.monthlyLimit}</span></button></div>`;
       }
     }
     container.innerHTML = html;
@@ -2973,7 +3011,7 @@
     $('#btn-quick-avatar').addEventListener('click', () => {
       window.Lati2Sound?.tap();
       if (!state.me) {
-        showToast('Regístrate gratis para subir tu foto de perfil y galería de 4 fotos.');
+        showToast('Regístrate gratis para subir tu foto de perfil y hasta 4 fotos nuevas cada mes.');
         openAuthDialog('register');
         return;
       }
@@ -2986,7 +3024,14 @@
     });
 
     $('#btn-upload-avatar-profile').addEventListener('click', () => $('#input-avatar-file').click());
-    $('#btn-upload-gallery-profile').addEventListener('click', () => $('#input-gallery-file').click());
+    $('#btn-upload-gallery-profile').addEventListener('click', () => {
+      const q = getMyGalleryQuota();
+      if (q.remainingThisMonth <= 0) {
+        showToast(`Ya subiste tus ${q.monthlyLimit} fotos de ${q.monthLabel}. Podrás agregar ${q.monthlyLimit} fotos nuevas el ${q.nextResetLabel}.`);
+        return;
+      }
+      $('#input-gallery-file').click();
+    });
 
     async function compressImageForUpload(file, { maxDim = 1000, quality = 0.86 } = {}) {
       if (!file || typeof document === 'undefined') return file;
@@ -3087,7 +3132,8 @@
         }
         renderAuthChrome();
         window.Lati2Sound?.success();
-        showToast(`Foto guardada en tu galería (${res.gallery.length}/4).`);
+        const q = res.galleryQuota || getMyGalleryQuota();
+        showToast(`Foto guardada (${q.uploadedThisMonth}/${q.monthlyLimit} este mes · ${res.gallery.length} en tu galería).`);
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
@@ -6509,11 +6555,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v28-secure-recovery').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v29-monthly-gallery').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=28')
+        .register('/sw.js?v=29')
         .then((reg) => {
           reg.update().catch(() => {});
         })

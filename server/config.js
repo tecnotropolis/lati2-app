@@ -77,6 +77,8 @@ module.exports = {
     heartGoal: 200,
     giftPriceUsd: 0.99,
     maxGalleryPhotos: 4,
+    maxGalleryPhotosPerMonth: 4,
+    maxGalleryTotalPhotos: 240,
     maxCapacityUsers: 100000,
   },
 

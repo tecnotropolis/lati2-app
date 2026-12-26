@@ -289,14 +289,15 @@ async function runSelfAudit(triggerType = 'scheduled_24h') {
     actions.push(`Contadores negativos auto-corregidos en ${negFix.changes} cuenta(s).`);
   }
 
-  // Check 5: Auto-heal malformed gallery JSON or >4 photos
+  // Check 5: Auto-heal malformed gallery JSON or >maxGalleryTotalPhotos
+  const maxTotalPhotos = config.BRAND.maxGalleryTotalPhotos || 240;
   const usersGalleries = db.prepare('SELECT id, gallery_json FROM users').all();
   let galleryRepairs = 0;
   for (const u of usersGalleries) {
     try {
       const parsed = JSON.parse(u.gallery_json || '[]');
-      if (!Array.isArray(parsed) || parsed.length > config.BRAND.maxGalleryPhotos) {
-        const repaired = Array.isArray(parsed) ? parsed.slice(0, config.BRAND.maxGalleryPhotos) : [];
+      if (!Array.isArray(parsed) || parsed.length > maxTotalPhotos) {
+        const repaired = Array.isArray(parsed) ? parsed.slice(0, maxTotalPhotos) : [];
         db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(repaired), u.id);
         galleryRepairs++;
       }

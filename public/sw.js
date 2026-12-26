@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v28 Secure Password Recovery) */
-const CACHE_NAME = 'lati2-v28-secure-recovery';
+/* Lati2 — Service Worker (v29 Monthly 4-Photo Gallery) */
+const CACHE_NAME = 'lati2-v29-monthly-gallery';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
