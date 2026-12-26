@@ -15,7 +15,7 @@
   const ICONS = window.LATI2_ICONS || { ui: () => '', gift: () => '' };
 
   const state = {
-    brand: { name: 'Lati2', heartGoal: 200, giftPriceUsd: 0.99, maxGalleryPhotos: 4, maxCapacityUsers: 100000 },
+    brand: { name: 'Lati2', heartGoal: 200, giftPriceUsd: 0.2, maxGalleryPhotos: 4, maxCapacityUsers: 100000 },
     packages: [],
     settings: null,
     bcvInfo: { rate: 948.9664, source: 'BCV Oficial', updatedAt: '' },
@@ -23,12 +23,19 @@
     gifts: [],
     me: null,
     featured: null,
+    inventory: [],
+    inventoryTotal: 0,
+    unreadNotifications: 0,
+    photoMeta: {},
+    activePhoto: null,
     spotlightUsers: [],
     rankingTab: 'ranked',
     rankingPage: 1,
     rankingQuery: '',
     storeCategory: 'Todos',
+    storeTab: 'gifts',
     checkoutMode: 'gift',
+    checkoutDeliveryMode: 'send_other',
     checkoutGift: null,
     checkoutPackage: null,
     checkoutMethod: 'pago_movil',
@@ -122,7 +129,6 @@
     catch { showToast(text); }
   }
 
-  // Direct Gift Deep-Link: clicking sends visitors straight to the person's profile ready to gift!
   function getProfileShareUrl(alias) {
     return `${window.location.origin}/u/${encodeURIComponent(alias)}?regalar=1`;
   }
@@ -144,6 +150,68 @@
     });
   }
 
+  // ---- REAL-TIME CORNER BADGE + PWA APP ICON BADGE + PHONE PUSH NOTIFICATIONS ----
+  function updateNotificationBadge(count) {
+    const safeCount = Math.max(0, Number(count || 0));
+    state.unreadNotifications = safeCount;
+    const badge = $('#header-notif-badge');
+    if (badge) {
+      badge.hidden = safeCount <= 0;
+      badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
+    }
+    try {
+      if (typeof navigator.setAppBadge === 'function') {
+        if (safeCount > 0) navigator.setAppBadge(safeCount).catch(() => {});
+        else navigator.clearAppBadge?.().catch(() => {});
+      }
+    } catch { /* ignore */ }
+  }
+
+  async function fireDeviceNotification(title, body) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const opts = {
+      body: body || '',
+      icon: '/assets/brand/app-icon.jpg',
+      badge: '/assets/brand/app-icon.jpg',
+      vibrate: [80, 40, 80],
+      tag: 'lati2-alert',
+      renotify: true,
+    };
+    try {
+      const reg = await navigator.serviceWorker?.ready;
+      if (reg?.showNotification) {
+        await reg.showNotification(title, opts);
+        return;
+      }
+    } catch { /* fallback */ }
+    try { new Notification(title, opts); } catch { /* ok */ }
+  }
+
+  function syncPushCardStatus() {
+    const btn = $('#btn-enable-push-notifs');
+    const hint = $('#notif-push-hint');
+    if (!btn || !hint) return;
+    if (typeof Notification === 'undefined') {
+      btn.textContent = 'Instalar app';
+      btn.disabled = true;
+      hint.textContent = 'Instala Lati2 en tu inicio para recibir notificaciones en tu celular.';
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      btn.textContent = 'Activas ✓';
+      btn.disabled = true;
+      hint.textContent = 'Recibirás alertas en tu celular e ícono cuando te sigan, comenten o regalen.';
+    } else if (Notification.permission === 'denied') {
+      btn.textContent = 'Bloqueadas';
+      btn.disabled = true;
+      hint.textContent = 'Actívalas en los permisos de notificaciones de tu navegador o iPhone.';
+    } else {
+      btn.textContent = 'Activar';
+      btn.disabled = false;
+      hint.textContent = 'Recibe avisos al instante cuando alguien te siga, comente o envíe un regalo.';
+    }
+  }
+
   function setActiveView(viewName, { forceHeart = false } = {}) {
     const resolved =
       viewName === 'heart' && !forceHeart && !state.me && !state.viewingExplicitProfile
@@ -161,6 +229,10 @@
       btn.classList.toggle('is-active', isDockMatch);
     });
     if (resolved === 'ranking') loadRanking();
+    if (resolved === 'store') {
+      renderPackagesAndStore();
+      if (state.me) refreshInventory().catch(() => {});
+    }
     if (resolved === 'profile' && state.me?.isAdmin) loadAdminOverview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -178,28 +250,55 @@
       dot.className = 'burst-dot';
       dot.style.background = i % 2 === 0 ? '#FFFFFF' : '#FDE68A';
       const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.35;
-      const dist = 80 + Math.random() * 80;
+      const dist = 60 + Math.random() * 55;
       dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
-      dot.style.setProperty('--dy', `${Math.sin(angle) * dist - 20}px`);
+      dot.style.setProperty('--dy', `${Math.sin(angle) * dist - 14}px`);
       layer.append(dot);
-      setTimeout(() => dot.remove(), 1000);
+      setTimeout(() => dot.remove(), 950);
     }
+  }
+
+  async function fetchPhotoMetaForFeatured() {
+    const p = state.featured;
+    if (!p?.alias) return;
+    try {
+      const res = await api(`/api/profiles/${encodeURIComponent(p.alias)}/photos-meta`);
+      state.photoMeta = res.meta || {};
+      const isOwnProfile = Boolean(state.me && state.me.alias === p.alias);
+      renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
+    } catch { /* ok */ }
   }
 
   function renderHeartProfile() {
     const p = state.featured;
     if (!p) return;
 
+    const isOwnProfile = Boolean(state.me && state.me.alias === p.alias);
     const goal = state.brand.heartGoal || 200;
     const pct = Math.min(100, (p.giftsReceived / goal) * 100);
     const translateY = Math.round(268 - (pct / 100) * 256);
     const liquidGroup = $('#heart-liquid-group');
     if (liquidGroup) liquidGroup.style.transform = `translateY(${translateY}px)`;
 
+    const backMeBtn = $('#btn-back-to-my-profile');
+    if (backMeBtn) backMeBtn.hidden = !(state.me && !isOwnProfile);
+
+    const avatarRing = $('#sp-avatar-ring');
+    if (avatarRing) avatarRing.classList.toggle('is-ranked', Boolean(p.isRanked));
+
+    const camBtn = $('#btn-quick-avatar');
+    if (camBtn) camBtn.hidden = !isOwnProfile;
+
+    const inlineUploadBtn = $('#btn-gallery-upload-inline');
+    if (inlineUploadBtn) {
+      const count = (p.gallery || []).length;
+      inlineUploadBtn.hidden = !(isOwnProfile && count < (state.brand.maxGalleryPhotos || 4));
+    }
+
     const crown = $('#heart-crown');
     if (p.isRanked) {
       crown.hidden = false;
-      $('#heart-rank-label').textContent = `#${p.rankPosition}`;
+      $('#heart-rank-label').textContent = `Top #${p.rankPosition}`;
     } else {
       crown.hidden = true;
     }
@@ -216,41 +315,46 @@
     $('#owner-city-eyebrow').textContent = p.city || 'Sin fronteras';
     $('#owner-avatar-img').src = p.avatarUrl || '/assets/demo/camila.jpg';
     const bioEl = $('#owner-bio-text');
-    if (bioEl) {
-      bioEl.textContent = p.bio || '';
-    }
+    if (bioEl) bioEl.textContent = p.bio || '';
 
-    // 2-column minimalist frosted metric tiles
-    $('#owner-stat-gifts').textContent = `${p.giftsReceived.toLocaleString('es-VE')} / ${goal}`;
-    $('#metric-gifts-sub').textContent = p.isRanked
-      ? `Top #${p.rankPosition} · Top Latidos`
-      : `Faltan ${p.remainingToRank} · ${p.progressPct}%`;
+    // Inline Instagram-style stats
+    $('#owner-stat-gifts').textContent = p.giftsReceived.toLocaleString('es-VE');
     $('#owner-stat-followers').textContent = p.followersCount.toLocaleString('es-VE');
-    $('#owner-stat-rank').textContent = p.isRanked
-      ? `En Top Latidos`
-      : `Meta al ${p.progressPct}%`;
+    $('#owner-stat-rank').textContent = p.isRanked ? `#${p.rankPosition}` : `${p.progressPct}%`;
+    $('#metric-gifts-sub').textContent = p.isRanked ? 'Top Latidos' : 'Meta';
 
     const followBtn = $('#btn-follow-owner');
-    const isOwnProfile = Boolean(state.me && state.me.alias === p.alias);
+    const giftBtn = $('#btn-send-gift-hero');
+    const giftLbl = $('#btn-send-gift-label');
+
     if (isOwnProfile) {
-      followBtn.textContent = 'Tuyo';
-      followBtn.disabled = true;
+      followBtn.textContent = 'Editar perfil';
+      followBtn.disabled = false;
+      followBtn.classList.remove('is-following', 'is-accent');
+      followBtn.dataset.ownAction = 'edit';
+      const invTotal = Number(state.inventoryTotal || 0);
+      giftLbl.textContent = invTotal > 0 ? `Mi inventario (${invTotal})` : 'Comprar regalos';
+      giftBtn.dataset.ownAction = invTotal > 0 ? 'inventory' : 'store';
     } else {
+      delete followBtn.dataset.ownAction;
+      delete giftBtn.dataset.ownAction;
       followBtn.disabled = false;
       followBtn.textContent = p.isFollowing ? 'Siguiendo' : 'Seguir';
-    }
+      followBtn.classList.toggle('is-following', Boolean(p.isFollowing));
+      followBtn.classList.toggle('is-accent', !p.isFollowing);
 
-    const canSendFreeHere = Boolean(state.me?.verified && state.me?.freeGiftAvailable && !isOwnProfile);
-    const hasCredits = Number(state.me?.giftCredits || 0) > 0;
-    $('#btn-send-gift-label').textContent = canSendFreeHere
-      ? 'Regalo Gratis'
-      : hasCredits
-      ? `Regalar (${state.me.giftCredits})`
-      : `Regalar ($${formatUsd(state.brand.giftPriceUsd)})`;
+      const canSendFreeHere = Boolean(state.me?.verified && state.me?.freeGiftAvailable);
+      const hasCredits = Number(state.me?.giftCredits || 0) > 0;
+      giftLbl.textContent = canSendFreeHere
+        ? 'Regalo gratis'
+        : hasCredits
+        ? `Regalar (${state.me.giftCredits})`
+        : 'Enviar regalo';
+    }
 
     $('#store-recipient-label').textContent = `@${p.alias} (${p.displayName})`;
 
-    renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName);
+    renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
     $('#gallery-counter').textContent = `${(p.gallery || []).length} / ${state.brand.maxGalleryPhotos}`;
 
     // Strict Owner-Only Privacy for Gift Senders
@@ -288,26 +392,141 @@
     }
   }
 
-  function renderGalleryGrid(selector, gallery, editable, ownerName) {
+  function renderGalleryGrid(selector, gallery, editable, ownerName, ownerAlias) {
     const container = $(selector);
     if (!container) return;
+    const isSocialFeed = selector === '#owner-gallery-grid';
     const max = state.brand.maxGalleryPhotos || 4;
+    const photos = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
+
+    if (isSocialFeed) {
+      if (!photos.length && !editable) {
+        container.innerHTML = '<div class="sp-photo-empty">Aún no ha publicado fotos en su galería.</div>';
+        return;
+      }
+      let html = photos
+        .map((url, i) => {
+          const meta = state.photoMeta?.[url] || { likeCount: 0, commentCount: 0, likedByMe: false };
+          const likesNum = Number(meta.likeCount ?? meta.likesCount ?? 0);
+          const commentsNum = Number(meta.commentCount ?? meta.commentsCount ?? 0);
+          return `
+            <div class="sp-photo-tile">
+              <img src="${escapeHtml(url)}" alt="Foto ${i + 1} de ${escapeHtml(ownerName || '')}"
+                data-photo-viewer-src="${escapeHtml(url)}"
+                data-photo-viewer-alias="${escapeHtml(ownerAlias || state.featured?.alias || '')}"
+                data-photo-viewer-name="${escapeHtml(ownerName || '')}">
+              <div class="sp-photo-overlay">
+                <span class="${meta.likedByMe ? 'is-liked-ico' : ''}"><span class="svg-ico">${ICONS.ui(meta.likedByMe ? 'heartSolid' : 'heart')}</span>${likesNum}</span>
+                <span><span class="svg-ico">${ICONS.ui('comment')}</span>${commentsNum}</span>
+              </div>
+              ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
+            </div>`;
+        })
+        .join('');
+
+      if (editable && photos.length < max) {
+        html += `
+          <div class="sp-photo-tile">
+            <button type="button" class="sp-photo-add-btn" data-add-gallery="1">
+              <span class="svg-ico">${ICONS.ui('plus')}</span>
+              <span>Subir foto (${photos.length}/${max})</span>
+            </button>
+          </div>`;
+      }
+      container.innerHTML = html;
+      return;
+    }
+
+    // Compact manage grid inside Mi Cuenta
     let html = '';
     for (let i = 0; i < max; i++) {
-      const url = gallery[i];
+      const url = photos[i];
       if (url) {
         html += `
           <div class="gallery-slot">
-            <img src="${escapeHtml(url)}" alt="Foto ${i + 1} de ${escapeHtml(ownerName || '')}" data-lightbox-src="${escapeHtml(url)}" data-lightbox-title="Foto ${i + 1} · ${escapeHtml(ownerName || '')}">
+            <img src="${escapeHtml(url)}" alt="Foto ${i + 1}"
+              data-photo-viewer-src="${escapeHtml(url)}"
+              data-photo-viewer-alias="${escapeHtml(ownerAlias || state.me?.alias || '')}"
+              data-photo-viewer-name="${escapeHtml(ownerName || '')}">
             ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
           </div>`;
       } else if (editable) {
         html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:18px;">+</span><span>Foto ${i + 1}</span></button></div>`;
-      } else {
-        html += `<div class="gallery-slot"><div class="gallery-empty-slot">Foto ${i + 1}</div></div>`;
       }
     }
     container.innerHTML = html;
+  }
+
+  // ---- INTERACTIVE PHOTO LIGHTBOX (ENLARGE + LIKE ❤️ + COMMENTS 💬) ----
+  async function openPhotoViewer(ownerAlias, photoUrl, ownerName) {
+    if (!ownerAlias || !photoUrl) return;
+    state.activePhoto = { ownerAlias, photoUrl, ownerName: ownerName || `@${ownerAlias}` };
+
+    const avatarSrc =
+      state.featured?.alias === ownerAlias
+        ? state.featured.avatarUrl
+        : state.me?.alias === ownerAlias
+        ? state.me.avatarUrl
+        : '/assets/demo/camila.jpg';
+
+    $('#pv-owner-avatar').src = avatarSrc || '/assets/demo/camila.jpg';
+    $('#lightbox-caption').textContent = state.activePhoto.ownerName;
+    $('#pv-owner-alias').textContent = `@${ownerAlias}`;
+    $('#lightbox-img').src = photoUrl;
+    $('#pv-comment-input').value = '';
+    $('#pv-comments-list').innerHTML = '<p class="muted-copy">Cargando comentarios...</p>';
+
+    openDialog('dialog-lightbox');
+    await refreshActivePhotoSocial();
+  }
+
+  async function refreshActivePhotoSocial() {
+    if (!state.activePhoto) return;
+    const { ownerAlias, photoUrl } = state.activePhoto;
+    try {
+      const res = await api(
+        `/api/photos/comments?alias=${encodeURIComponent(ownerAlias)}&photoUrl=${encodeURIComponent(photoUrl)}`
+      );
+      const likesNum = Number(res.likeCount ?? res.likesCount ?? 0);
+      const commentsArr = res.comments || [];
+      const likeBtn = $('#pv-like-btn');
+      const likeIco = $('#pv-like-ico');
+      likeBtn.classList.toggle('is-liked', Boolean(res.likedByMe));
+      likeBtn.setAttribute('aria-pressed', String(Boolean(res.likedByMe)));
+      if (likeIco) likeIco.innerHTML = ICONS.ui(res.likedByMe ? 'heartSolid' : 'heart');
+      $('#pv-like-count').textContent = String(likesNum);
+      $('#pv-comment-count').textContent = String(commentsArr.length);
+
+      state.photoMeta[photoUrl] = {
+        likeCount: likesNum,
+        commentCount: commentsArr.length,
+        likedByMe: Boolean(res.likedByMe),
+      };
+
+      const list = $('#pv-comments-list');
+      if (!commentsArr.length) {
+        list.innerHTML = '<p class="muted-copy">Sé la primera persona en comentar esta foto.</p>';
+      } else {
+        list.innerHTML = commentsArr
+          .map(
+            (c) => `
+            <div class="pv-comment-item">
+              <img src="${escapeHtml(c.authorAvatar || c.avatarUrl || '/assets/demo/camila.jpg')}" alt="" class="pv-comment-avatar">
+              <div class="pv-comment-body">
+                <strong>@${escapeHtml(c.authorAlias || c.alias || '')}</strong>${escapeHtml(c.content || c.body || '')}
+                <span class="pv-comment-time">${escapeHtml(c.authorName || c.displayName || '')}</span>
+              </div>
+            </div>`
+          )
+          .join('');
+      }
+      if (state.featured?.alias === ownerAlias) {
+        const isOwn = Boolean(state.me && state.me.alias === ownerAlias);
+        renderGalleryGrid('#owner-gallery-grid', state.featured.gallery || [], isOwn, state.featured.displayName, ownerAlias);
+      }
+    } catch (err) {
+      $('#pv-comments-list').innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   function renderSpotlightChips() {
@@ -430,12 +649,120 @@
       .join('');
   }
 
+  function renderInventoryPane() {
+    const badge = $('#store-inv-tab-badge');
+    const totalPill = $('#inv-total-pill');
+    const grid = $('#inventory-grid');
+    const total = Number(state.inventoryTotal || 0);
+    if (badge) badge.textContent = String(total);
+    if (totalPill) totalPill.textContent = `${total} disponible${total === 1 ? '' : 's'}`;
+    if (!grid) return;
+
+    if (!state.me) {
+      grid.innerHTML = `
+        <div class="inv-empty-card">
+          <strong>Inicia sesión para ver tu inventario</strong>
+          <p class="muted-copy">Aquí se guardan los obsequios que compras para usar en tu corazón o regalar después.</p>
+          <button type="button" class="btn-rose btn-xs" id="btn-inv-login">Entrar o crear cuenta</button>
+        </div>`;
+      $('#btn-inv-login')?.addEventListener('click', () => openAuthDialog('register'));
+      return;
+    }
+
+    const items = state.inventory || [];
+    if (!items.length) {
+      grid.innerHTML = `
+        <div class="inv-empty-card">
+          <strong>Tu inventario está vacío</strong>
+          <p class="muted-copy">Al comprar cualquier regalo en la tienda, elige <b>"Mi inventario"</b> para guardarlo aquí y usarlo cuando quieras.</p>
+          <button type="button" class="btn-rose btn-xs" id="btn-inv-browse">Explorar tienda</button>
+        </div>`;
+      $('#btn-inv-browse')?.addEventListener('click', () => setStoreTab('gifts'));
+      return;
+    }
+
+    grid.innerHTML = items
+      .map(
+        (it) => `
+        <article class="inv-card">
+          <div class="inv-card-top">
+            <div class="sgc-icon">${ICONS.gift(it.slug)}</div>
+            <div class="inv-card-meta">
+              <strong>${escapeHtml(it.name)}</strong>
+              <span>${escapeHtml(it.category)} · $${formatUsd(it.price_usd)} USD</span>
+            </div>
+            <span class="inv-qty-badge">×${it.quantity}</span>
+          </div>
+          <div class="inv-actions">
+            <button type="button" class="btn-rose btn-xs" data-inv-use-self="${escapeHtml(it.slug)}">Usar en mi corazón</button>
+            <button type="button" class="btn-glass-outline btn-xs" data-inv-use-other="${escapeHtml(it.slug)}">Enviar a otro</button>
+          </div>
+        </article>`
+      )
+      .join('');
+  }
+
+  async function refreshInventory() {
+    if (!state.me) {
+      state.inventory = [];
+      state.inventoryTotal = 0;
+      renderInventoryPane();
+      return;
+    }
+    try {
+      const res = await api('/api/inventory');
+      state.inventory = res.items || [];
+      state.inventoryTotal = Number(res.total || 0);
+      renderInventoryPane();
+      if (state.featured && state.me.alias === state.featured.alias) renderHeartProfile();
+    } catch { /* ok */ }
+  }
+
+  async function useInventoryGift(giftSlug, targetMode) {
+    if (!state.me) { openAuthDialog('login'); return; }
+    let recipientAlias = state.me.alias;
+    if (targetMode === 'other') {
+      const suggested =
+        state.featured && state.featured.alias !== state.me.alias
+          ? state.featured.alias
+          : 'sofia_bqto';
+      const entered = window.prompt('¿A qué @alias deseas enviar este obsequio de tu inventario?', suggested);
+      if (!entered || !entered.trim()) return;
+      recipientAlias = entered.trim().replace(/^@+/, '');
+    }
+    try {
+      const res = await api('/api/inventory/use', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ giftSlug, targetMode, recipientAlias, quantity: 1 }),
+      });
+      state.inventory = res.inventory || [];
+      state.inventoryTotal = Number(res.inventoryTotal || 0);
+      renderInventoryPane();
+      await loadProfileByAlias(res.credited?.recipient?.alias || recipientAlias, true);
+      triggerHeartCelebration();
+      if (res.credited?.justEnteredRanking) window.Lati2Sound?.rankUp();
+      else window.Lati2Sound?.giftSent();
+      showToast(
+        targetMode === 'self'
+          ? '¡Obsequio aplicado a tu corazón desde tu inventario!'
+          : `¡Enviado a @${res.credited?.recipient?.alias || recipientAlias} desde tu inventario!`
+      );
+    } catch (err) {
+      window.Lati2Sound?.error();
+      showToast(err.message);
+    }
+  }
+
   function renderPackagesAndStore() {
     const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
-    const bsUnit = formatBs(state.brand.giftPriceUsd * rate);
     const bcvLbl = $('#header-bcv-label');
     if (bcvLbl) bcvLbl.textContent = `BCV ${formatBs(rate)}`;
-    $('#store-rate-badge').textContent = `$${formatUsd(state.brand.giftPriceUsd)} · Bs. ${bsUnit} (BCV)`;
+
+    const prices = (state.gifts || []).map((g) => Number(g.price_usd || 0.2));
+    const minPrice = prices.length ? Math.min(...prices) : 0.2;
+    const maxPrice = prices.length ? Math.max(...prices) : 2.0;
+    $('#store-rate-badge').textContent = `Desde $${formatUsd(minPrice)} hasta $${formatUsd(maxPrice)} · BCV ${formatBs(rate)}`;
 
     const packsHtml = renderPackagesHtml();
     const landingPacks = $('#landing-packages-grid');
@@ -456,15 +783,25 @@
       state.storeCategory === 'Todos' ? state.gifts : state.gifts.filter((g) => g.category === state.storeCategory);
 
     $('#gifts-catalog-grid').innerHTML = filtered
-      .map(
-        (g) => `
-        <button type="button" class="gift-card-clean" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Enviar ${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
-          <span class="gift-svg-clean" aria-hidden="true">${ICONS.gift(g.slug)}</span>
-          <strong class="gift-name-clean">${escapeHtml(g.name)}</strong>
-          <span class="gift-price-clean">$${formatUsd(g.price_usd)}</span>
-        </button>`
-      )
+      .map((g) => {
+        const bsPrice = formatBs(Number(g.price_usd || 0) * rate);
+        const isLujo = g.category === 'Lujo';
+        return `
+        <button type="button" class="store-gift-card" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Comprar ${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
+          <div class="sgc-top">
+            <span class="sgc-icon" aria-hidden="true">${ICONS.gift(g.slug)}</span>
+            <span class="sgc-tier ${isLujo ? 'is-lujo' : ''}">${escapeHtml(g.category)}</span>
+          </div>
+          <strong class="sgc-name">${escapeHtml(g.name)}</strong>
+          <div class="sgc-foot">
+            <span class="sgc-usd">$${formatUsd(g.price_usd)}</span>
+            <span class="sgc-bs">Bs. ${bsPrice}</span>
+          </div>
+        </button>`;
+      })
       .join('');
+
+    renderInventoryPane();
   }
 
   async function loadRanking() {
@@ -489,7 +826,7 @@
               <span class="podium-alias">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</span>
               <strong>${u.giftsReceived.toLocaleString('es-VE')} regalos</strong>
               <div class="btn-row" style="margin-top:4px;">
-                <button type="button" class="${i === 0 ? 'btn-frosted-light' : 'btn-glass-outline'} btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Corazón</button>
+                <button type="button" class="${i === 0 ? 'btn-frosted-light' : 'btn-glass-outline'} btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Perfil</button>
                 <button type="button" class="${i === 0 ? 'btn-white-solid' : 'btn-rose'} btn-sm" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
               </div>
             </article>`
@@ -541,21 +878,52 @@
     } catch (err) { showToast(err.message); }
   }
 
+  function setCheckoutDeliveryMode(mode) {
+    const valid = ['send_other', 'keep_inventory', 'self_heart'].includes(mode) ? mode : 'send_other';
+    state.checkoutDeliveryMode = valid;
+    $$('[data-delivery-mode]').forEach((btn) => {
+      const active = btn.dataset.deliveryMode === valid;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+    const recField = $('#chk-recipient-field');
+    const msgRow = $('#chk-message-row');
+    if (recField) recField.hidden = valid !== 'send_other';
+    if (msgRow) msgRow.hidden = valid === 'keep_inventory';
+    updateCheckoutSummaryAndPayments();
+  }
+
   function openCheckoutForGift(gift, explicitAlias) {
     state.checkoutMode = 'gift';
     state.checkoutGift = gift || state.gifts[0];
     state.checkoutPackage = null;
-    $('#checkout-dialog-title').textContent = 'Enviar Obsequio';
+    $('#checkout-dialog-title').textContent = 'Comprar Obsequio';
     $('#checkout-gift-fields').hidden = false;
-    $('#chk-recipient').value = explicitAlias || state.featured?.alias || 'sofia_bqto';
-    $('#chk-qty').value = '1';
+
+    const targetAlias = explicitAlias || (state.featured && state.featured.alias !== state.me?.alias ? state.featured.alias : 'sofia_bqto');
+    $('#chk-recipient').value = targetAlias;
+
+    // Populate quantity options with this gift's exact tiered price
+    const unitPrice = Number(state.checkoutGift?.price_usd || 0.2);
+    const qtySel = $('#chk-qty');
+    if (qtySel) {
+      qtySel.innerHTML = [1, 3, 5, 10, 25]
+        .map((n) => `<option value="${n}">${n} ${n === 1 ? 'unidad' : 'unidades'} — $${formatUsd(unitPrice * n)}</option>`)
+        .join('');
+      qtySel.value = '1';
+    }
+
     $('#chk-sender-name').value = state.me?.displayName || '';
     $('#chk-email').value = state.me?.email || '';
     $('#chk-message').value = '';
     $('#chk-anon').checked = false;
     $('#checkout-feedback').textContent = '';
     clearSensitiveCardInputs();
-    updateCheckoutSummaryAndPayments();
+
+    // Default to 'send_other' when gifting a specific user, or let user switch easily to inventory / self
+    const defaultDelivery =
+      !explicitAlias && state.me && state.featured?.alias === state.me.alias ? 'keep_inventory' : 'send_other';
+    setCheckoutDeliveryMode(defaultDelivery);
     openDialog('dialog-checkout');
   }
 
@@ -570,7 +938,7 @@
     state.checkoutMode = 'package';
     state.checkoutPackage = pkg;
     state.checkoutGift = null;
-    $('#checkout-dialog-title').textContent = `Comprar ${pkg.name} (${pkg.discountPct}% OFF)`;
+    $('#checkout-dialog-title').textContent = `Comprar ${pkg.name} (-${pkg.discountPct}%)`;
     $('#checkout-gift-fields').hidden = true;
     $('#checkout-feedback').textContent = '';
     clearSensitiveCardInputs();
@@ -590,11 +958,11 @@
         <div class="gift-svg-box">${ICONS.gift('diamante-rosa')}</div>
         <div style="flex:1;">
           <strong>${escapeHtml(pk.name)} · ${pk.credits} obsequios</strong>
-          <div style="font-size:12.5px;color:#059669;font-weight:700;">${pk.discountPct}% OFF · Ahorras $${formatUsd(pk.savingsUsd)} USD</div>
+          <div style="font-size:12px;color:#059669;font-weight:700;">-${pk.discountPct}% · Ahorras $${formatUsd(pk.savingsUsd)}</div>
         </div>
         <div style="text-align:right;font-variant-numeric:tabular-nums;">
-          <strong style="font-size:18px;">$${formatUsd(totalUsd)} USD</strong>
-          <div style="font-size:12px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
+          <strong style="font-size:18px;">$${formatUsd(totalUsd)}</strong>
+          <div style="font-size:11.5px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
         </div>`;
       $('#checkout-free-callout').hidden = true;
       $('#checkout-credits-callout').hidden = true;
@@ -606,24 +974,32 @@
       const totalBs = formatBs(totalUsd * rate);
       const recipient = $('#chk-recipient').value.trim().replace(/^@+/, '');
 
+      const destText =
+        state.checkoutDeliveryMode === 'keep_inventory'
+          ? 'Se guarda en tu Inventario'
+          : state.checkoutDeliveryMode === 'self_heart'
+          ? 'Directo a tu propio corazón'
+          : `Para @${escapeHtml(recipient)}`;
+
       $('#checkout-summary-card').innerHTML = `
         <div class="gift-svg-box">${ICONS.gift(gift.slug)}</div>
         <div style="flex:1;">
           <strong>${qty} × ${escapeHtml(gift.name)}</strong>
-          <div style="font-size:12.5px;color:var(--ink-muted);">Para <strong>@${escapeHtml(recipient)}</strong></div>
+          <div style="font-size:12px;color:var(--ink-muted);">${destText}</div>
         </div>
         <div style="text-align:right;font-variant-numeric:tabular-nums;">
-          <strong style="font-size:18px;">$${formatUsd(totalUsd)} USD</strong>
-          <div style="font-size:12px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
+          <strong style="font-size:18px;">$${formatUsd(totalUsd)}</strong>
+          <div style="font-size:11.5px;color:var(--ink-subtle);">Bs. ${totalBs}</div>
         </div>`;
 
+      const isOther = state.checkoutDeliveryMode === 'send_other';
       const isSelf = state.me && state.me.alias === recipient.toLowerCase();
-      $('#checkout-free-callout').hidden = !(state.me?.verified && state.me?.freeGiftAvailable && !isSelf);
+      $('#checkout-free-callout').hidden = !(isOther && state.me?.verified && state.me?.freeGiftAvailable && !isSelf);
       const credits = Number(state.me?.giftCredits || 0);
       const creditsBox = $('#checkout-credits-callout');
-      if (state.me && credits >= qty) {
+      if (isOther && state.me && credits >= qty) {
         creditsBox.hidden = false;
-        $('#credits-callout-title').textContent = `Tienes ${credits} obsequios en saldo (usarás ${qty})`;
+        $('#credits-callout-title').textContent = `Tienes ${credits} en saldo (usarás ${qty})`;
       } else {
         creditsBox.hidden = true;
       }
@@ -634,37 +1010,35 @@
     const pm = state.settings?.pagoMovil || {};
     const pmPhoneRaw = String(pm.phone || '0414-251-3869').replace(/\D/g, '');
     const pmIdRaw = String(pm.documentId || 'V-17440055').replace(/[^0-9]/g, '');
-    const pmCopyAll = `Pago Móvil Lati2 | ${pm.bank || 'Banco de Venezuela (0102)'} | Tel: ${pmPhoneRaw} | CI: ${pm.documentId || 'V-17440055'} | Monto: Bs. ${totalBsFormatted}`;
+    const pmCopyAll = `${pm.bank || 'Banco de Venezuela (0102)'} | ${pmPhoneRaw} | ${pm.documentId || 'V-17440055'} | Bs. ${totalBsFormatted}`;
 
     $('#pm-details-box').innerHTML = `
-      <div class="detail-line"><span>Comercio</span><strong>${escapeHtml(pm.holder || 'Lati2 Pagos Verificados')}</strong></div>
-      <div class="detail-line"><span>Monto exacto (BCV ${formatBs(rate)})</span><strong>Bs. ${totalBsFormatted}</strong></div>
+      <div class="detail-line"><span>Monto exacto</span><strong>Bs. ${totalBsFormatted}</strong></div>
       <div class="detail-line"><span>Banco</span><span>${escapeHtml(pm.bank)}</span></div>
       <div class="detail-line"><span>Teléfono</span><span><code>${escapeHtml(pm.phone)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmPhoneRaw)}">Copiar</button></span></div>
       <div class="detail-line"><span>Cédula</span><span><code>${escapeHtml(pm.documentId)}</code> <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmIdRaw)}">Copiar</button></span></div>
-      <div style="padding-top:4px;border-top:1px dashed rgba(28,25,38,0.12);text-align:right;">
-        <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmCopyAll)}">Copiar todos los datos</button>
+      <div style="padding-top:4px;border-top:1px dashed rgba(28,25,38,0.1);display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;color:var(--ink-subtle);">Tasa BCV ${formatBs(rate)}</span>
+        <button type="button" class="link-btn" data-copy-val="${escapeHtml(pmCopyAll)}">Copiar todo</button>
       </div>`;
 
     const net = $('#binance-network').value;
     const bin = state.settings?.binance || {};
-    const addrLabel = net === 'BEP20' ? 'Dirección BEP-20' : 'Dirección TRC-20';
     const addrVal = net === 'BEP20' ? bin.bep20Address : bin.trc20Address;
     $('#binance-details-box').innerHTML = `
       <div class="binance-qr-row">
-        <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="94" height="94">
+        <img src="/api/qr-wallet?network=${encodeURIComponent(net)}" alt="QR Wallet USDT ${escapeHtml(net)}" class="binance-qr-img" width="84" height="84">
         <div class="binance-qr-meta">
-          <div class="detail-line"><span>Enviar exacto</span><strong>${totalUsdStr} USDT</strong></div>
-          <div style="font-size:11px;color:var(--ink-muted);margin-top:2px;">${addrLabel}</div>
-          <code style="display:block;margin:3px 0 5px;">${escapeHtml(addrVal)}</code>
-          <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar dirección ${escapeHtml(net)}</button>
+          <div class="detail-line"><span>Total</span><strong>${totalUsdStr} USDT</strong></div>
+          <code style="display:block;margin:4px 0 5px;">${escapeHtml(addrVal)}</code>
+          <button type="button" class="link-btn" data-copy-val="${escapeHtml(addrVal)}">Copiar wallet ${escapeHtml(net)}</button>
         </div>
       </div>`;
 
     const stripeLive = Boolean(state.settings?.stripeEnabled);
     const stripePill = $('#stripe-mode-pill');
     const cardManual = $('#card-manual-fields');
-    if (stripePill) stripePill.textContent = stripeLive ? 'Stripe Live Activo' : 'Modo prueba · PCI';
+    if (stripePill) stripePill.textContent = stripeLive ? 'Stripe Live' : 'Pago único';
     if (cardManual) cardManual.hidden = stripeLive;
 
     $('#panel-pago-movil').hidden = state.checkoutMethod !== 'pago_movil';
@@ -674,12 +1048,12 @@
 
     $('#btn-submit-checkout').textContent =
       state.checkoutMethod === 'pago_movil'
-        ? `Verificar Pago Móvil (Bs. ${totalBsFormatted})`
+        ? `Confirmar Pago Móvil · Bs. ${totalBsFormatted}`
         : state.checkoutMethod === 'binance_usdt'
-        ? `Verificar en Blockchain (${totalUsdStr} USDT)`
+        ? `Confirmar USDT · ${totalUsdStr} USDT`
         : stripeLive
-        ? `Ir a Stripe Seguro ($${formatUsd(totalUsd)} USD)`
-        : `Pagar $${formatUsd(totalUsd)} USD (Pago único)`;
+        ? `Pagar con Tarjeta · $${formatUsd(totalUsd)}`
+        : `Confirmar Tarjeta · $${formatUsd(totalUsd)}`;
   }
 
   function openAuthDialog(mode = 'register', demoCode = '') {
@@ -835,26 +1209,73 @@
     ctx.fillText('Escanea el QR o toca el enlace del Estado', W / 2, 912);
   }
 
-  async function openOutboxDialog() {
+  function setNotifTab(tabName) {
+    const isEmails = tabName === 'emails';
+    const actPane = $('#notif-pane-activity');
+    const emPane = $('#notif-pane-emails');
+    if (actPane) actPane.hidden = isEmails;
+    if (emPane) emPane.hidden = !isEmails;
+    $$('[data-notif-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.notifTab === (isEmails ? 'emails' : 'activity')));
+  }
+
+  async function openOutboxDialog(defaultTab = 'activity') {
     openDialog('dialog-outbox');
+    syncPushCardStatus();
+    setNotifTab(defaultTab);
     $('#outbox-from-label').textContent = state.settings?.mailFromAddress || 'notificaciones@lati2.app';
+
+    const actList = $('#notif-pane-activity');
+    if (actList) {
+      if (!state.me) {
+        actList.innerHTML = '<p class="muted-copy" style="padding:10px 2px;">Inicia sesión para recibir notificaciones de nuevos seguidores, regalos, likes y comentarios.</p>';
+      } else {
+        actList.innerHTML = '<p class="muted-copy">Cargando actividad...</p>';
+        try {
+          const res = await api('/api/notifications');
+          updateNotificationBadge(res.unreadCount || 0);
+          const items = res.items || [];
+          actList.innerHTML = items.length
+            ? items
+                .map(
+                  (n) => `
+                  <article class="notif-item ${n.is_read ? '' : 'is-unread'}" ${n.actor_alias ? `data-notif-goto="${escapeHtml(n.actor_alias)}"` : ''}>
+                    ${n.is_read ? '' : '<span class="notif-dot-unread" aria-hidden="true"></span>'}
+                    <div class="notif-item-body">
+                      <strong>${escapeHtml(n.title)}</strong>
+                      ${n.body ? `<p>${escapeHtml(n.body)}</p>` : ''}
+                      <small>${escapeHtml(n.created_at || '')}</small>
+                    </div>
+                  </article>`
+                )
+                .join('')
+            : '<p class="muted-copy" style="padding:10px 2px;">Aún no tienes notificaciones. Comparte tu corazón para empezar a recibir seguidores y regalos.</p>';
+        } catch (err) {
+          actList.innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`;
+        }
+      }
+    }
+
     const list = $('#outbox-list');
-    list.innerHTML = '<p class="muted-copy">Cargando...</p>';
-    try {
-      const { emails } = await api('/api/emails/outbox');
-      list.innerHTML = emails.length
-        ? emails
-            .map(
-              (m) => `
-              <article class="email-item">
-                <div class="email-meta"><strong>De:</strong> ${escapeHtml(m.from_address)}${m.to_address ? ` · <strong>Para:</strong> ${escapeHtml(m.to_address)}` : ''}</div>
-                <div class="email-subject">${escapeHtml(m.subject)}</div>
-                <div class="email-preview">${escapeHtml(m.text_body)}</div>
-              </article>`
-            )
-            .join('')
-        : '<p class="muted-copy">Sin correos todavía.</p>';
-    } catch (err) { list.innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`; }
+    if (list) {
+      list.innerHTML = '<p class="muted-copy">Cargando...</p>';
+      try {
+        const { emails } = await api('/api/emails/outbox');
+        list.innerHTML = emails.length
+          ? emails
+              .map(
+                (m) => `
+                <article class="email-item">
+                  <div class="email-meta"><strong>De:</strong> ${escapeHtml(m.from_address)}${m.to_address ? ` · <strong>Para:</strong> ${escapeHtml(m.to_address)}` : ''}</div>
+                  <div class="email-subject">${escapeHtml(m.subject)}</div>
+                  <div class="email-preview">${escapeHtml(m.text_body)}</div>
+                </article>`
+              )
+              .join('')
+          : '<p class="muted-copy">Sin correos todavía.</p>';
+      } catch (err) {
+        list.innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`;
+      }
+    }
   }
 
   async function loadAdminOverview() {
@@ -944,8 +1365,10 @@
     try {
       const { profile } = await api(`/api/profiles/${encodeURIComponent(alias)}`);
       state.featured = profile;
+      state.photoMeta = {};
       renderHeartProfile();
       renderSpotlightChips();
+      fetchPhotoMetaForFeatured();
       if (switchToHeart) {
         state.viewingExplicitProfile = true;
         setActiveView('heart', { forceHeart: true });
@@ -964,10 +1387,10 @@
     } catch (err) { showToast(err.message); }
   }
 
-  async function bootstrap() {
-    const pathMatch = window.location.pathname.match(/^\/u\/([^/]+)/i);
+  async function bootstrap({ forceOwnProfile = false } = {}) {
+    const pathMatch = !forceOwnProfile ? window.location.pathname.match(/^\/u\/([^/]+)/i) : null;
     const aliasParam = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
-    const isDescargarPath = /^\/descargar\/?$/i.test(window.location.pathname);
+    const isDescargarPath = !forceOwnProfile && /^\/descargar\/?$/i.test(window.location.pathname);
     const urlParams = new URLSearchParams(window.location.search);
     const autoGift = urlParams.get('regalar') === '1';
     const qs = aliasParam ? `?alias=${encodeURIComponent(aliasParam)}` : '';
@@ -980,7 +1403,16 @@
     state.stats = data.stats;
     state.gifts = data.gifts;
     state.me = data.me;
-    state.featured = data.featuredProfile;
+    state.inventory = data.inventory || [];
+    state.inventoryTotal = Number(data.inventoryTotal || 0);
+    updateNotificationBadge(data.unreadNotifications || 0);
+
+    // ALWAYS ensure a logged-in user without an explicit /u/:alias link lands directly on THEIR OWN profile!
+    if (state.me && !aliasParam) {
+      state.featured = data.featuredProfile?.alias === state.me.alias ? data.featuredProfile : state.me;
+    } else {
+      state.featured = data.featuredProfile;
+    }
 
     const brandEl = $('#brand-name-text');
     if (brandEl) brandEl.textContent = 'Top Latidos';
@@ -995,13 +1427,10 @@
 
     renderAuthChrome();
     renderHeartProfile();
+    fetchPhotoMetaForFeatured();
     renderSpotlightChips();
     renderPackagesAndStore();
 
-    // Decide initial screen right after the 2s Mascot Startup Intro:
-    // 1. Shared /u/:alias deep-link -> target person's heart profile directly
-    // 2. /descargar OR guest (not logged in) -> Promotional Interactive Landing (#view-landing)
-    // 3. Logged-in user on / -> their own heart profile
     if (aliasParam) {
       state.viewingExplicitProfile = true;
       setActiveView('heart', { forceHeart: true });
@@ -1013,7 +1442,6 @@
       setActiveView('heart', { forceHeart: true });
     }
 
-    // Direct Gift Deep-Link: when arriving from shared WhatsApp Status / RRSS card (?regalar=1), open Gift Modal straight for that profile!
     if (autoGift && state.featured) {
       setTimeout(() => {
         openCheckoutForGift(state.gifts[0], state.featured.alias);
@@ -1022,12 +1450,173 @@
   }
 
   function bindEvents() {
+    // Clicking the brand logo in header always returns logged-in user cleanly to their own profile (or landing for guests)
+    $('#nav-brand')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      window.Lati2Sound?.tap();
+      if (state.me) {
+        if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+        loadProfileByAlias(state.me.alias, true);
+      } else {
+        state.viewingExplicitProfile = false;
+        setActiveView('landing');
+      }
+    });
+
+    $('#btn-back-to-my-profile')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (state.me) {
+        if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+        loadProfileByAlias(state.me.alias, true);
+      }
+    });
+
+    $('#btn-gallery-upload-inline')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (!state.me) { openAuthDialog('register'); return; }
+      $('#input-gallery-file').click();
+    });
+
+    // Interactive Photo Viewer: Like ❤️ toggle & Comment 💬 post
+    $('#pv-like-btn')?.addEventListener('click', async () => {
+      if (!state.activePhoto) return;
+      if (!state.me) {
+        showToast('Inicia sesión o regístrate gratis para dar Me gusta a las fotos.');
+        openAuthDialog('register');
+        return;
+      }
+      window.Lati2Sound?.tap();
+      try {
+        const res = await api('/api/photos/like', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            alias: state.activePhoto.ownerAlias,
+            photoUrl: state.activePhoto.photoUrl,
+          }),
+        });
+        if (res.liked) window.Lati2Sound?.heartbeat();
+        await refreshActivePhotoSocial();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $('#pv-comment-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.activePhoto) return;
+      if (!state.me) {
+        showToast('Inicia sesión o regístrate gratis para comentar fotos.');
+        openAuthDialog('register');
+        return;
+      }
+      const input = $('#pv-comment-input');
+      const content = input.value.trim();
+      if (!content) return;
+      try {
+        await api('/api/photos/comment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            alias: state.activePhoto.ownerAlias,
+            photoUrl: state.activePhoto.photoUrl,
+            content,
+          }),
+        });
+        input.value = '';
+        window.Lati2Sound?.success();
+        await refreshActivePhotoSocial();
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    });
+
+    // Notifications Center: Enable Push Alerts + Mark All Read
+    $('#btn-enable-push-notifs')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (typeof Notification === 'undefined') {
+        showToast('Instala la app en tu inicio para activar alertas.');
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        syncPushCardStatus();
+        if (perm === 'granted') {
+          window.Lati2Sound?.success();
+          showToast('¡Notificaciones activadas en tu celular!');
+          fireDeviceNotification('Lati2 · Alertas activas', 'Te avisaremos cuando alguien te siga, comente o envíe un regalo.');
+        } else {
+          showToast('Permiso de notificaciones no concedido.');
+        }
+      } catch {
+        showToast('Activa las notificaciones desde los ajustes de tu navegador.');
+      }
+    });
+
+    $('#btn-mark-notifs-read')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (!state.me) return;
+      try {
+        await api('/api/notifications/read-all', { method: 'POST' });
+        updateNotificationBadge(0);
+        $$('.notif-item.is-unread').forEach((el) => {
+          el.classList.remove('is-unread');
+          el.querySelector('.notif-dot-unread')?.remove();
+        });
+        showToast('Notificaciones marcadas como leídas.');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
     document.addEventListener('click', (e) => {
       const navBtn = e.target.closest('[data-view]');
-      if (navBtn) { setActiveView(navBtn.dataset.view); return; }
+      if (navBtn) {
+        const target = navBtn.dataset.view;
+        // CRITICAL FIX: tapping "Inicio" when logged in ALWAYS returns to YOUR OWN profile (never stuck on someone else!)
+        if (target === 'heart' && state.me) {
+          if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+          loadProfileByAlias(state.me.alias, true);
+          return;
+        }
+        setActiveView(target);
+        return;
+      }
 
       const closeBtn = e.target.closest('[data-close-dialog]');
       if (closeBtn) { closeDialog(closeBtn.dataset.closeDialog); return; }
+
+      const notifTabBtn = e.target.closest('[data-notif-tab]');
+      if (notifTabBtn) { setNotifTab(notifTabBtn.dataset.notifTab); return; }
+
+      const notifGoto = e.target.closest('[data-notif-goto]');
+      if (notifGoto) {
+        closeDialog('dialog-outbox');
+        loadProfileByAlias(notifGoto.dataset.notifGoto, true);
+        return;
+      }
+
+      const delivBtn = e.target.closest('[data-delivery-mode]');
+      if (delivBtn) {
+        window.Lati2Sound?.tap();
+        setCheckoutDeliveryMode(delivBtn.dataset.deliveryMode);
+        return;
+      }
+
+      const invSelfBtn = e.target.closest('[data-inv-use-self]');
+      if (invSelfBtn) {
+        window.Lati2Sound?.tap();
+        useInventoryGift(invSelfBtn.dataset.invUseSelf, 'self');
+        return;
+      }
+
+      const invOtherBtn = e.target.closest('[data-inv-use-other]');
+      if (invOtherBtn) {
+        window.Lati2Sound?.tap();
+        useInventoryGift(invOtherBtn.dataset.invUseOther, 'other');
+        return;
+      }
 
       const spotBtn = e.target.closest('[data-load-alias]');
       if (spotBtn) { loadProfileByAlias(spotBtn.dataset.loadAlias, false); return; }
@@ -1078,11 +1667,10 @@
         return;
       }
 
-      const lbImg = e.target.closest('[data-lightbox-src]');
-      if (lbImg) {
-        $('#lightbox-img').src = lbImg.dataset.lightboxSrc;
-        $('#lightbox-caption').textContent = lbImg.dataset.lightboxTitle || 'Foto';
-        openDialog('dialog-lightbox');
+      const pvImg = e.target.closest('[data-photo-viewer-src]');
+      if (pvImg) {
+        window.Lati2Sound?.tap();
+        openPhotoViewer(pvImg.dataset.photoViewerAlias, pvImg.dataset.photoViewerSrc, pvImg.dataset.photoViewerName);
         return;
       }
 
@@ -1148,11 +1736,11 @@
     $('#btn-header-auth').addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? setActiveView('profile') : openAuthDialog('register'); });
     $('#btn-header-credits').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
     $('#btn-hero-join')?.addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register'); });
-    $('#btn-hero-packages').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
+    $('#btn-hero-packages').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
     $('#btn-see-store-home')?.addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
     $('#btn-profile-buy-pack').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
-    $('#btn-open-outbox').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog(); });
-    $('#btn-open-outbox-profile').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog(); });
+    $('#btn-open-outbox').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog('activity'); });
+    $('#btn-open-outbox-profile').addEventListener('click', () => { window.Lati2Sound?.tap(); openOutboxDialog('emails'); });
 
     $('#btn-quick-avatar').addEventListener('click', () => {
       window.Lati2Sound?.tap();
@@ -1163,7 +1751,7 @@
       }
       if (state.featured?.alias !== state.me.alias) {
         loadProfileByAlias(state.me.alias, true);
-        showToast('Mostrando tu corazón. Toca de nuevo la cámara para subir tu foto.');
+        showToast('Mostrando tu perfil. Toca de nuevo la cámara para subir tu foto.');
         return;
       }
       $('#input-avatar-file').click();
@@ -1193,16 +1781,39 @@
       try {
         const res = await api('/api/profile/gallery', { method: 'POST', body: fd });
         state.me = res.user;
-        if (state.featured?.alias === state.me.alias) { state.featured.gallery = res.gallery; renderHeartProfile(); }
+        if (state.featured?.alias === state.me.alias) {
+          state.featured.gallery = res.gallery;
+          renderHeartProfile();
+          fetchPhotoMetaForFeatured();
+        }
         renderAuthChrome();
         window.Lati2Sound?.success();
         showToast(`Foto agregada (${res.gallery.length}/4).`);
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
-    $('#btn-send-gift-hero').addEventListener('click', () => { window.Lati2Sound?.tap(); openCheckoutForGift(state.gifts[0], state.featured?.alias); });
+    $('#btn-send-gift-hero').addEventListener('click', (e) => {
+      window.Lati2Sound?.tap();
+      const ownAction = e.currentTarget.dataset.ownAction;
+      if (ownAction === 'inventory') {
+        setActiveView('store');
+        setStoreTab('inventory');
+        return;
+      }
+      if (ownAction === 'store') {
+        setActiveView('store');
+        setStoreTab('gifts');
+        return;
+      }
+      openCheckoutForGift(state.gifts[0], state.featured?.alias);
+    });
 
-    $('#btn-follow-owner').addEventListener('click', async () => {
+    $('#btn-follow-owner').addEventListener('click', async (e) => {
+      if (e.currentTarget.dataset.ownAction === 'edit') {
+        window.Lati2Sound?.tap();
+        setActiveView('profile');
+        return;
+      }
       if (!state.me) { openAuthDialog('register'); return; }
       if (!state.featured) return;
       try {
@@ -1267,6 +1878,9 @@
     $('#btn-logout').addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST' });
       state.me = null;
+      state.inventory = [];
+      state.inventoryTotal = 0;
+      updateNotificationBadge(0);
       await bootstrap();
       showToast('Sesión cerrada.');
     });
@@ -1286,6 +1900,7 @@
       } catch (err) { $('#reg-feedback').textContent = err.message; }
     });
 
+    // CRITICAL FIX: Confirming registration lands cleanly on YOUR OWN profile right away!
     $('#form-confirm-code').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('#confirm-feedback').textContent = '';
@@ -1293,12 +1908,14 @@
         const res = await api('/api/auth/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('#confirm-code-input').value.trim() }) });
         state.me = res.user;
         closeDialog('dialog-auth');
-        renderAuthChrome();
-        renderHeartProfile();
-        showToast('Cuenta confirmada. Ya tienes tu 1er regalo gratis.');
+        if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+        await bootstrap({ forceOwnProfile: true });
+        await loadProfileByAlias(state.me.alias, true);
+        showToast('¡Cuenta confirmada! Bienvenido a tu perfil Lati2 (+1 regalo gratis).');
       } catch (err) { $('#confirm-feedback').textContent = err.message; }
     });
 
+    // CRITICAL FIX: Logging in ALWAYS lands cleanly on YOUR OWN profile (never stuck on someone else!)
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
       $('#login-feedback').textContent = '';
@@ -1307,7 +1924,9 @@
         const res = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         state.me = res.user;
         closeDialog('dialog-auth');
-        await bootstrap();
+        if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+        await bootstrap({ forceOwnProfile: true });
+        await loadProfileByAlias(state.me.alias, true);
         if (state.me.isAdmin) loadAdminOverview();
         showToast(`Bienvenido, @${state.me.alias}`);
       } catch (err) { $('#login-feedback').textContent = err.message; }
@@ -1384,6 +2003,17 @@
       e.preventDefault();
       $('#checkout-feedback').textContent = '';
 
+      if (
+        state.checkoutMode === 'gift' &&
+        (state.checkoutDeliveryMode === 'keep_inventory' || state.checkoutDeliveryMode === 'self_heart') &&
+        !state.me
+      ) {
+        showToast('Inicia sesión para guardar regalos en tu inventario o enviarlos a tu propio corazón.');
+        closeDialog('dialog-checkout');
+        openAuthDialog('register');
+        return;
+      }
+
       const fd = new FormData();
       fd.append('method', state.checkoutMethod);
       fd.append('instantSandbox', String($('#chk-instant-sandbox').checked));
@@ -1404,6 +2034,7 @@
                 ? { mode: 'package', packageSlug: state.checkoutPackage.slug }
                 : {
                     mode: 'gift',
+                    deliveryMode: state.checkoutDeliveryMode,
                     recipientAlias: $('#chk-recipient').value.trim(),
                     giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
                     quantity: Number($('#chk-qty').value || 1),
@@ -1451,6 +2082,7 @@
               : `Orden ${res.orderCode} registrada: ${res.agentVerdict?.reasoning || 'en verificación IA'}`
           );
         } else {
+          fd.append('deliveryMode', state.checkoutDeliveryMode);
           fd.append('recipientAlias', $('#chk-recipient').value.trim());
           fd.append('giftSlug', state.checkoutGift?.slug || 'rosa-eterna');
           fd.append('quantity', $('#chk-qty').value);
@@ -1461,7 +2093,24 @@
           const res = await api('/api/payments/checkout', { method: 'POST', body: fd });
           clearSensitiveCardInputs();
           closeDialog('dialog-checkout');
-          if (res.status === 'approved' && res.credited) {
+
+          if (res.status === 'approved' && res.deliveryMode === 'keep_inventory') {
+            if (Array.isArray(res.inventory)) {
+              state.inventory = res.inventory;
+              state.inventoryTotal = Number(res.inventoryTotal || 0);
+            } else {
+              await refreshInventory();
+            }
+            renderInventoryPane();
+            renderHeartProfile();
+            setActiveView('store');
+            setStoreTab('inventory');
+            api('/api/notifications')
+              .then((n) => updateNotificationBadge(n.unreadCount || 0))
+              .catch(() => {});
+            window.Lati2Sound?.success();
+            showToast('¡Obsequio guardado en tu Inventario! Úsalo en ti o envíalo cuando quieras.');
+          } else if (res.status === 'approved' && res.credited) {
             await loadProfileByAlias(res.credited.recipient.alias, true);
             triggerHeartCelebration();
             if (res.credited.justEnteredRanking) window.Lati2Sound?.rankUp();
@@ -1588,16 +2237,20 @@
   }
 
   function setStoreTab(tabName) {
-    const isPackages = tabName === 'packages';
+    const valid = ['gifts', 'packages', 'inventory'].includes(tabName) ? tabName : 'gifts';
+    state.storeTab = valid;
     const giftsPane = $('#store-pane-gifts');
     const packsPane = $('#store-pane-packages');
-    if (giftsPane) giftsPane.hidden = isPackages;
-    if (packsPane) packsPane.hidden = !isPackages;
+    const invPane = $('#store-pane-inventory');
+    if (giftsPane) giftsPane.hidden = valid !== 'gifts';
+    if (packsPane) packsPane.hidden = valid !== 'packages';
+    if (invPane) invPane.hidden = valid !== 'inventory';
     $$('[data-store-tab]').forEach((btn) => {
-      const active = btn.dataset.storeTab === (isPackages ? 'packages' : 'gifts');
+      const active = btn.dataset.storeTab === valid;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
     });
+    if (valid === 'inventory' && state.me) refreshInventory().catch(() => {});
   }
 
   // =========================================================================
@@ -2084,6 +2737,35 @@
         if (pill) pill.textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
       }
       scheduleRankingRefresh();
+    });
+
+    es.addEventListener('user_notification', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (state.me && Number(data.userId) === Number(state.me.id)) {
+          updateNotificationBadge(data.unreadCount);
+          window.Lati2Sound?.success?.();
+          showToast(data.body ? `${data.title}: ${data.body}` : data.title);
+          fireDeviceNotification(data.title || 'Lati2', data.body || '');
+        }
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('photo_activity', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        const alias = data.alias || data.ownerAlias;
+        if (state.featured && state.featured.alias === alias) {
+          fetchPhotoMetaForFeatured();
+        }
+        if (
+          $('#dialog-lightbox')?.open &&
+          state.activePhoto?.ownerAlias === alias &&
+          state.activePhoto?.photoUrl === data.photoUrl
+        ) {
+          refreshActivePhotoSocial();
+        }
+      } catch { /* ok */ }
     });
   }
 

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v10 Real-Time Auto-Update + Top Latidos Global) */
-const CACHE_NAME = 'lati2-v10-realtime';
+/* Lati2 — Service Worker (v11 Social Profile + Push Notifications + App Badge) */
+const CACHE_NAME = 'lati2-v11-social';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
@@ -26,6 +26,19 @@ self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('/');
+      return undefined;
+    })
+  );
 });
 
 self.addEventListener('fetch', (event) => {

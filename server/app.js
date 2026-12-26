@@ -259,6 +259,19 @@ async function creditGiftsToRecipient({
     quantity: qty,
   });
 
+  if (!senderUser || senderUser.id !== recipientId) {
+    createUserNotification({
+      userId: recipientId,
+      type: 'gift',
+      actorAlias: senderAlias,
+      actorName: displaySender,
+      title: justEnteredRanking
+        ? `🏆 ¡Entraste al Top Latidos (#${sanitized.rankPosition})!`
+        : `${gift.emoji} Nuevo regalo recibido`,
+      body: `${displaySender} te envió ${qty > 1 ? `${qty}× ` : ''}${gift.name}${message ? `: "${message.slice(0, 80)}"` : ''}`,
+    });
+  }
+
   return { recipient: sanitized, justEnteredRanking };
 }
 
@@ -266,6 +279,51 @@ async function creditGiftsToRecipient({
 app.get('/api/live/stream', (req, res) => {
   attachSseClient(req, res);
 });
+
+function createUserNotification({ userId, type, actorAlias = '', actorName = '', title, body }) {
+  if (!userId) return null;
+  const res = db
+    .prepare(
+      `INSERT INTO notifications (user_id, type, actor_alias, actor_name, title, body)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(userId, type, actorAlias, actorName, title, body);
+  const unreadCount = db
+    .prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0')
+    .get(userId).c;
+  const notif = db.prepare('SELECT * FROM notifications WHERE id = ?').get(Number(res.lastInsertRowid));
+  broadcast('user_notification', {
+    targetUserId: userId,
+    unreadCount,
+    notification: notif,
+  });
+  return { notification: notif, unreadCount };
+}
+
+function getUserInventory(userId) {
+  if (!userId) return [];
+  return db
+    .prepare(
+      `SELECT inv.gift_slug AS slug, inv.quantity, g.name, g.emoji, g.category, g.price_usd, g.accent, g.description
+       FROM user_gift_inventory inv
+       JOIN gifts_catalog g ON g.slug = inv.gift_slug
+       WHERE inv.user_id = ? AND inv.quantity > 0
+       ORDER BY g.price_usd ASC`
+    )
+    .all(userId);
+}
+
+function addGiftToInventory(userId, giftSlug, quantity) {
+  const qty = Math.max(1, Number(quantity || 1));
+  db.prepare(
+    `INSERT INTO user_gift_inventory (user_id, gift_slug, quantity, updated_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(user_id, gift_slug) DO UPDATE SET
+       quantity = quantity + excluded.quantity,
+       updated_at = datetime('now')`
+  ).run(userId, giftSlug, qty);
+  return getUserInventory(userId);
+}
 
 // ---------- BOOTSTRAP & CATALOG ----------
 app.get('/api/health', (_req, res) => {
@@ -283,7 +341,7 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/bootstrap', (req, res) => {
   const settings = getAllSettings();
-  const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY rowid ASC').all();
+  const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY price_usd ASC, rowid ASC').all();
   const stats = {
     totalUsers: db.prepare('SELECT COUNT(*) AS c FROM users').get().c,
     rankedUsers: db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_ranked = 1').get().c,
@@ -306,6 +364,12 @@ app.get('/api/bootstrap', (req, res) => {
       db.prepare('SELECT * FROM users WHERE alias = ?').get('sofia_bqto') ||
       db.prepare('SELECT * FROM users ORDER BY gifts_received DESC LIMIT 1').get();
   }
+
+  const inventory = req.user ? getUserInventory(req.user.id) : [];
+  const inventoryTotal = inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const unreadNotifications = req.user
+    ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
+    : 0;
 
   res.json({
     brand: {
@@ -339,6 +403,9 @@ app.get('/api/bootstrap', (req, res) => {
     stats,
     gifts,
     me: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null,
+    inventory,
+    inventoryTotal,
+    unreadNotifications,
     featuredProfile: featuredRow ? buildProfilePayload(featuredRow, req.user) : null,
   });
 });
@@ -683,11 +750,234 @@ app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
   }
 
   const refreshed = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id);
+  if (following) {
+    createUserNotification({
+      userId: target.id,
+      type: 'follow',
+      actorAlias: req.user.alias,
+      actorName: req.user.display_name,
+      title: 'Nuevo seguidor en Lati2',
+      body: `${req.user.display_name} (@${req.user.alias}) comenzó a seguirte.`,
+    });
+  }
   broadcast('follow_updated', {
     alias: refreshed.alias,
     followersCount: refreshed.followers_count,
   });
   res.json({ following, followersCount: refreshed.followers_count });
+});
+
+// ---------- USER GIFT INVENTORY (KEEP FOR SELF OR SEND LATER) ----------
+app.get('/api/inventory', requireAuth, (req, res) => {
+  const items = getUserInventory(req.user.id);
+  const total = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+  res.json({ items, total });
+});
+
+app.post('/api/inventory/use', requireAuth, async (req, res) => {
+  try {
+    const giftSlug = String(req.body.giftSlug || '').trim();
+    const targetMode = req.body.targetMode === 'self' ? 'self' : 'other';
+    const quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
+    const message = String(req.body.message || '').trim().slice(0, 180);
+    const isAnonymous = Boolean(req.body.isAnonymous);
+
+    const invRow = db
+      .prepare('SELECT * FROM user_gift_inventory WHERE user_id = ? AND gift_slug = ?')
+      .get(req.user.id, giftSlug);
+    if (!invRow || invRow.quantity < quantity) {
+      return res.status(400).json({ error: 'No tienes suficientes unidades de este obsequio en tu inventario.' });
+    }
+
+    const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(giftSlug);
+    if (!gift) return res.status(404).json({ error: 'Obsequio no encontrado.' });
+
+    let recipient = req.user;
+    if (targetMode === 'other') {
+      const targetAlias = normalizeAlias(req.body.recipientAlias);
+      recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(targetAlias);
+      if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+    }
+
+    db.prepare(
+      "UPDATE user_gift_inventory SET quantity = MAX(0, quantity - ?), updated_at = datetime('now') WHERE user_id = ? AND gift_slug = ?"
+    ).run(quantity, req.user.id, giftSlug);
+
+    const credited = await creditGiftsToRecipient({
+      senderUser: req.user,
+      senderName: targetMode === 'self' ? req.user.display_name : req.user.display_name,
+      recipientId: recipient.id,
+      gift,
+      quantity,
+      message,
+      isAnonymous: targetMode === 'self' ? false : isAnonymous,
+      isFreeGift: false,
+    });
+
+    const inventory = getUserInventory(req.user.id);
+    const inventoryTotal = inventory.reduce((s, i) => s + Number(i.quantity || 0), 0);
+    const updatedMe = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+
+    res.json({
+      ok: true,
+      targetMode,
+      credited,
+      inventory,
+      inventoryTotal,
+      me: sanitizeUser(updatedMe, { includePrivate: true }),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------- USER NOTIFICATIONS (FOLLOWS, GIFTS, LIKES, COMMENTS) ----------
+app.get('/api/notifications', requireAuth, (req, res) => {
+  const items = db
+    .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40')
+    .all(req.user.id);
+  const unreadCount = db
+    .prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0')
+    .get(req.user.id).c;
+  res.json({ items, unreadCount });
+});
+
+app.post('/api/notifications/read-all', requireAuth, (req, res) => {
+  db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0').run(req.user.id);
+  res.json({ ok: true, unreadCount: 0 });
+});
+
+// ---------- GALLERY PHOTO LIKES & COMMENTS ----------
+app.get('/api/profiles/:alias/photos-meta', (req, res) => {
+  const owner = db.prepare('SELECT id, gallery_json FROM users WHERE alias = ?').get(normalizeAlias(req.params.alias));
+  if (!owner) return res.status(404).json({ error: 'Perfil no encontrado.' });
+  let gallery = [];
+  try { gallery = JSON.parse(owner.gallery_json || '[]'); } catch { gallery = []; }
+
+  const meta = {};
+  for (const url of gallery) {
+    const likeCount = db
+      .prepare('SELECT COUNT(*) AS c FROM photo_likes WHERE owner_user_id = ? AND photo_url = ?')
+      .get(owner.id, url).c;
+    const commentCount = db
+      .prepare('SELECT COUNT(*) AS c FROM photo_comments WHERE owner_user_id = ? AND photo_url = ?')
+      .get(owner.id, url).c;
+    const likedByMe = req.user
+      ? Boolean(
+          db
+            .prepare('SELECT 1 FROM photo_likes WHERE owner_user_id = ? AND photo_url = ? AND liker_user_id = ?')
+            .get(owner.id, url, req.user.id)
+        )
+      : false;
+    meta[url] = { likeCount, commentCount, likedByMe };
+  }
+  res.json({ meta });
+});
+
+app.get('/api/photos/comments', (req, res) => {
+  const owner = db.prepare('SELECT id, alias, display_name, avatar_url FROM users WHERE alias = ?').get(normalizeAlias(req.query.alias));
+  const photoUrl = String(req.query.photoUrl || '').trim();
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto no especificada.' });
+
+  const likeCount = db
+    .prepare('SELECT COUNT(*) AS c FROM photo_likes WHERE owner_user_id = ? AND photo_url = ?')
+    .get(owner.id, photoUrl).c;
+  const likedByMe = req.user
+    ? Boolean(
+        db
+          .prepare('SELECT 1 FROM photo_likes WHERE owner_user_id = ? AND photo_url = ? AND liker_user_id = ?')
+          .get(owner.id, photoUrl, req.user.id)
+      )
+    : false;
+  const comments = db
+    .prepare(
+      `SELECT id, author_alias AS authorAlias, author_name AS authorName, author_avatar AS authorAvatar, content, created_at AS createdAt
+       FROM photo_comments
+       WHERE owner_user_id = ? AND photo_url = ?
+       ORDER BY id ASC LIMIT 100`
+    )
+    .all(owner.id, photoUrl);
+
+  res.json({ likeCount, likedByMe, comments });
+});
+
+app.post('/api/photos/like', requireAuth, (req, res) => {
+  const owner = db.prepare('SELECT id, alias, display_name FROM users WHERE alias = ?').get(normalizeAlias(req.body.alias));
+  const photoUrl = String(req.body.photoUrl || '').trim();
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+
+  const existing = db
+    .prepare('SELECT id FROM photo_likes WHERE owner_user_id = ? AND photo_url = ? AND liker_user_id = ?')
+    .get(owner.id, photoUrl, req.user.id);
+
+  let liked = false;
+  if (existing) {
+    db.prepare('DELETE FROM photo_likes WHERE id = ?').run(existing.id);
+  } else {
+    db.prepare('INSERT INTO photo_likes (owner_user_id, photo_url, liker_user_id) VALUES (?, ?, ?)').run(
+      owner.id,
+      photoUrl,
+      req.user.id
+    );
+    liked = true;
+    if (owner.id !== req.user.id) {
+      createUserNotification({
+        userId: owner.id,
+        type: 'like',
+        actorAlias: req.user.alias,
+        actorName: req.user.display_name,
+        title: 'Nuevo me gusta en tu foto',
+        body: `A ${req.user.display_name} (@${req.user.alias}) le gustó una foto de tu galería.`,
+      });
+    }
+  }
+
+  const likeCount = db
+    .prepare('SELECT COUNT(*) AS c FROM photo_likes WHERE owner_user_id = ? AND photo_url = ?')
+    .get(owner.id, photoUrl).c;
+
+  broadcast('photo_activity', { alias: owner.alias, photoUrl, likeCount });
+  res.json({ liked, likeCount });
+});
+
+app.post('/api/photos/comment', requireAuth, (req, res) => {
+  const owner = db.prepare('SELECT id, alias, display_name FROM users WHERE alias = ?').get(normalizeAlias(req.body.alias));
+  const photoUrl = String(req.body.photoUrl || '').trim();
+  const content = String(req.body.content || '').trim().slice(0, 260);
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+  if (!content) return res.status(400).json({ error: 'Escribe un comentario antes de enviar.' });
+
+  const ins = db
+    .prepare(
+      `INSERT INTO photo_comments (owner_user_id, photo_url, author_user_id, author_alias, author_name, author_avatar, content)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(owner.id, photoUrl, req.user.id, req.user.alias, req.user.display_name, req.user.avatar_url || '', content);
+
+  const comment = db
+    .prepare(
+      `SELECT id, author_alias AS authorAlias, author_name AS authorName, author_avatar AS authorAvatar, content, created_at AS createdAt
+       FROM photo_comments WHERE id = ?`
+    )
+    .get(Number(ins.lastInsertRowid));
+
+  if (owner.id !== req.user.id) {
+    createUserNotification({
+      userId: owner.id,
+      type: 'comment',
+      actorAlias: req.user.alias,
+      actorName: req.user.display_name,
+      title: 'Nuevo comentario en tu foto',
+      body: `@${req.user.alias}: "${content.slice(0, 80)}"`,
+    });
+  }
+
+  const commentCount = db
+    .prepare('SELECT COUNT(*) AS c FROM photo_comments WHERE owner_user_id = ? AND photo_url = ?')
+    .get(owner.id, photoUrl).c;
+
+  broadcast('photo_activity', { alias: owner.alias, photoUrl, commentCount });
+  res.status(201).json({ comment, commentCount });
 });
 
 // ---------- NATIONAL RANKING (100K+ READY) ----------
@@ -927,9 +1217,13 @@ app.post('/api/packages/checkout', requireAuth, upload.single('receipt'), async 
   }
 });
 
-// ---------- DIRECT GIFT CHECKOUT (ONE-TIME PAYMENT + AI AGENT VERIFIER) ----------
+// ---------- DIRECT GIFT CHECKOUT (ONE-TIME PAYMENT + AI AGENT VERIFIER + DELIVERY CHOICE) ----------
 app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) => {
   try {
+    const rawDelivery = String(req.body.deliveryMode || 'send_other').trim();
+    const deliveryMode = ['send_other', 'keep_inventory', 'self_heart'].includes(rawDelivery)
+      ? rawDelivery
+      : 'send_other';
     const recipientAlias = normalizeAlias(req.body.recipientAlias);
     const giftSlug = String(req.body.giftSlug || '');
     const quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
@@ -946,8 +1240,16 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       return res.status(400).json({ error: 'Selecciona un método de pago válido.' });
     }
 
-    const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(recipientAlias);
-    if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+    let recipient = null;
+    if (deliveryMode === 'keep_inventory' || deliveryMode === 'self_heart') {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Inicia sesión para guardar regalos en tu inventario o enviarlos a tu propio corazón.' });
+      }
+      recipient = req.user;
+    } else {
+      recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(recipientAlias);
+      if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+    }
 
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(giftSlug);
     if (!gift) return res.status(400).json({ error: 'Regalo no encontrado.' });
@@ -973,13 +1275,14 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     const insertPay = db
       .prepare(
         `INSERT INTO payments (
-          order_code, order_type, user_id, payer_email, recipient_user_id, gift_slug, quantity,
+          order_code, order_type, delivery_mode, user_id, payer_email, recipient_user_id, gift_slug, quantity,
           amount_usd, amount_bs, exchange_rate, method, network, reference_code,
           receipt_url, message, is_anonymous, status, verified_at
-        ) VALUES (?, 'gift', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)`
+        ) VALUES (?, 'gift', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)`
       )
       .run(
         orderCode,
+        deliveryMode,
         req.user?.id || null,
         payerEmail,
         recipient.id,
@@ -1012,37 +1315,56 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     const autoApprove = Boolean(agentResult.autoApprove);
     const status = autoApprove ? 'approved' : 'pending';
     let credited = null;
+    let inventoryData = null;
 
     if (autoApprove) {
       db.prepare("UPDATE payments SET status = 'approved', verified_at = datetime('now') WHERE id = ?").run(paymentId);
-      credited = await creditGiftsToRecipient({
-        senderUser: req.user,
-        senderName: senderName || 'Admirador',
-        recipientId: recipient.id,
-        gift,
-        quantity,
-        message,
-        isAnonymous,
-        isFreeGift: false,
-        paymentId,
-      });
+      if (deliveryMode === 'keep_inventory' && req.user) {
+        addGiftToInventory(req.user.id, gift.slug, quantity);
+        inventoryData = getUserInventory(req.user.id);
+        createUserNotification({
+          userId: req.user.id,
+          type: 'inventory',
+          title: `${gift.emoji} Guardado en tu inventario`,
+          body: `${quantity} × ${gift.name} listo para usar en tu corazón o enviarlo cuando quieras.`,
+        });
+      } else {
+        credited = await creditGiftsToRecipient({
+          senderUser: req.user,
+          senderName: deliveryMode === 'self_heart' ? req.user.display_name : senderName || 'Admirador',
+          recipientId: recipient.id,
+          gift,
+          quantity,
+          message: deliveryMode === 'self_heart' ? (message || 'Auto-regalo para mi corazón') : message,
+          isAnonymous: deliveryMode === 'self_heart' ? false : isAnonymous,
+          isFreeGift: false,
+          paymentId,
+        });
+      }
     }
+
+    const destLabel =
+      deliveryMode === 'keep_inventory'
+        ? 'tu Inventario Lati2'
+        : deliveryMode === 'self_heart'
+          ? 'tu propio corazón'
+          : `@${recipient.alias}`;
 
     if (payerEmail) {
       await sendPseudoEmail({
         to: payerEmail,
         subject: autoApprove
-          ? `✅ Recibo #${orderCode} — Tu obsequio llegó a @${recipient.alias}`
+          ? `✅ Recibo #${orderCode} — ${quantity} × ${gift.name} acreditado en ${destLabel}`
           : `⏳ Recibo #${orderCode} en verificación IA`,
         preheader: `${quantity}x ${gift.name} por $${amountUsd.toFixed(2)} USD`,
         bodyHtml: `
           <h2 style="margin:0 0 12px;font-family:sans-serif;color:#E11D48;">Comprobante ${orderCode}</h2>
-          <p><strong>Obsequio:</strong> ${quantity} × ${gift.name} para <strong>@${recipient.alias}</strong></p>
+          <p><strong>Obsequio:</strong> ${quantity} × ${gift.name} → <strong>${destLabel}</strong></p>
           <p><strong>Total:</strong> $${amountUsd.toFixed(2)} USD ${method === 'pago_movil' ? `(Bs. ${amountBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} a tasa BCV ${exchangeRate.toFixed(2)})` : ''}</p>
           <p><strong>Agente Verificador IA:</strong> ${agentResult.reasoning}</p>
           <p style="font-size:12px;color:#66585D;">🔒 Pago único seguro: ningún dato de tarjeta fue guardado.</p>
         `,
-        textBody: `Orden ${orderCode}: ${quantity}x ${gift.name} para @${recipient.alias}. Estado: ${status}. ${agentResult.reasoning}`,
+        textBody: `Orden ${orderCode}: ${quantity}x ${gift.name} → ${destLabel}. Estado: ${status}. ${agentResult.reasoning}`,
       });
     }
 
@@ -1050,6 +1372,7 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       ok: true,
       orderCode,
       status,
+      deliveryMode,
       amountUsd,
       amountBs,
       exchangeRate,
@@ -1057,6 +1380,8 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       paymentStored: false,
       agentVerdict: agentResult,
       credited,
+      inventory: inventoryData?.items || null,
+      inventoryTotal: inventoryData?.total ?? null,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Error procesando el pago.' });
@@ -1108,6 +1433,14 @@ app.post('/api/agent/bank-notification', async (req, res) => {
 
         if (p.order_type === 'package') {
           db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(p.quantity, p.user_id);
+        } else if (p.delivery_mode === 'keep_inventory' && p.user_id) {
+          addGiftToInventory(p.user_id, p.gift_slug, p.quantity);
+          createUserNotification({
+            userId: p.user_id,
+            type: 'inventory',
+            title: '🎁 Obsequio acreditado en tu inventario',
+            body: `Tu pago ${p.order_code} fue verificado. Ya puedes usar o regalar tus ${p.quantity} obsequios.`,
+          });
         } else {
           const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(p.gift_slug);
           const senderUser = p.user_id ? db.prepare('SELECT * FROM users WHERE id = ?').get(p.user_id) : null;
@@ -1205,6 +1538,17 @@ app.post('/api/admin/payments/:id/approve', requireAdmin, async (req, res) => {
     if (payment.order_type === 'package') {
       db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(payment.quantity, payment.user_id);
       return res.json({ ok: true, orderType: 'package', creditsAdded: payment.quantity });
+    }
+
+    if (payment.delivery_mode === 'keep_inventory' && payment.user_id) {
+      addGiftToInventory(payment.user_id, payment.gift_slug, payment.quantity);
+      createUserNotification({
+        userId: payment.user_id,
+        type: 'inventory',
+        title: '🎁 Obsequio acreditado en tu inventario',
+        body: `Tu orden ${payment.order_code} fue aprobada. Ya tienes ${payment.quantity} obsequio(s) listos.`,
+      });
+      return res.json({ ok: true, orderType: 'inventory', quantity: payment.quantity });
     }
 
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(payment.gift_slug);
@@ -1325,6 +1669,8 @@ app.post('/api/stripe/create-session', async (req, res) => {
     }
 
     const mode = req.body.mode === 'package' ? 'package' : 'gift';
+    const rawDelivery = String(req.body.deliveryMode || 'send_other').trim();
+    const deliveryMode = ['send_other', 'keep_inventory', 'self_heart'].includes(rawDelivery) ? rawDelivery : 'send_other';
     const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
     const origin = `${proto}://${req.get('host')}`;
     const exchangeRate = getCurrentBcvInfo().rate;
@@ -1349,13 +1695,22 @@ app.post('/api/stripe/create-session', async (req, res) => {
       quantity = pkg.credits;
       packageSlug = pkg.slug;
     } else {
-      const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
-      if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+      let recipient = null;
+      if (deliveryMode === 'keep_inventory' || deliveryMode === 'self_heart') {
+        if (!req.user) return res.status(401).json({ error: 'Inicia sesión para guardar en tu inventario o enviarte obsequios.' });
+        recipient = req.user;
+      } else {
+        recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
+        if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+      }
       const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
       if (!gift) return res.status(400).json({ error: 'Regalo no encontrado.' });
       quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
       amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
-      productName = `Lati2 — ${quantity} × ${gift.name} para @${recipient.alias}`;
+      productName =
+        deliveryMode === 'keep_inventory'
+          ? `Lati2 — ${quantity} × ${gift.name} (Mi Inventario)`
+          : `Lati2 — ${quantity} × ${gift.name} para @${recipient.alias}`;
       recipientId = recipient.id;
       giftSlug = gift.slug;
     }
@@ -1364,13 +1719,14 @@ app.post('/api/stripe/create-session', async (req, res) => {
     const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
     const insertPay = db.prepare(
       `INSERT INTO payments (
-        order_code, order_type, package_slug, user_id, payer_email, recipient_user_id,
+        order_code, order_type, delivery_mode, package_slug, user_id, payer_email, recipient_user_id,
         gift_slug, quantity, amount_usd, amount_bs, exchange_rate, method, network,
         reference_code, receipt_url, message, is_anonymous, status, verified_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'card_usd', 'STRIPE_CHECKOUT', ?, '', ?, ?, 'pending', NULL)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'card_usd', 'STRIPE_CHECKOUT', ?, '', ?, ?, 'pending', NULL)`
     ).run(
       orderCode,
       mode,
+      deliveryMode,
       packageSlug,
       req.user?.id || null,
       payerEmail,
@@ -1444,6 +1800,12 @@ app.get('/api/stripe/verify-session', async (req, res) => {
     if (pay.order_type === 'package') {
       db.prepare('UPDATE users SET gift_credits = gift_credits + ? WHERE id = ?').run(pay.quantity, pay.user_id);
       return res.json({ ok: true, orderType: 'package', credits: pay.quantity, orderCode: pay.order_code });
+    }
+
+    if (pay.delivery_mode === 'keep_inventory' && pay.user_id) {
+      addGiftToInventory(pay.user_id, pay.gift_slug, pay.quantity);
+      const inv = getUserInventory(pay.user_id);
+      return res.json({ ok: true, orderType: 'inventory', orderCode: pay.order_code, inventory: inv.items, inventoryTotal: inv.total });
     }
 
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(pay.gift_slug);

@@ -180,6 +180,52 @@ db.exec(`
     summary_json TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS user_gift_inventory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    gift_slug TEXT NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id, gift_slug)
+  );
+  CREATE INDEX IF NOT EXISTS idx_inv_user ON user_gift_inventory(user_id);
+
+  CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    actor_alias TEXT DEFAULT '',
+    actor_name TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_notif_user_read ON notifications(user_id, is_read, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS photo_likes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    photo_url TEXT NOT NULL,
+    liker_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(owner_user_id, photo_url, liker_user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_photo_likes_lookup ON photo_likes(owner_user_id, photo_url);
+
+  CREATE TABLE IF NOT EXISTS photo_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    photo_url TEXT NOT NULL,
+    author_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    author_alias TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    author_avatar TEXT DEFAULT '',
+    content TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_photo_comments_lookup ON photo_comments(owner_user_id, photo_url, created_at DESC);
 `);
 
 // Safe incremental migrations for existing databases
@@ -197,6 +243,7 @@ ensureColumn('users', 'gender', "TEXT DEFAULT 'mujer'");
 ensureColumn('users', 'theme_palette', "TEXT DEFAULT 'femenino'");
 ensureColumn('payments', 'order_type', "TEXT NOT NULL DEFAULT 'gift'");
 ensureColumn('payments', 'package_slug', "TEXT DEFAULT ''");
+ensureColumn('payments', 'delivery_mode', "TEXT NOT NULL DEFAULT 'send_other'");
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -552,8 +599,27 @@ function migrateDemoGlobalTopLatidos() {
   ).run();
 }
 
+function syncGiftCatalogPrices() {
+  const upsert = db.prepare(`
+    INSERT INTO gifts_catalog (slug, name, category, emoji, accent, description, price_usd, animation_type)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(slug) DO UPDATE SET
+      name = excluded.name,
+      category = excluded.category,
+      emoji = excluded.emoji,
+      accent = excluded.accent,
+      description = excluded.description,
+      price_usd = excluded.price_usd,
+      animation_type = excluded.animation_type
+  `);
+  for (const g of VALENTINE_GIFTS) {
+    upsert.run(g.slug, g.name, g.category, g.emoji, g.accent, g.description, g.price_usd, g.animation_type);
+  }
+}
+
 seedDatabase();
 migrateDemoGlobalTopLatidos();
+syncGiftCatalogPrices();
 
 module.exports = {
   db,

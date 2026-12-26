@@ -79,8 +79,9 @@
         <button type="button" class="glass-circle-btn" id="btn-toggle-sound" title="Sonidos activados" aria-label="Activar o silenciar sonidos" aria-pressed="true">
           <span class="svg-ico" data-ico="volumeOn"></span>
         </button>
-        <button type="button" class="glass-circle-btn" id="btn-open-outbox" title="Notificaciones" aria-label="Notificaciones">
-          <span class="svg-ico" data-ico="mail"></span>
+        <button type="button" class="glass-circle-btn notif-bell-btn" id="btn-open-outbox" title="Notificaciones" aria-label="Notificaciones">
+          <span class="svg-ico" data-ico="bell"></span>
+          <span class="notif-badge" id="header-notif-badge" hidden>0</span>
         </button>
         <button type="button" class="btn-rose-pill" id="btn-header-auth">Unirme</button>
       </div>
@@ -208,7 +209,7 @@
           </div>
           <div class="lp-stat-tile">
             <strong id="lp-stat-gifts">20</strong>
-            <span>Obsequios $0,99</span>
+            <span>Regalos desde $0,20</span>
           </div>
           <div class="lp-stat-tile">
             <strong id="lp-stat-bcv">BCV</strong>
@@ -359,170 +360,177 @@
       </div>
     </section>
 
-    <!-- VIEW 1: MINIMALIST LIQUID GLASS PROFILE HEART -->
+    <!-- VIEW 1: MODERN SOCIAL NETWORK PROFILE (Instagram-inspired clean layout) -->
     <section id="view-heart" class="view-section" aria-labelledby="heart-page-title" hidden>
-      <!-- Sleek Search Pill Row -->
+      <!-- Sleek Search Bar + Return to My Profile Pill -->
       <div class="glass-search-row">
         <form class="glass-search-pill" id="home-search-form" role="search">
           <span class="svg-ico search-ico" data-ico="heart"></span>
           <label for="home-search-input" class="visually-hidden">Buscar @alias o ciudad</label>
-          <input type="search" id="home-search-input" placeholder="Buscar @alias o ciudad..." enterkeyhint="search">
+          <input type="search" id="home-search-input" placeholder="Buscar personas por @alias o ciudad..." enterkeyhint="search">
         </form>
         <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Top Latidos" aria-label="Top Latidos">
           <span class="svg-ico" data-ico="trophy"></span>
         </button>
       </div>
 
-      <!-- 2 Compact Frosted Glass Metric Tiles -->
-      <div class="dual-glass-metrics">
-        <div class="glass-metric-tile">
-          <div class="metric-tile-top">
-            <span class="glass-mini-ico"><span class="svg-ico" data-ico="gift"></span></span>
-            <span>Corazón</span>
-          </div>
-          <strong id="owner-stat-gifts">198 / 200</strong>
-          <small id="metric-gifts-sub">Faltan 2 · 99%</small>
-        </div>
-        <div class="glass-metric-tile">
-          <div class="metric-tile-top">
-            <span class="glass-mini-ico"><span class="svg-ico" data-ico="crown"></span></span>
-            <span>Seguidores</span>
-          </div>
-          <strong id="owner-stat-followers">615</strong>
-          <small id="owner-stat-rank">Meta al 99%</small>
-        </div>
-      </div>
+      <button type="button" class="sp-back-me-chip" id="btn-back-to-my-profile" hidden>
+        ← Volver a mi perfil
+      </button>
 
-      <!-- COMPACT SIGNATURE ROSE-PINK LIQUID GLASS HERO CARD
-           Top: Profile Name + Avatar with Camera Icon
-           Center: Compact Progress + Send Gift CTA on Left | Glowing Heart inside Dotted Pulse Rings on Right
-           Bottom: Slim 4-Photo Gallery Strip -->
-      <article class="rose-glass-hero">
-        <header class="hero-top-row">
-          <div class="hero-owner-left">
-            <div class="avatar-uploader-wrap">
-              <img src="/assets/demo/camila.jpg" alt="Foto de perfil" class="owner-avatar" id="owner-avatar-img">
-              <button type="button" class="avatar-edit-icon" id="btn-quick-avatar" title="Subir foto de perfil" aria-label="Subir foto de perfil">
-                <span class="svg-ico" data-ico="camera"></span>
-              </button>
-              <input type="file" id="input-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <!-- SOCIAL PROFILE CARD (Clean white surface, crisp typography, Instagram-style header & stats) -->
+      <article class="social-profile-card">
+        <header class="sp-header">
+          <div class="sp-avatar-ring" id="sp-avatar-ring">
+            <img src="/assets/demo/camila.jpg" alt="Foto de perfil" class="sp-avatar-img" id="owner-avatar-img">
+            <button type="button" class="sp-avatar-cam" id="btn-quick-avatar" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
+              <span class="svg-ico" data-ico="camera"></span>
+            </button>
+            <input type="file" id="input-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          </div>
+
+          <div class="sp-stats-row" aria-label="Estadísticas del perfil">
+            <div class="sp-stat">
+              <strong id="owner-stat-gifts">198</strong>
+              <span>Regalos</span>
             </div>
-            <div class="hero-name-col">
-              <div class="hero-title-wrap">
-                <h1 class="hero-owner-name" id="heart-page-title">Sofía Herrera</h1>
-                <span class="hero-rank-pill" id="heart-crown" hidden>
-                  <span class="svg-ico" data-ico="crown"></span>
-                  <span id="heart-rank-label">#1</span>
-                </span>
-              </div>
-              <div class="hero-sub-meta">
-                <span id="owner-alias-text">@sofia_bqto</span>
-                <span aria-hidden="true">·</span>
-                <span id="owner-city-eyebrow">Barquisimeto</span>
-              </div>
+            <div class="sp-stat">
+              <strong id="owner-stat-followers">615</strong>
+              <span>Seguidores</span>
+            </div>
+            <div class="sp-stat">
+              <strong id="owner-stat-rank">99%</strong>
+              <span id="metric-gifts-sub">Meta</span>
             </div>
           </div>
-          <button type="button" class="hero-follow-btn" id="btn-follow-owner">Seguir</button>
         </header>
 
-        <div class="hero-main-split">
-          <div class="hero-left-col">
-            <div class="meter-numbers">
-              <strong id="heart-gifts-count">198</strong>
-              <span>/ 200</span>
-            </div>
-            <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="198" id="heart-progressbar">
-              <div class="meter-fill" id="heart-meter-fill" style="width: 99%"></div>
-            </div>
-            <p class="meter-caption" id="heart-status-caption">Faltan 2 para el Ranking</p>
-            <button type="button" class="btn-white-solid" id="btn-send-gift-hero">
-              <span class="svg-ico" data-ico="gift"></span>
-              <span id="btn-send-gift-label">Enviar Regalo ($0,99)</span>
-            </button>
-          </div>
-
-          <div class="hero-dial-col">
-            <div class="radial-pulse-rings" aria-hidden="true">
-              <span class="ring r1"></span>
-              <span class="ring r2"></span>
-            </div>
-            <div class="heart-svg-wrap" id="heart-interactive" role="img" aria-label="Corazón llenándose con regalos">
-              <svg class="crystal-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <clipPath id="heartClipPath">
-                    <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
-                  </clipPath>
-                  <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="var(--heart-liq-1, #FF6B9D)"/>
-                    <stop offset="55%" stop-color="var(--heart-liq-2, #F43F5E)"/>
-                    <stop offset="100%" stop-color="var(--heart-liq-3, #BE123C)"/>
-                  </linearGradient>
-                  <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="var(--heart-liq-a, #FF477E)"/>
-                    <stop offset="50%" stop-color="var(--heart-liq-b, #E11D48)"/>
-                    <stop offset="100%" stop-color="var(--heart-liq-c, #9F1239)"/>
-                  </linearGradient>
-                  <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
-                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.28"/>
-                  </linearGradient>
-                  <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
-                    <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
-                    <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
-                <g clip-path="url(#heartClipPath)">
-                  <g id="heart-liquid-group" style="transform: translateY(275px);">
-                    <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.76"/>
-                    <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
-                  </g>
-                  <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
-                </g>
-                <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="4"/>
-              </svg>
-              <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Slim 4-Photo Gallery Strip inside Hero -->
-        <div class="hero-gallery-strip">
-          <span class="hero-gallery-label">Galería <strong id="gallery-counter">2 / 4</strong></span>
-          <div class="gallery-grid" id="owner-gallery-grid"></div>
-          <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
-        </div>
-        <p class="hero-bio-line" id="owner-bio-text" hidden></p>
-      </article>
-
-      <!-- 3-COLUMN ULTRA-CLEAN FROSTED ACTION ROW -->
-      <div class="quick-glass-grid">
-        <button type="button" class="quick-glass-tile" id="btn-share-whatsapp">
-          <span class="tile-ico"><span class="svg-ico" data-ico="whatsapp"></span></span>
-          <span class="tile-title">Estado WA</span>
-        </button>
-        <button type="button" class="quick-glass-tile" id="btn-generate-story">
-          <span class="tile-ico"><span class="svg-ico" data-ico="imageCard"></span></span>
-          <span class="tile-title">Tarjeta QR</span>
-        </button>
-        <button type="button" class="quick-glass-tile" id="btn-hero-packages">
-          <span class="tile-ico"><span class="svg-ico" data-ico="wallet"></span></span>
-          <span class="tile-title">Paquetes</span>
-        </button>
-      </div>
-
-      <!-- COMPACT PRIVATE GIFTS CARD (Zero clutter below fold) -->
-      <section class="glass-card compact-card">
-        <div class="card-head-row">
-          <h2>Obsequios recibidos</h2>
-          <div class="card-head-tools">
-            <button type="button" class="link-btn" id="btn-copy-alias-link">Copiar link</button>
-            <span class="glass-tag" id="gifts-privacy-badge">
-              <span class="svg-ico" data-ico="lock"></span>
-              <span>Solo dueño</span>
+        <div class="sp-identity">
+          <div class="sp-name-line">
+            <h1 class="sp-display-name" id="heart-page-title">Sofía Herrera</h1>
+            <span class="sp-rank-badge" id="heart-crown" hidden>
+              <span class="svg-ico" data-ico="crown"></span>
+              <span id="heart-rank-label">#1</span>
             </span>
           </div>
+          <div class="sp-handle-line">
+            <span class="sp-handle" id="owner-alias-text">@sofia_bqto</span>
+            <span class="sp-dot" aria-hidden="true">·</span>
+            <span class="sp-city" id="owner-city-eyebrow">Barquisimeto</span>
+          </div>
+          <p class="sp-bio" id="owner-bio-text"></p>
+        </div>
+
+        <!-- Primary Social Action Buttons -->
+        <div class="sp-actions-row">
+          <button type="button" class="sp-btn-primary" id="btn-follow-owner">Seguir</button>
+          <button type="button" class="sp-btn-secondary" id="btn-send-gift-hero">
+            <span class="svg-ico" data-ico="gift"></span>
+            <span id="btn-send-gift-label">Enviar regalo</span>
+          </button>
+          <button type="button" class="sp-btn-icon" id="btn-generate-story" title="Compartir tarjeta QR" aria-label="Compartir tarjeta QR">
+            <span class="svg-ico" data-ico="share"></span>
+          </button>
+        </div>
+
+        <!-- Compact Interactive Liquid Crystal Heart Module -->
+        <div class="sp-heart-module">
+          <div class="sp-heart-visual" id="heart-interactive" role="button" tabindex="0" aria-label="Tocar para ver el corazón en grande e inclinar el líquido">
+            <svg class="sp-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="heartClipPath">
+                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
+                </clipPath>
+                <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="var(--heart-liq-1, #FF6B9D)"/>
+                  <stop offset="55%" stop-color="var(--heart-liq-2, #F43F5E)"/>
+                  <stop offset="100%" stop-color="var(--heart-liq-3, #BE123C)"/>
+                </linearGradient>
+                <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="var(--heart-liq-a, #FF477E)"/>
+                  <stop offset="50%" stop-color="var(--heart-liq-b, #E11D48)"/>
+                  <stop offset="100%" stop-color="var(--heart-liq-c, #9F1239)"/>
+                </linearGradient>
+                <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FCE7F3" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="#FFF1F5" stop-opacity="0.4"/>
+                </linearGradient>
+                <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+                  <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
+              <g clip-path="url(#heartClipPath)">
+                <g id="heart-liquid-group" style="transform: translateY(275px);">
+                  <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.76"/>
+                  <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
+                </g>
+                <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
+              </g>
+              <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(225,29,72,0.22)" stroke-width="5"/>
+            </svg>
+            <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
+          </div>
+
+          <div class="sp-heart-meta">
+            <div class="sp-heart-top-row">
+              <span class="sp-heart-title">Corazón Lati2</span>
+              <span class="sp-heart-frac"><strong id="heart-gifts-count">198</strong> / 200</span>
+            </div>
+            <div class="sp-meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="198" id="heart-progressbar">
+              <div class="sp-meter-fill" id="heart-meter-fill" style="width: 99%"></div>
+            </div>
+            <div class="sp-heart-foot">
+              <span id="heart-status-caption">Faltan 2 para Top Latidos</span>
+              <span class="sp-heart-hint">Toca para ampliar</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- LARGE 2x2 INSTAGRAM-STYLE PHOTO GALLERY (Click to enlarge, Like ❤️ & Comment 💬) -->
+        <div class="sp-gallery-section">
+          <div class="sp-section-bar">
+            <div class="sp-section-title">
+              <span class="svg-ico" data-ico="grid"></span>
+              <span>Fotos</span>
+              <span class="sp-count-pill" id="gallery-counter">2 / 4</span>
+            </div>
+            <button type="button" class="sp-add-photo-btn" id="btn-gallery-upload-inline" hidden>
+              <span class="svg-ico" data-ico="plus"></span>
+              <span>Subir foto</span>
+            </button>
+          </div>
+          <div class="sp-photo-grid" id="owner-gallery-grid"></div>
+          <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        </div>
+
+        <!-- Clean Utility Strip -->
+        <div class="sp-utility-bar">
+          <button type="button" class="sp-util-btn" id="btn-copy-alias-link">
+            <span class="svg-ico" data-ico="copy"></span>
+            <span>Copiar link</span>
+          </button>
+          <button type="button" class="sp-util-btn" id="btn-share-whatsapp">
+            <span class="svg-ico" data-ico="whatsapp"></span>
+            <span>WhatsApp</span>
+          </button>
+          <button type="button" class="sp-util-btn" id="btn-hero-packages">
+            <span class="svg-ico" data-ico="bag"></span>
+            <span>Tienda</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- PRIVATE RECEIVED GIFTS CARD (Owner-Only Privacy) -->
+      <section class="social-profile-card sp-gifts-card">
+        <div class="card-head-row">
+          <h2>Obsequios recibidos</h2>
+          <span class="glass-tag" id="gifts-privacy-badge">
+            <span class="svg-ico" data-ico="lock"></span>
+            <span>Solo dueño</span>
+          </span>
         </div>
         <div id="owner-recent-gifts-container"></div>
       </section>
@@ -569,24 +577,29 @@
       <div class="pagination-bar" id="ranking-pagination"></div>
     </section>
 
-    <!-- VIEW 3: CLEAN MINIMALIST STORE (SEGMENTED: 20 GIFTS | PACKAGES) -->
+    <!-- VIEW 3: PROFESSIONAL MARKETPLACE STORE (Regalos $0.20-$2.00 | Paquetes | Mi Inventario) -->
     <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
-      <div class="store-top-head">
+      <div class="store-pro-header">
         <div>
-          <h2 class="section-title" id="store-title">Tienda Lati2</h2>
-          <p class="store-sub-line" id="store-rate-badge">$0,99 · Bs. 939,48 (BCV)</p>
+          <h2 class="section-title" id="store-title">Tienda</h2>
+          <p class="store-sub-line" id="store-rate-badge">Desde $0,20 hasta $2,00 · BCV</p>
         </div>
-        <div class="glass-tag" id="store-wallet-badge">Saldo: 0</div>
+        <div class="store-balance-chips">
+          <span class="store-pill-chip" id="store-wallet-badge">Saldo: 0</span>
+        </div>
       </div>
 
-      <div class="segmented-tabs" id="store-mode-tabs" role="tablist" aria-label="Sección de tienda">
-        <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-store-tab="gifts">20 Regalos ($0,99)</button>
-        <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="packages">Paquetes (-20%)</button>
+      <div class="segmented-tabs store-3tabs" id="store-mode-tabs" role="tablist" aria-label="Sección de tienda">
+        <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-store-tab="gifts">Regalos</button>
+        <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="packages">Paquetes</button>
+        <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="inventory">
+          Inventario <span class="tab-count-chip" id="store-inv-tab-badge">0</span>
+        </button>
       </div>
 
-      <div class="glass-recipient-bar">
+      <div class="store-recipient-strip">
         <div class="recipient-left">
-          <span class="muted-copy">Para</span>
+          <span class="muted-copy">Destino sugerido</span>
           <strong id="store-recipient-label">@sofia_bqto</strong>
         </div>
         <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
@@ -594,12 +607,23 @@
 
       <div id="store-pane-gifts" class="store-pane">
         <div class="category-pills" id="store-category-pills" role="tablist" aria-label="Categorías"></div>
-        <div class="gifts-catalog-grid" id="gifts-catalog-grid"></div>
+        <div class="store-pro-grid" id="gifts-catalog-grid"></div>
       </div>
 
       <div id="store-pane-packages" class="store-pane" hidden>
-        <p class="muted-copy" style="padding:0 2px;">Compra saldo con descuento y regala en un toque sin volver a pagar cada vez.</p>
+        <p class="store-pane-lead">Recarga créditos con hasta 20% de descuento y envía regalos en un toque.</p>
         <div class="packages-grid" id="packages-grid"></div>
+      </div>
+
+      <div id="store-pane-inventory" class="store-pane" hidden>
+        <div class="inv-head-bar">
+          <div>
+            <strong>Mis obsequios guardados</strong>
+            <p class="muted-copy">Úsalos en tu propio corazón o envíalos a quien quieras cuando gustes.</p>
+          </div>
+          <span class="store-pill-chip" id="inv-total-pill">0 disponibles</span>
+        </div>
+        <div class="inventory-grid" id="inventory-grid"></div>
       </div>
     </section>
 
@@ -974,127 +998,130 @@
     </form>
   </dialog>
 
-  <!-- DIALOG 2: UNIFIED CHECKOUT -->
-  <dialog id="dialog-checkout" class="modal-dialog modal-wide" closedby="any" aria-labelledby="checkout-dialog-title">
+  <!-- DIALOG 2: STREAMLINED CHECKOUT (Easy 2-Step + Send/Inventory/Self Choice) -->
+  <dialog id="dialog-checkout" class="modal-dialog modal-wide chk-simple-dialog" closedby="any" aria-labelledby="checkout-dialog-title">
     <div class="dialog-header">
-      <h1 id="checkout-dialog-title">Enviar Obsequio</h1>
+      <h1 id="checkout-dialog-title">Comprar Obsequio</h1>
       <button type="button" class="dialog-close" data-close-dialog="dialog-checkout" aria-label="Cerrar">×</button>
     </div>
 
     <div class="checkout-summary-card" id="checkout-summary-card"></div>
 
-    <div class="zero-save-notice">
-      <span class="svg-ico" data-ico="shield"></span>
-      <span><strong>Pago único protegido:</strong> Lati2 jamás guarda tarjetas ni claves. Verificado por Agente IA.</span>
-    </div>
-
     <div class="free-gift-callout" id="checkout-free-callout" hidden>
       <div>
-        <strong>Tienes tu 1er Regalo Gratis activo</strong>
-        <p>Envíalo sin costo ahora mismo a otro participante.</p>
+        <strong>Tienes 1 regalo gratis</strong>
+        <p>Envíalo sin pagar ahora mismo.</p>
       </div>
-      <button type="button" class="btn-rose btn-sm" id="btn-send-free-now">Enviar Gratis</button>
+      <button type="button" class="btn-rose btn-sm" id="btn-send-free-now">Enviar gratis</button>
     </div>
 
     <div class="credits-callout" id="checkout-credits-callout" hidden>
       <div>
         <strong id="credits-callout-title">Usa tu saldo de obsequios</strong>
-        <p>Envía al instante sin pagar nuevamente.</p>
+        <p>Envía al instante sin pagar de nuevo.</p>
       </div>
-      <button type="button" class="btn-rose btn-sm" id="btn-send-with-credits">Usar mi Saldo</button>
+      <button type="button" class="btn-rose btn-sm" id="btn-send-with-credits">Usar saldo</button>
     </div>
 
-    <form id="form-checkout" class="dialog-form" autocomplete="off" novalidate>
+    <form id="form-checkout" class="dialog-form chk-clean-form" autocomplete="off" novalidate>
       <div id="checkout-gift-fields">
+        <!-- Clear 3-Option Destination Selector -->
+        <div class="field">
+          <label>¿Qué deseas hacer con este obsequio?</label>
+          <div class="dest-pills-grid" id="chk-dest-pills" role="radiogroup" aria-label="Destino del regalo">
+            <button type="button" class="dest-pill is-active" data-delivery-mode="send_other" aria-pressed="true">
+              <strong>Enviar a otro</strong>
+              <span>A su corazón</span>
+            </button>
+            <button type="button" class="dest-pill" data-delivery-mode="keep_inventory" aria-pressed="false">
+              <strong>Mi inventario</strong>
+              <span>Usar después</span>
+            </button>
+            <button type="button" class="dest-pill" data-delivery-mode="self_heart" aria-pressed="false">
+              <strong>Para mí</strong>
+              <span>A mi corazón</span>
+            </button>
+          </div>
+        </div>
+
         <div class="field-row">
-          <div class="field">
+          <div class="field" id="chk-recipient-field">
             <label for="chk-recipient">Para (@alias)</label>
             <input type="text" id="chk-recipient" name="recipientAlias" spellcheck="false" required>
           </div>
           <div class="field">
-            <label for="chk-qty">Cantidad ($0,99 c/u)</label>
+            <label for="chk-qty">Cantidad</label>
             <select id="chk-qty" name="quantity">
-              <option value="1">1 obsequio — $0,99 USD</option>
-              <option value="5">5 obsequios — $4,95 USD</option>
-              <option value="10">10 obsequios — $9,90 USD</option>
-              <option value="25">25 obsequios — $24,75 USD</option>
+              <option value="1">1 unidad</option>
+              <option value="3">3 unidades</option>
+              <option value="5">5 unidades</option>
+              <option value="10">10 unidades</option>
+              <option value="25">25 unidades</option>
             </select>
           </div>
         </div>
-        <div class="field-row">
+
+        <div id="chk-message-row">
           <div class="field">
-            <label for="chk-sender-name">Tu nombre (solo lo ve el dueño)</label>
-            <input type="text" id="chk-sender-name" name="senderName" placeholder="Tu nombre o apodo">
+            <label for="chk-message">Mensaje opcional</label>
+            <input type="text" id="chk-message" name="message" maxlength="180" placeholder="Escribe una dedicatoria corta...">
           </div>
-          <div class="field">
-            <label for="chk-email">Tu correo (recibo)</label>
-            <input type="email" id="chk-email" name="payerEmail" placeholder="tu@correo.com">
+          <div class="chk-inline-extras">
+            <label class="checkbox-field" style="margin:0;">
+              <input type="checkbox" id="chk-anon" name="isAnonymous">
+              <span>Enviar anónimo</span>
+            </label>
           </div>
         </div>
-        <div class="field">
-          <label for="chk-message">Dedicatoria privada (opcional)</label>
-          <input type="text" id="chk-message" name="message" maxlength="180" placeholder="Escribe un mensaje especial...">
-        </div>
-        <label class="checkbox-field">
-          <input type="checkbox" id="chk-anon" name="isAnonymous">
-          <span>Enviar como Admirador Secreto</span>
-        </label>
+
+        <input type="hidden" id="chk-sender-name" name="senderName">
+        <input type="hidden" id="chk-email" name="payerEmail">
       </div>
 
       <fieldset class="method-fieldset">
-        <legend>Método de pago único (no se guarda)</legend>
+        <legend>¿Cómo prefieres pagar? (No guardamos tarjetas)</legend>
         <div class="method-tabs" role="radiogroup" aria-label="Método de pago">
           <button type="button" class="method-tab is-active" data-pay-method="pago_movil">
             <strong>Pago Móvil</strong>
-            <span>Tasa oficial BCV</span>
+            <span>Bolívares BCV</span>
           </button>
           <button type="button" class="method-tab" data-pay-method="binance_usdt">
-            <strong>USDT Binance</strong>
-            <span>TRC20 / BEP20</span>
+            <strong>Binance USDT</strong>
+            <span>BEP20 / TRC20</span>
           </button>
           <button type="button" class="method-tab" data-pay-method="card_usd">
             <strong>Tarjeta USD</strong>
-            <span>Pago único</span>
+            <span>Visa / Master</span>
           </button>
         </div>
       </fieldset>
 
       <div class="pay-panel" id="panel-pago-movil">
-        <ol class="pay-steps-mini">
-          <li>Abre tu banco y elige <strong>Pago Móvil</strong> con los datos abajo (no expone tu nombre).</li>
-          <li>Transfiere el <strong>monto exacto en Bs.</strong> calculado a tasa oficial BCV.</li>
-          <li>Escribe la <strong>referencia</strong> y adjunta la <strong>captura</strong> para validación IA.</li>
-        </ol>
         <div class="bank-details-box" id="pm-details-box"></div>
         <div class="field-row">
           <div class="field">
-            <label for="pm-reference">Referencia Pago Móvil</label>
+            <label for="pm-reference">Nro. de referencia</label>
             <input type="text" id="pm-reference" inputmode="numeric" placeholder="Últimos 6–8 dígitos">
           </div>
           <div class="field">
-            <label for="pm-receipt">Captura (Lectura IA)</label>
+            <label for="pm-receipt">Captura (opcional)</label>
             <input type="file" id="pm-receipt" accept="image/*">
           </div>
         </div>
       </div>
 
       <div class="pay-panel" id="panel-binance-usdt" hidden>
-        <ol class="pay-steps-mini">
-          <li>En <strong>Binance</strong> toca <em>Billetera → Retirar → USDT → Enviar por red cripto</em>.</li>
-          <li>Elige <strong>BEP-20</strong> (comisión ~$0,10) o <strong>TRC-20</strong> y escanea el QR o copia la wallet.</li>
-          <li>Envía el <strong>monto exacto</strong> y pega abajo el <strong>TxID</strong> para verificación automática.</li>
-        </ol>
         <div class="field">
-          <label for="binance-network">Red USDT (100% privada · sin usuario Binance)</label>
+          <label for="binance-network">Red USDT (sin usuario Binance)</label>
           <select id="binance-network">
-            <option value="BEP20">BNB Smart Chain (BEP-20 · Recomendada, comisión ~$0,10)</option>
-            <option value="TRC20">Red Tron (TRC-20 · Verificación TronScan en vivo)</option>
+            <option value="BEP20">BEP-20 (BNB Smart Chain · ~$0,10)</option>
+            <option value="TRC20">TRC-20 (Red Tron)</option>
           </select>
         </div>
         <div class="bank-details-box" id="binance-details-box"></div>
         <div class="field">
-          <label for="binance-reference">TxID / Hash de la transacción USDT</label>
-          <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega aquí el TxID de Binance">
+          <label for="binance-reference">TxID / Hash USDT</label>
+          <input type="text" id="binance-reference" spellcheck="false" placeholder="Pega el TxID de Binance">
         </div>
       </div>
 
@@ -1103,20 +1130,20 @@
           <span class="glass-tag">Visa</span>
           <span class="glass-tag">Mastercard</span>
           <span class="glass-tag">Wally / Zinli</span>
-          <span class="glass-tag" id="stripe-mode-pill">Pago único PCI</span>
+          <span class="glass-tag" id="stripe-mode-pill">Pago único</span>
         </div>
         <div id="card-manual-fields">
           <div class="field">
-            <label for="cc-name">Titular de la tarjeta</label>
-            <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre exacto">
+            <label for="cc-name">Titular</label>
+            <input id="cc-name" type="text" autocomplete="off" maxlength="50" placeholder="Nombre en la tarjeta">
           </div>
           <div class="field">
-            <label for="cc-number">Número de tarjeta USD (no se guarda)</label>
+            <label for="cc-number">Número de tarjeta</label>
             <input id="cc-number" type="text" autocomplete="off" inputmode="numeric" maxlength="25" placeholder="4242 4242 4242 4242">
           </div>
           <div class="field-row">
             <div class="field">
-              <label for="cc-exp">Vencimiento</label>
+              <label for="cc-exp">Vence</label>
               <input id="cc-exp" type="text" autocomplete="off" maxlength="5" placeholder="08/29">
             </div>
             <div class="field">
@@ -1127,20 +1154,20 @@
         </div>
       </div>
 
-      <label class="checkbox-field" id="sandbox-toggle-row">
+      <label class="checkbox-field chk-sandbox-mini" id="sandbox-toggle-row">
         <input type="checkbox" id="chk-instant-sandbox">
-        <span>Activar simulación rápida (déjalo desmarcado para <strong>pruebas reales</strong> con Agente IA / Blockchain / OCR)</span>
+        <span>Modo prueba rápida (sin verificación real)</span>
       </label>
 
       <p class="form-feedback" id="checkout-feedback" role="alert"></p>
-      <button type="submit" class="btn-rose btn-full" id="btn-submit-checkout">Confirmar Pago</button>
+      <button type="submit" class="btn-rose btn-full" id="btn-submit-checkout">Confirmar pago</button>
     </form>
   </dialog>
 
   <!-- DIALOG 3: WHATSAPP 9:16 CARD WITH MASCOT + DIRECT GIFT QR CODE -->
   <dialog id="dialog-story" class="modal-dialog" closedby="any" aria-labelledby="story-dialog-title">
     <div class="dialog-header">
-      <h1 id="story-dialog-title">Tarjeta 9:16 + QR Directo a tu Perfil</h1>
+      <h1 id="story-dialog-title">Tarjeta QR Directa a tu Perfil</h1>
       <button type="button" class="dialog-close" data-close-dialog="dialog-story" aria-label="Cerrar">×</button>
     </div>
     <p class="muted-copy">Comparte tu corazón con todos donde quieras: quien toque tu enlace o escanee el QR irá <strong>directo a tu perfil para enviarte un regalo</strong>.</p>
@@ -1153,21 +1180,74 @@
     </div>
   </dialog>
 
-  <!-- DIALOG 4: LIGHTBOX -->
-  <dialog id="dialog-lightbox" class="modal-dialog modal-lightbox" closedby="any" aria-labelledby="lightbox-caption">
-    <button type="button" class="dialog-close lightbox-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar foto">×</button>
-    <img id="lightbox-img" src="" alt="Foto ampliada">
-    <h1 id="lightbox-caption" class="lightbox-caption">Foto</h1>
+  <!-- DIALOG 4: INTERACTIVE PHOTO LIGHTBOX WITH LIKES ❤️ & COMMENTS 💬 -->
+  <dialog id="dialog-lightbox" class="modal-dialog photo-viewer-dialog" closedby="any" aria-labelledby="lightbox-caption">
+    <div class="pv-header">
+      <div class="pv-owner-row">
+        <img id="pv-owner-avatar" src="/assets/demo/camila.jpg" alt="" class="pv-owner-avatar" width="32" height="32">
+        <div>
+          <h1 id="lightbox-caption" class="pv-owner-name">Foto</h1>
+          <span id="pv-owner-alias" class="pv-owner-alias">@alias</span>
+        </div>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar foto">×</button>
+    </div>
+
+    <div class="pv-image-stage">
+      <img id="lightbox-img" src="" alt="Foto ampliada">
+    </div>
+
+    <div class="pv-social-bar">
+      <button type="button" class="pv-like-btn" id="pv-like-btn" aria-pressed="false">
+        <span class="svg-ico" id="pv-like-ico" data-ico="heart"></span>
+        <strong id="pv-like-count">0</strong>
+        <span>Me gusta</span>
+      </button>
+      <div class="pv-comment-stat">
+        <span class="svg-ico" data-ico="comment"></span>
+        <strong id="pv-comment-count">0</strong>
+        <span>Comentarios</span>
+      </div>
+    </div>
+
+    <div class="pv-comments-list" id="pv-comments-list">
+      <p class="muted-copy">Sé la primera persona en comentar esta foto.</p>
+    </div>
+
+    <form id="pv-comment-form" class="pv-comment-form">
+      <input type="text" id="pv-comment-input" maxlength="240" placeholder="Escribe un comentario..." autocomplete="off" required>
+      <button type="submit" class="btn-rose btn-xs" id="pv-comment-submit">Publicar</button>
+    </form>
   </dialog>
 
-  <!-- DIALOG 5: OUTBOX -->
-  <dialog id="dialog-outbox" class="modal-dialog modal-wide" closedby="any" aria-labelledby="outbox-dialog-title">
+  <!-- DIALOG 5: NOTIFICATIONS CENTER (Phone Push Alerts + App Badge + Pseudo-Email Receipts) -->
+  <dialog id="dialog-outbox" class="modal-dialog modal-wide notif-dialog" closedby="any" aria-labelledby="outbox-dialog-title">
     <div class="dialog-header">
-      <h1 id="outbox-dialog-title">Notificaciones y Alertas (Seudo-Correo)</h1>
-      <button type="button" class="dialog-close" data-close-dialog="dialog-outbox" aria-label="Cerrar">×</button>
+      <h1 id="outbox-dialog-title">Notificaciones</h1>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="link-btn" id="btn-mark-notifs-read">Marcar leídas</button>
+        <button type="button" class="dialog-close" data-close-dialog="dialog-outbox" aria-label="Cerrar">×</button>
+      </div>
     </div>
-    <p class="muted-copy">Remitente oficial: <strong id="outbox-from-label">notificaciones@lati2.app</strong></p>
-    <div class="outbox-list" id="outbox-list"></div>
+
+    <div class="notif-push-card" id="notif-push-card">
+      <div>
+        <strong>Alertas en tu teléfono</strong>
+        <p class="muted-copy" id="notif-push-hint">Recibe avisos al instante cuando alguien te siga, comente o envíe un regalo.</p>
+      </div>
+      <button type="button" class="btn-rose btn-xs" id="btn-enable-push-notifs">Activar</button>
+    </div>
+
+    <div class="dialog-tabs" id="notif-tabs">
+      <button type="button" class="dialog-tab is-active" data-notif-tab="activity">Actividad</button>
+      <button type="button" class="dialog-tab" data-notif-tab="emails">Recibos</button>
+    </div>
+
+    <div id="notif-pane-activity" class="notif-list"></div>
+    <div id="notif-pane-emails" hidden>
+      <p class="muted-copy" style="margin-bottom:8px;">Remitente oficial: <strong id="outbox-from-label">notificaciones@lati2.app</strong></p>
+      <div class="outbox-list" id="outbox-list"></div>
+    </div>
   </dialog>
 
   <!-- DIALOG 6: INTERACTIVE FULL-SIZE HEART ZOOM + PHONE TILT GYROSCOPE LIQUID PHYSICS -->
