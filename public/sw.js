@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v26 Modern 2027 Duotone Icons & DM Polish) */
-const CACHE_NAME = 'lati2-v26-modern-icons';
+/* Lati2 — Service Worker (v27 Vibrant Modern Chat Studio) */
+const CACHE_NAME = 'lati2-v27-vibrant-chat';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

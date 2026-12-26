@@ -283,6 +283,49 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_dm_messages_thread ON dm_messages(thread_id, id ASC);
   CREATE INDEX IF NOT EXISTS idx_dm_messages_unread ON dm_messages(recipient_id, is_read);
+
+  CREATE TABLE IF NOT EXISTS dm_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    avatar_emoji TEXT DEFAULT '💖',
+    creator_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_message_preview TEXT DEFAULT '',
+    last_message_at TEXT DEFAULT (datetime('now')),
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS dm_group_members (
+    group_id INTEGER NOT NULL REFERENCES dm_groups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'member',
+    status TEXT NOT NULL DEFAULT 'invited',
+    joined_at TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    PRIMARY KEY (group_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_dm_group_members_user ON dm_group_members(user_id, status);
+
+  CREATE TABLE IF NOT EXISTS dm_group_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL REFERENCES dm_groups(id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT DEFAULT '',
+    media_url TEXT DEFAULT '',
+    media_type TEXT DEFAULT '',
+    media_mime TEXT DEFAULT '',
+    is_sensitive INTEGER NOT NULL DEFAULT 0,
+    sensitivity_reason TEXT DEFAULT '',
+    sensitivity_source TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_dm_group_msgs_group ON dm_group_messages(group_id, id ASC);
+
+  CREATE TABLE IF NOT EXISTS dm_group_message_reveals (
+    message_id INTEGER NOT NULL REFERENCES dm_group_messages(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    revealed INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (message_id, user_id)
+  );
 `);
 
 // Safe incremental migrations for existing databases

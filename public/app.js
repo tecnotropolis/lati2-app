@@ -5083,17 +5083,26 @@
       }
     });
 
-    // 3. Instagram-Style Private DM State & Helpers
+    // 3. Instagram-Style Private DM + Group Chats + Multi-Recipient Broadcast State
     const dmState = {
       tab: 'active', // 'active' | 'requests'
       activeThreads: [],
       requestThreads: [],
+      activeGroups: [],
+      inviteGroups: [],
       openThread: null,
+      openGroup: null,
       messages: [],
       pendingFile: null,
       pendingPreviewUrl: '',
       pendingSkinStats: null,
       sending: false,
+      openingDirect: false,
+      multiMode: 'group', // 'group' | 'broadcast'
+      multiSelected: new Set(),
+      multiEmoji: '💖',
+      multiUsers: [],
+      multiSubmitting: false,
     };
 
     function formatDmTime(iso) {
@@ -5106,6 +5115,13 @@
       } catch {
         return '';
       }
+    }
+
+    function parseIsoMs(iso) {
+      if (!iso) return 0;
+      const normalized = String(iso).includes('T') ? iso : `${String(iso).replace(' ', 'T')}Z`;
+      const ms = Date.parse(normalized);
+      return Number.isNaN(ms) ? 0 : ms;
     }
 
     function clearPendingMedia() {
@@ -5234,7 +5250,7 @@
     function renderDmInbox() {
       const list = $('#dm-threads-list');
       const reqBadge = $('#dm-req-tab-badge');
-      const reqCount = dmState.requestThreads.length;
+      const reqCount = dmState.requestThreads.length + dmState.inviteGroups.length;
       if (reqBadge) {
         reqBadge.textContent = String(reqCount);
         reqBadge.hidden = reqCount <= 0;
@@ -5246,25 +5262,58 @@
       });
       if (!list) return;
 
-      const items = dmState.tab === 'requests' ? dmState.requestThreads : dmState.activeThreads;
-      if (!items.length) {
+      const combined =
+        dmState.tab === 'requests'
+          ? [
+              ...dmState.inviteGroups.map((g) => ({ kind: 'group', item: g, ts: parseIsoMs(g.lastMessageAt) })),
+              ...dmState.requestThreads.map((t) => ({ kind: 'dm', item: t, ts: parseIsoMs(t.lastMessageAt) })),
+            ]
+          : [
+              ...dmState.activeGroups.map((g) => ({ kind: 'group', item: g, ts: parseIsoMs(g.lastMessageAt) })),
+              ...dmState.activeThreads.map((t) => ({ kind: 'dm', item: t, ts: parseIsoMs(t.lastMessageAt) })),
+            ];
+      combined.sort((a, b) => b.ts - a.ts);
+
+      if (!combined.length) {
         list.innerHTML =
           dmState.tab === 'requests'
             ? `<div class="dm-empty-state">
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
                 <strong>No tienes solicitudes pendientes</strong>
-                <p>Cuando alguien nuevo quiera chatear contigo, aparecerá aquí para que tú decidas si le das permiso.</p>
+                <p>Cuando alguien nuevo quiera chatear contigo o te invite a un grupo, aparecerá aquí para que decidas.</p>
               </div>`
             : `<div class="dm-empty-state">
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
-                <strong>Tus mensajes privados</strong>
-                <p>Busca un @alias arriba o toca el botón de mensaje en cualquier perfil para pedir permiso y chatear.</p>
+                <strong>¡Rompe el hielo en Lati2!</strong>
+                <p>Toca cualquier perfil arriba, crea un grupo o envía un mensaje a varias personas a la vez.</p>
               </div>`;
         return;
       }
 
-      list.innerHTML = items
-        .map((t) => {
+      list.innerHTML = combined
+        .map((entry) => {
+          if (entry.kind === 'group') {
+            const g = entry.item;
+            const tagHtml = g.isPendingInvite
+              ? '<span class="dm-pill-tag is-req">Invitación</span>'
+              : `<span class="dm-pill-tag is-group-tag">Grupo · ${g.acceptedCount || g.memberCount || 1}</span>`;
+            return `
+              <button type="button" class="dm-thread-row ${g.isPendingInvite ? 'is-unread' : ''}" data-open-dm-group="${g.id}">
+                <span class="dm-group-avatar-badge" aria-hidden="true">${escapeHtml(g.avatarEmoji || '💖')}</span>
+                <span class="dm-thread-meta">
+                  <span class="dm-thread-top">
+                    <strong>${escapeHtml(g.name)}</strong>
+                    <span class="dm-thread-time">${escapeHtml(formatDmTime(g.lastMessageAt))}</span>
+                  </span>
+                  <span class="dm-thread-bottom">
+                    <span class="dm-thread-preview">${escapeHtml(g.lastMessagePreview || `${g.memberCount} participantes`)}</span>
+                    ${tagHtml}
+                  </span>
+                </span>
+              </button>`;
+          }
+
+          const t = entry.item;
           const u = t.otherUser;
           const isUnread = t.unreadCount > 0 || t.isPendingIncoming;
           const tagHtml = t.isPendingIncoming
@@ -5297,8 +5346,9 @@
     function renderDmThread() {
       const inboxPane = $('#dm-inbox-pane');
       const threadPane = $('#dm-thread-pane');
+      const g = dmState.openGroup;
       const t = dmState.openThread;
-      if (!t) {
+      if (!t && !g) {
         if (inboxPane) inboxPane.hidden = false;
         if (threadPane) threadPane.hidden = true;
         return;
@@ -5306,71 +5356,188 @@
       if (inboxPane) inboxPane.hidden = true;
       if (threadPane) threadPane.hidden = false;
 
-      const peer = t.otherUser;
-      const peerAv = $('#dm-peer-avatar');
+      const peerRing = $('#btn-dm-peer-profile .dm-peer-ring');
       const peerName = $('#dm-peer-name');
       const peerSub = $('#dm-peer-sub');
-      if (peerAv) peerAv.src = peer.avatarUrl || '/assets/brand/app-icon.jpg';
-      if (peerName) peerName.textContent = peer.displayName;
-      if (peerSub) {
-        peerSub.textContent = t.isPendingIncoming
-          ? `@${peer.alias} · Solicitud de permiso`
-          : t.isPendingOutgoing
-          ? `@${peer.alias} · Esperando permiso`
-          : `@${peer.alias} · Chat privado activo`;
-      }
-
       const outBanner = $('#dm-pending-out-banner');
       const outText = $('#dm-pending-out-text');
       const permCard = $('#dm-permission-card');
+      const permBadge = permCard?.querySelector('.dm-perm-badge');
       const permTitle = $('#dm-perm-title');
+      const permDesc = $('#dm-perm-desc');
+      const btnAccept = $('#btn-dm-accept');
+      const btnDecline = $('#btn-dm-decline');
+      const btnBlockFromReq = $('#btn-dm-block-from-req');
+      const btnBlockHeader = $('#btn-dm-block-peer');
       const composer = $('#dm-composer');
       const textInput = $('#dm-text-input');
       const attachBtn = $('#btn-dm-attach');
       const sendBtn = $('#btn-dm-send');
-
-      if (outBanner) {
-        outBanner.hidden = !t.isPendingOutgoing;
-        if (outText) {
-          outText.textContent =
-            t.messageCount === 0
-              ? `Envía 1 mensaje de presentación a @${peer.alias} para pedirle permiso de chatear. Fotos y videos se activan al aceptar.`
-              : `Ya enviaste tu solicitud a @${peer.alias}. Cuando acepte tu permiso podrán chatear en vivo y compartir fotos o videos.`;
-        }
-      }
-
-      if (permCard) {
-        permCard.hidden = !t.isPendingIncoming;
-        if (permTitle) permTitle.textContent = `¿Deseas permitir que @${peer.alias} chatee contigo?`;
-      }
-
-      if (composer) {
-        composer.hidden = Boolean(t.isPendingIncoming);
-      }
-      if (textInput) {
-        textInput.disabled = !t.canSendMessages;
-        textInput.placeholder = !t.canSendMessages
-          ? `Esperando a que @${peer.alias} acepte tu permiso...`
-          : t.isPendingOutgoing
-          ? `Escribe tu mensaje de solicitud a @${peer.alias}...`
-          : 'Escribe un mensaje...';
-      }
-      if (attachBtn) attachBtn.disabled = !t.canSendMedia;
-      if (sendBtn) sendBtn.disabled = !t.canSendMessages || dmState.sending;
-
-      // Render messages stream
       const scroll = $('#dm-messages-scroll');
+
+      if (g) {
+        if (peerRing) {
+          peerRing.classList.add('is-group-ring');
+          peerRing.innerHTML = `<span class="dm-peer-emoji-head" aria-hidden="true">${escapeHtml(g.avatarEmoji || '💖')}</span>`;
+        }
+        if (peerName) peerName.textContent = g.name;
+        if (peerSub) {
+          peerSub.textContent = g.isPendingInvite
+            ? `Invitación a grupo · ${g.memberCount || 1} participantes`
+            : `${g.acceptedCount || 1} miembros activos · Grupo`;
+        }
+        if (btnBlockHeader) {
+          btnBlockHeader.title = 'Salir del grupo';
+          btnBlockHeader.setAttribute('aria-label', 'Salir del grupo');
+        }
+        if (outBanner) outBanner.hidden = true;
+        if (permCard) {
+          permCard.hidden = !g.isPendingInvite;
+          if (permBadge) permBadge.textContent = '👥 Invitación de grupo';
+          if (permTitle) permTitle.textContent = `¿Deseas unirte al grupo «${g.name}»?`;
+          if (permDesc) {
+            permDesc.textContent =
+              'Al unirte podrás leer y enviar mensajes, fotos y videos al grupo. El Escudo IA protege el contenido sensible automáticamente.';
+          }
+          if (btnAccept) btnAccept.textContent = 'Unirme al grupo';
+          if (btnDecline) btnDecline.textContent = 'Rechazar';
+          if (btnBlockFromReq) btnBlockFromReq.hidden = true;
+        }
+        if (composer) composer.hidden = Boolean(g.isPendingInvite);
+        if (textInput) {
+          textInput.disabled = !g.canSendMessages;
+          textInput.placeholder = g.canSendMessages ? `Escribe en ${g.name}...` : 'Acepta la invitación para escribir...';
+        }
+        if (attachBtn) attachBtn.disabled = !g.canSendMedia;
+        if (sendBtn) sendBtn.disabled = !g.canSendMessages || dmState.sending;
+      } else if (t) {
+        const peer = t.otherUser;
+        if (peerRing) {
+          peerRing.classList.remove('is-group-ring');
+          peerRing.innerHTML = `<img src="${escapeHtml(peer.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(peer.displayName)}" id="dm-peer-avatar">`;
+        }
+        if (peerName) peerName.textContent = peer.displayName;
+        if (peerSub) {
+          peerSub.textContent = t.isPendingIncoming
+            ? `@${peer.alias} · Solicitud de permiso`
+            : t.isPendingOutgoing
+            ? `@${peer.alias} · Esperando permiso`
+            : `@${peer.alias} · Chat privado activo`;
+        }
+        if (btnBlockHeader) {
+          btnBlockHeader.title = 'Bloquear usuario';
+          btnBlockHeader.setAttribute('aria-label', 'Bloquear usuario');
+        }
+        if (outBanner) {
+          outBanner.hidden = !(t.isPendingOutgoing && t.messageCount > 0);
+          if (outText) {
+            outText.textContent = `Solicitud enviada a @${peer.alias} · Esperando que acepte tu permiso`;
+          }
+        }
+        if (permCard) {
+          permCard.hidden = !t.isPendingIncoming;
+          if (permBadge) permBadge.textContent = '✨ Nueva solicitud de chat';
+          if (permTitle) permTitle.textContent = `¿Deseas permitir que @${peer.alias} chatee contigo?`;
+          if (permDesc) {
+            permDesc.textContent =
+              'Si aceptas podrán enviarse mensajes, fotos y videos. El Escudo IA difumina contenido sexualizado automáticamente.';
+          }
+          if (btnAccept) btnAccept.textContent = 'Aceptar permiso';
+          if (btnDecline) btnDecline.textContent = 'Rechazar';
+          if (btnBlockFromReq) btnBlockFromReq.hidden = false;
+        }
+        if (composer) composer.hidden = Boolean(t.isPendingIncoming);
+        if (textInput) {
+          textInput.disabled = !t.canSendMessages;
+          textInput.placeholder = !t.canSendMessages
+            ? 'Esperando permiso...'
+            : t.isPendingOutgoing
+            ? `Saluda a @${peer.alias}...`
+            : 'Escribe un mensaje...';
+        }
+        if (attachBtn) attachBtn.disabled = !t.canSendMedia;
+        if (sendBtn) sendBtn.disabled = !t.canSendMessages || dmState.sending;
+      }
+
       if (!scroll) return;
       if (!dmState.messages.length) {
+        if (g) {
+          const memberAliases = (g.members || []).slice(0, 5).map((m) => `@${m.alias}`).join(' · ');
+          const groupIcebreakers = [
+            '🎉 ¡Bienvenidos al grupo!',
+            '💖 ¡Vamos juntos por el Top Latidos!',
+            '🔥 ¿Quién está activo hoy?',
+          ];
+          scroll.innerHTML = `
+            <div class="dm-hero-intro">
+              <div class="dm-hero-avatar-ring">
+                <span class="dm-hero-group-emoji" aria-hidden="true">${escapeHtml(g.avatarEmoji || '💖')}</span>
+                <span class="dm-hero-spark" aria-hidden="true">✦</span>
+              </div>
+              <strong class="dm-hero-name">${escapeHtml(g.name)}</strong>
+              <span class="dm-hero-handle">${escapeHtml(memberAliases || `${g.memberCount || 1} participantes`)}</span>
+              <div class="dm-hero-note">
+                <strong>👥 Chat grupal protegido con Escudo IA</strong>
+                <span>Todos los miembros invitados eligen si desean unirse. Fotos y videos sensibles se difuminan automáticamente.</span>
+              </div>
+              ${
+                g.canSendMessages
+                  ? `<div class="dm-icebreaker-wrap">
+                      <span class="dm-icebreaker-label">Rompe el hielo en el grupo:</span>
+                      <div class="dm-icebreaker-chips">
+                        ${groupIcebreakers
+                          .map(
+                            (txt) =>
+                              `<button type="button" class="dm-ice-chip" data-dm-icebreaker="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>`
+                  : ''
+              }
+            </div>`;
+          return;
+        }
+
+        const peer = t.otherUser;
+        const icebreakers = [
+          '👋 ¡Hola! Me encantó tu perfil',
+          '💖 Te vi en Lati2, ¿hablamos?',
+          '✨ ¡Mucho éxito rumbo al Top Latidos!',
+        ];
         scroll.innerHTML = `
-          <div class="dm-empty-state" style="padding:28px 16px;">
-            <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
-            <strong>${escapeHtml(peer.displayName)} (@${escapeHtml(peer.alias)})</strong>
-            <p>${
-              t.isPendingOutgoing
-                ? 'Envía un saludo respetuoso para pedirle permiso de chatear en privado.'
-                : 'Aún no hay mensajes. ¡Empieza la conversación!'
-            }</p>
+          <div class="dm-hero-intro">
+            <div class="dm-hero-avatar-ring">
+              <img src="${escapeHtml(peer.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(peer.displayName)}">
+              <span class="dm-hero-spark" aria-hidden="true">✦</span>
+            </div>
+            <strong class="dm-hero-name">${escapeHtml(peer.displayName)}</strong>
+            <span class="dm-hero-handle">@${escapeHtml(peer.alias)}${peer.city ? ` · ${escapeHtml(peer.city)}` : ''}</span>
+            <button type="button" class="dm-hero-profile-pill" data-dm-visit-peer="${escapeHtml(peer.alias)}">Ver perfil</button>
+
+            <div class="dm-hero-note">
+              ${
+                t.isPendingOutgoing
+                  ? '<strong>✨ Pide permiso con tu primer mensaje</strong><span>Envía un saludo divertido. Fotos y videos se activan apenas acepte.</span>'
+                  : '<strong>💬 Chat privado desbloqueado</strong><span>Pueden enviarse mensajes, fotos y videos protegidos con Escudo IA.</span>'
+              }
+            </div>
+
+            ${
+              t.canSendMessages
+                ? `<div class="dm-icebreaker-wrap">
+                    <span class="dm-icebreaker-label">Toca para romper el hielo:</span>
+                    <div class="dm-icebreaker-chips">
+                      ${icebreakers
+                        .map(
+                          (txt) =>
+                            `<button type="button" class="dm-ice-chip" data-dm-icebreaker="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>`
+                : ''
+            }
           </div>`;
         return;
       }
@@ -5378,6 +5545,8 @@
       scroll.innerHTML = dmState.messages
         .map((m) => {
           const hasMedia = Boolean(m.mediaUrl);
+          const senderAlias = g ? m.senderAlias || '' : t?.otherUser?.alias || '';
+          const senderName = g ? m.senderName || 'Usuario' : t?.otherUser?.displayName || 'Usuario';
           let mediaHtml = '';
           if (hasMedia) {
             if (m.shouldBlurForViewer) {
@@ -5396,7 +5565,7 @@
                     <p class="dm-sensitive-reason">${escapeHtml(m.sensitivityReason || 'Protegido automáticamente por el Escudo IA de Lati2.')}</p>
                     <div class="dm-sensitive-actions">
                       <button type="button" class="btn-dm-reveal" data-dm-reveal-id="${m.id}">Sí, ver contenido</button>
-                      <button type="button" class="btn-dm-keep-hidden" data-dm-block-sender="${escapeHtml(peer.alias)}" data-dm-block-name="${escapeHtml(peer.displayName)}">Mantener oculto · Bloquear</button>
+                      <button type="button" class="btn-dm-keep-hidden" data-dm-block-sender="${escapeHtml(senderAlias)}" data-dm-block-name="${escapeHtml(senderName)}">Mantener oculto · Bloquear</button>
                     </div>
                   </div>
                 </div>`;
@@ -5428,9 +5597,14 @@
           const bodyHtml = m.body
             ? `<div class="${hasMedia ? 'dm-bubble-caption' : ''}">${escapeHtml(m.body)}</div>`
             : '';
+          const groupSenderTag =
+            g && !m.isMine
+              ? `<span class="dm-sender-mini-label">${escapeHtml(m.senderName || 'Usuario')} (@${escapeHtml(m.senderAlias || '')})</span>`
+              : '';
 
           return `
             <div class="dm-msg-row ${m.isMine ? 'is-mine' : 'is-peer'}" data-dm-msg-id="${m.id}">
+              ${groupSenderTag}
               <div class="dm-bubble ${hasMedia ? 'has-media' : ''}">
                 ${mediaHtml}
                 ${bodyHtml}
@@ -5445,19 +5619,51 @@
       });
     }
 
+    async function loadDmQuickPeople() {
+      const rail = $('#dm-quick-people');
+      const wrap = $('#dm-quick-rail-wrap');
+      if (!rail || !state.me) return;
+      try {
+        const res = await api('/api/chat/search?q=');
+        const items = Array.isArray(res.items) ? res.items.slice(0, 10) : [];
+        if (wrap) wrap.hidden = !items.length;
+        rail.innerHTML = items
+          .map(
+            (u) => `
+            <button type="button" class="dm-quick-bubble" data-dm-start-alias="${escapeHtml(u.alias)}" title="Chatear con @${escapeHtml(u.alias)}">
+              <span class="dm-quick-ring">
+                <img src="${escapeHtml(u.avatarUrl)}" alt="${escapeHtml(u.displayName)}" loading="lazy">
+                <span class="dm-quick-online" aria-hidden="true"></span>
+              </span>
+              <span class="dm-quick-name">${escapeHtml(String(u.displayName || u.alias).split(' ')[0])}</span>
+            </button>`
+          )
+          .join('');
+      } catch {
+        if (wrap) wrap.hidden = true;
+      }
+    }
+
     async function loadDmInbox({ keepOpenThread = false } = {}) {
       if (!state.me) return;
       try {
-        const res = await api('/api/chat/threads');
-        dmState.activeThreads = Array.isArray(res.active) ? res.active : [];
-        dmState.requestThreads = Array.isArray(res.requests) ? res.requests : [];
-        updateDmBadge(res.totalUnread || 0);
+        const [threadsRes, groupsRes] = await Promise.all([
+          api('/api/chat/threads'),
+          api('/api/chat/groups').catch(() => ({ active: [], invites: [] })),
+        ]);
+        dmState.activeThreads = Array.isArray(threadsRes.active) ? threadsRes.active : [];
+        dmState.requestThreads = Array.isArray(threadsRes.requests) ? threadsRes.requests : [];
+        dmState.activeGroups = Array.isArray(groupsRes.active) ? groupsRes.active : [];
+        dmState.inviteGroups = Array.isArray(groupsRes.invites) ? groupsRes.invites : [];
+        updateDmBadge(threadsRes.totalUnread || 0);
         if (!keepOpenThread) {
           dmState.openThread = null;
+          dmState.openGroup = null;
           clearPendingMedia();
         }
         renderDmInbox();
         renderDmThread();
+        loadDmQuickPeople();
       } catch (err) {
         showToast(err.message);
       }
@@ -5470,7 +5676,25 @@
       }
       try {
         const res = await api(`/api/chat/threads/${encodeURIComponent(threadId)}/messages`);
+        dmState.openGroup = null;
         dmState.openThread = res.thread;
+        dmState.messages = Array.isArray(res.messages) ? res.messages : [];
+        updateDmBadge(res.totalUnread || 0);
+        renderDmThread();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function openDmGroupById(groupId) {
+      if (!state.me) {
+        openAuthDialog('login');
+        return;
+      }
+      try {
+        const res = await api(`/api/chat/groups/${encodeURIComponent(groupId)}/messages`);
+        dmState.openThread = null;
+        dmState.openGroup = res.group;
         dmState.messages = Array.isArray(res.messages) ? res.messages : [];
         updateDmBadge(res.totalUnread || 0);
         renderDmThread();
@@ -5499,6 +5723,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ recipientAlias: clean }),
         });
+        dmState.openGroup = null;
         dmState.openThread = res.thread;
         dmState.messages = Array.isArray(res.messages) ? res.messages : [];
         renderDmThread();
@@ -5514,15 +5739,25 @@
 
     window.__lati2RefreshDm = () => {
       if (dmState.openingDirect) return;
-      if (!dmState.openThread) {
-        loadDmInbox();
-      } else {
+      if (dmState.openGroup) {
+        openDmGroupById(dmState.openGroup.id);
+      } else if (dmState.openThread) {
         openDmThreadById(dmState.openThread.id);
+      } else {
+        loadDmInbox();
       }
     };
 
     window.__lati2OnDmRealtime = (evData) => {
       if (state.activeView !== 'chat') return;
+      if (evData.kind === 'group_message' || evData.kind === 'group_invite') {
+        if (dmState.openGroup && Number(dmState.openGroup.id) === Number(evData.groupId)) {
+          openDmGroupById(dmState.openGroup.id);
+        } else {
+          loadDmInbox({ keepOpenThread: Boolean(dmState.openThread || dmState.openGroup) });
+        }
+        return;
+      }
       if (dmState.openThread && Number(dmState.openThread.id) === Number(evData.threadId)) {
         if (evData.kind === 'declined') {
           showToast('La solicitud de chat fue rechazada.');
@@ -5531,9 +5766,215 @@
           openDmThreadById(dmState.openThread.id);
         }
       } else {
-        loadDmInbox({ keepOpenThread: Boolean(dmState.openThread) });
+        loadDmInbox({ keepOpenThread: Boolean(dmState.openThread || dmState.openGroup) });
       }
     };
+
+    // Multi-Recipient / Group Creation Modal Helpers
+    function renderMultiUsersList(filterText = '') {
+      const list = $('#dm-multi-users-list');
+      const countEl = $('#dm-multi-count');
+      if (countEl) {
+        const n = dmState.multiSelected.size;
+        countEl.textContent = `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'}`;
+      }
+      if (!list) return;
+      const q = String(filterText || '').trim().toLowerCase();
+      const filtered = dmState.multiUsers.filter((u) => {
+        if (!q) return true;
+        return (
+          String(u.alias || '').toLowerCase().includes(q) ||
+          String(u.displayName || '').toLowerCase().includes(q) ||
+          String(u.city || '').toLowerCase().includes(q)
+        );
+      });
+      if (!filtered.length) {
+        list.innerHTML = '<div class="empty-note" style="padding:10px;">No encontramos personas con ese filtro.</div>';
+        return;
+      }
+      list.innerHTML = filtered
+        .map((u) => {
+          const selected = dmState.multiSelected.has(u.alias);
+          return `
+            <button type="button" class="dm-multi-user-row ${selected ? 'is-selected' : ''}" data-multi-toggle-alias="${escapeHtml(u.alias)}">
+              <span class="dm-multi-user-left">
+                <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
+                <span class="dm-multi-user-text">
+                  <strong>${escapeHtml(u.displayName)}</strong>
+                  <span>@${escapeHtml(u.alias)}${u.city ? ` · ${escapeHtml(u.city)}` : ''}</span>
+                </span>
+              </span>
+              <span class="dm-multi-check" aria-hidden="true">${selected ? '✓' : ''}</span>
+            </button>`;
+        })
+        .join('');
+    }
+
+    async function openMultiChatModal(mode) {
+      if (!state.me) {
+        showToast('Inicia sesión o crea tu cuenta gratis para usar grupos y mensajes múltiples.');
+        openAuthDialog('register');
+        return;
+      }
+      dmState.multiMode = mode === 'broadcast' ? 'broadcast' : 'group';
+      dmState.multiSelected = new Set();
+      dmState.multiEmoji = '💖';
+      const isGroup = dmState.multiMode === 'group';
+
+      const dlg = $('#dialog-dm-multi');
+      const titleEl = $('#dm-multi-title');
+      const subEl = $('#dm-multi-sub');
+      const groupFields = $('#dm-group-fields');
+      const nameInput = $('#dm-group-name');
+      const searchInput = $('#dm-multi-search');
+      const msgLabel = $('#dm-multi-msg-label');
+      const msgInput = $('#dm-multi-message');
+      const feedback = $('#dm-multi-feedback');
+      const submitBtn = $('#btn-dm-multi-submit');
+
+      if (titleEl) titleEl.textContent = isGroup ? 'Crear grupo' : 'Enviar a varias personas';
+      if (subEl) {
+        subEl.textContent = isGroup
+          ? 'Crea un grupo privado: cada invitado acepta o rechaza en Solicitudes.'
+          : 'Envía el mismo mensaje en privado a varias personas al mismo tiempo.';
+      }
+      if (groupFields) groupFields.hidden = !isGroup;
+      if (nameInput) nameInput.value = '';
+      if (searchInput) searchInput.value = '';
+      if (msgLabel) msgLabel.textContent = isGroup ? 'Mensaje inicial (opcional)' : 'Mensaje para enviar a todos';
+      if (msgInput) {
+        msgInput.value = '';
+        msgInput.placeholder = isGroup
+          ? 'Escribe un saludo de bienvenida para el grupo...'
+          : 'Escribe el mensaje que llegará a cada persona...';
+      }
+      if (feedback) feedback.textContent = '';
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = isGroup ? 'Crear grupo' : 'Enviar a seleccionados';
+      }
+      $$('[data-group-emoji]').forEach((b) => b.classList.toggle('is-active', b.dataset.groupEmoji === '💖'));
+
+      if (dlg && !dlg.open) dlg.showModal();
+      const list = $('#dm-multi-users-list');
+      if (list) list.innerHTML = '<div class="empty-note" style="padding:10px;">Cargando participantes...</div>';
+      try {
+        const res = await api('/api/chat/search?q=');
+        dmState.multiUsers = Array.isArray(res.items) ? res.items : [];
+        renderMultiUsersList('');
+      } catch (err) {
+        if (list) list.innerHTML = `<div class="empty-note" style="padding:10px;">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    $('#btn-dm-new-group')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openMultiChatModal('group');
+    });
+
+    $('#btn-dm-broadcast')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openMultiChatModal('broadcast');
+    });
+
+    let dmMultiSearchTimer = null;
+    $('#dm-multi-search')?.addEventListener('input', (e) => {
+      const q = (e.target.value || '').trim();
+      renderMultiUsersList(q);
+      clearTimeout(dmMultiSearchTimer);
+      if (q.length >= 2) {
+        dmMultiSearchTimer = setTimeout(async () => {
+          try {
+            const res = await api(`/api/chat/search?q=${encodeURIComponent(q)}`);
+            const found = Array.isArray(res.items) ? res.items : [];
+            const map = new Map(dmState.multiUsers.map((u) => [u.alias, u]));
+            for (const u of found) map.set(u.alias, u);
+            dmState.multiUsers = [...map.values()];
+            renderMultiUsersList($('#dm-multi-search')?.value || '');
+          } catch { /* ok */ }
+        }, 220);
+      }
+    });
+
+    $('#form-dm-multi')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (dmState.multiSubmitting) return;
+      const feedback = $('#dm-multi-feedback');
+      const submitBtn = $('#btn-dm-multi-submit');
+      const selectedAliases = [...dmState.multiSelected];
+      const msg = ($('#dm-multi-message')?.value || '').trim();
+
+      if (!selectedAliases.length) {
+        if (feedback) feedback.textContent = 'Selecciona al menos 1 persona de la lista.';
+        return;
+      }
+
+      if (dmState.multiMode === 'group') {
+        const name = ($('#dm-group-name')?.value || '').trim();
+        if (name.length < 2) {
+          if (feedback) feedback.textContent = 'Ponle un nombre al grupo (mínimo 2 caracteres).';
+          return;
+        }
+        dmState.multiSubmitting = true;
+        if (feedback) feedback.textContent = '';
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const res = await api('/api/chat/groups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name,
+              avatarEmoji: dmState.multiEmoji || '💖',
+              memberAliases: selectedAliases,
+              welcomeMessage: msg,
+            }),
+          });
+          $('#dialog-dm-multi')?.close();
+          dmState.openThread = null;
+          dmState.openGroup = res.group;
+          dmState.messages = Array.isArray(res.messages) ? res.messages : [];
+          window.Lati2Sound?.success();
+          showToast(res.message || `Grupo «${name}» creado.`);
+          renderDmThread();
+        } catch (err) {
+          if (feedback) feedback.textContent = err.message;
+          window.Lati2Sound?.error();
+        } finally {
+          dmState.multiSubmitting = false;
+          if (submitBtn) submitBtn.disabled = false;
+        }
+        return;
+      }
+
+      // Broadcast mode (Enviar a varias personas a la vez)
+      if (!msg) {
+        if (feedback) feedback.textContent = 'Escribe el mensaje que deseas enviar a las personas seleccionadas.';
+        return;
+      }
+      dmState.multiSubmitting = true;
+      if (feedback) feedback.textContent = '';
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await api('/api/chat/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipientAliases: selectedAliases,
+            body: msg,
+          }),
+        });
+        $('#dialog-dm-multi')?.close();
+        window.Lati2Sound?.success();
+        showToast(res.message || 'Mensaje enviado a las personas seleccionadas.');
+        await loadDmInbox({ keepOpenThread: false });
+      } catch (err) {
+        if (feedback) feedback.textContent = err.message;
+        window.Lati2Sound?.error();
+      } finally {
+        dmState.multiSubmitting = false;
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
 
     // Entry point buttons: Header DM, Profile DM, Feed DM
     $('#btn-open-dm')?.addEventListener('click', () => {
@@ -5544,6 +5985,7 @@
         return;
       }
       dmState.openThread = null;
+      dmState.openGroup = null;
       setActiveView('chat');
       loadDmInbox();
     });
@@ -5562,39 +6004,76 @@
     $('#btn-dm-back')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
       dmState.openThread = null;
+      dmState.openGroup = null;
       clearPendingMedia();
       loadDmInbox({ keepOpenThread: false });
     });
 
     $('#btn-dm-peer-profile')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
+      if (dmState.openGroup) {
+        const names = (dmState.openGroup.members || [])
+          .map((m) => `@${m.alias}${m.status === 'invited' ? ' (invitado)' : ''}`)
+          .join(', ');
+        showToast(`👥 ${dmState.openGroup.name}: ${names || 'Sin miembros'}`);
+        return;
+      }
       const alias = dmState.openThread?.otherUser?.alias;
       if (alias) loadProfileByAlias(alias, true);
     });
 
-    // Block peer straight from DM header or Request consent card
-    async function blockCurrentDmPeer() {
-      const peer = dmState.openThread?.otherUser;
-      if (!peer) return;
+    // Block peer by alias (1-to-1 DM or sender inside Group)
+    async function blockAliasFromDm(targetAlias, targetName) {
+      if (!targetAlias) return;
       const confirmed = window.confirm(
-        `¿Bloquear a ${peer.displayName} (@${peer.alias})?\n\nYa no podrá chatear contigo ni ver tu perfil, fotos o corazón.`
+        `¿Bloquear a ${targetName || targetAlias} (@${targetAlias})?\n\nYa no podrá chatear contigo ni ver tu perfil, fotos o corazón.`
       );
       if (!confirmed) return;
       try {
-        const res = await api(`/api/blocks/${encodeURIComponent(peer.alias)}`, { method: 'POST' });
+        const res = await api(`/api/blocks/${encodeURIComponent(targetAlias)}`, { method: 'POST' });
         try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         state.blockedUsersCount = Number(res.blockedCount ?? (state.blockedUsersCount || 0) + 1);
         const countEl = $('#opt-blocked-count');
         if (countEl) countEl.textContent = String(state.blockedUsersCount);
         window.Lati2Sound?.success();
-        showToast(res.message || `Bloqueaste a @${peer.alias}.`);
-        dmState.openThread = null;
-        clearPendingMedia();
-        await loadDmInbox({ keepOpenThread: false });
+        showToast(res.message || `Bloqueaste a @${targetAlias}.`);
+        if (dmState.openGroup) {
+          await openDmGroupById(dmState.openGroup.id);
+        } else {
+          dmState.openThread = null;
+          clearPendingMedia();
+          await loadDmInbox({ keepOpenThread: false });
+        }
       } catch (err) {
         window.Lati2Sound?.error();
         showToast(err.message);
       }
+    }
+
+    async function blockCurrentDmPeer() {
+      if (dmState.openGroup) {
+        const g = dmState.openGroup;
+        const confirmed = window.confirm(`¿Salir del grupo «${g.name}»?`);
+        if (!confirmed) return;
+        try {
+          const res = await api(`/api/chat/groups/${g.id}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'leave' }),
+          });
+          updateDmBadge(res.totalUnread || 0);
+          dmState.openGroup = null;
+          clearPendingMedia();
+          showToast(res.message || 'Saliste del grupo.');
+          await loadDmInbox({ keepOpenThread: false });
+        } catch (err) {
+          showToast(err.message);
+        }
+        return;
+      }
+      const peer = dmState.openThread?.otherUser;
+      if (!peer) return;
+      await blockAliasFromDm(peer.alias, peer.displayName);
     }
 
     $('#btn-dm-block-peer')?.addEventListener('click', () => {
@@ -5606,9 +6085,28 @@
       blockCurrentDmPeer();
     });
 
-    // Accept / Decline permission request
+    // Accept / Decline permission request (1-to-1 DM or Group Invitation)
     $('#btn-dm-accept')?.addEventListener('click', async () => {
       window.Lati2Sound?.tap();
+      if (dmState.openGroup) {
+        const g = dmState.openGroup;
+        try {
+          const res = await api(`/api/chat/groups/${g.id}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'accept' }),
+          });
+          dmState.openGroup = res.group;
+          updateDmBadge(res.totalUnread || 0);
+          window.Lati2Sound?.success();
+          showToast(res.message || `Te uniste a «${g.name}».`);
+          await openDmGroupById(g.id);
+        } catch (err) {
+          window.Lati2Sound?.error();
+          showToast(err.message);
+        }
+        return;
+      }
       const t = dmState.openThread;
       if (!t) return;
       try {
@@ -5630,6 +6128,24 @@
 
     $('#btn-dm-decline')?.addEventListener('click', async () => {
       window.Lati2Sound?.tap();
+      if (dmState.openGroup) {
+        const g = dmState.openGroup;
+        try {
+          const res = await api(`/api/chat/groups/${g.id}/respond`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'decline' }),
+          });
+          updateDmBadge(res.totalUnread || 0);
+          dmState.openGroup = null;
+          showToast(res.message || 'Invitación al grupo rechazada.');
+          await loadDmInbox({ keepOpenThread: false });
+        } catch (err) {
+          window.Lati2Sound?.error();
+          showToast(err.message);
+        }
+        return;
+      }
       const t = dmState.openThread;
       if (!t) return;
       try {
@@ -5693,8 +6209,9 @@
     // Photo & Video attachment picker + client-side visual preview & skin analysis
     $('#btn-dm-attach')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
-      if (!dmState.openThread?.canSendMedia) {
-        showToast('Espera a que acepte tu permiso de chat para enviar fotos o videos.');
+      const canMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
+      if (!canMedia) {
+        showToast('Primero se necesita permiso aceptado para enviar fotos o videos.');
         return;
       }
       $('#dm-media-input')?.click();
@@ -5734,15 +6251,18 @@
       clearPendingMedia();
     });
 
-    // Send text, photo, or video message
+    // Send text, photo, or video message (1-to-1 DM OR Group Chat)
     $('#dm-composer')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const g = dmState.openGroup;
       const t = dmState.openThread;
-      if (!t || dmState.sending) return;
+      if ((!t && !g) || dmState.sending) return;
       const input = $('#dm-text-input');
       const text = (input?.value || '').trim();
       const file = dmState.pendingFile;
       if (!text && !file) return;
+
+      const endpoint = g ? `/api/chat/groups/${g.id}/messages` : `/api/chat/threads/${t.id}/messages`;
 
       dmState.sending = true;
       const sendBtn = $('#btn-dm-send');
@@ -5761,13 +6281,13 @@
             fd.append('centerSkinRatio', String(stats.centerSkinRatio || 0));
             if (stats.previewFrame) fd.append('previewFrame', stats.previewFrame);
           }
-          res = await api(`/api/chat/threads/${t.id}/messages`, {
+          res = await api(endpoint, {
             method: 'POST',
             body: fd,
             timeoutMs: 35000,
           });
         } else {
-          res = await api(`/api/chat/threads/${t.id}/messages`, {
+          res = await api(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ body: text }),
@@ -5776,7 +6296,8 @@
 
         if (input) input.value = '';
         clearPendingMedia();
-        if (res.thread) dmState.openThread = res.thread;
+        if (g && res.group) dmState.openGroup = res.group;
+        if (!g && res.thread) dmState.openThread = res.thread;
         if (res.message) dmState.messages.push(res.message);
         window.Lati2Sound?.tap();
         renderDmThread();
@@ -5785,11 +6306,12 @@
         showToast(err.message);
       } finally {
         dmState.sending = false;
-        if (sendBtn) sendBtn.disabled = !dmState.openThread?.canSendMessages;
+        const canSend = dmState.openGroup ? dmState.openGroup.canSendMessages : dmState.openThread?.canSendMessages;
+        if (sendBtn) sendBtn.disabled = !canSend;
       }
     });
 
-    // Delegated clicks inside DM & Feed DM buttons
+    // Delegated clicks inside DM, Groups, Multi-Recipient Modal & Feed DM buttons
     document.addEventListener('click', async (e) => {
       const feedDmBtn = e.target.closest('[data-feed-dm]');
       if (feedDmBtn) {
@@ -5821,14 +6343,46 @@
         return;
       }
 
-      // Reveal sensitive photo/video after answering "Sí, ver contenido"
+      const groupRow = e.target.closest('[data-open-dm-group]');
+      if (groupRow) {
+        window.Lati2Sound?.tap();
+        openDmGroupById(Number(groupRow.dataset.openDmGroup));
+        return;
+      }
+
+      // Group Emoji Picker inside #dialog-dm-multi
+      const emoBtn = e.target.closest('[data-group-emoji]');
+      if (emoBtn) {
+        window.Lati2Sound?.tap();
+        dmState.multiEmoji = emoBtn.dataset.groupEmoji || '💖';
+        $$('[data-group-emoji]').forEach((b) => b.classList.toggle('is-active', b === emoBtn));
+        return;
+      }
+
+      // Multi-Select User Row inside #dialog-dm-multi
+      const multiRow = e.target.closest('[data-multi-toggle-alias]');
+      if (multiRow) {
+        window.Lati2Sound?.tap();
+        const alias = multiRow.dataset.multiToggleAlias;
+        if (alias) {
+          if (dmState.multiSelected.has(alias)) dmState.multiSelected.delete(alias);
+          else dmState.multiSelected.add(alias);
+          renderMultiUsersList($('#dm-multi-search')?.value || '');
+        }
+        return;
+      }
+
+      // Reveal sensitive photo/video after answering "Sí, ver contenido" (DM or Group)
       const revealBtn = e.target.closest('[data-dm-reveal-id]');
       if (revealBtn) {
         window.Lati2Sound?.tap();
         const msgId = Number(revealBtn.dataset.dmRevealId);
+        const url = dmState.openGroup
+          ? `/api/chat/group-messages/${msgId}/reveal`
+          : `/api/chat/messages/${msgId}/reveal`;
         revealBtn.disabled = true;
         try {
-          const res = await api(`/api/chat/messages/${msgId}/reveal`, {
+          const res = await api(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ reveal: true }),
@@ -5842,13 +6396,16 @@
         return;
       }
 
-      // Re-hide revealed sensitive photo/video
+      // Re-hide revealed sensitive photo/video (DM or Group)
       const hideBtn = e.target.closest('[data-dm-hide-id]');
       if (hideBtn) {
         window.Lati2Sound?.tap();
         const msgId = Number(hideBtn.dataset.dmHideId);
+        const url = dmState.openGroup
+          ? `/api/chat/group-messages/${msgId}/reveal`
+          : `/api/chat/messages/${msgId}/reveal`;
         try {
-          const res = await api(`/api/chat/messages/${msgId}/reveal`, {
+          const res = await api(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ reveal: false }),
@@ -5861,11 +6418,14 @@
         return;
       }
 
-      // Keep hidden & block sender right from sensitive shield card
+      // Keep hidden & block sender right from sensitive shield card (DM or Group)
       const blockSenderBtn = e.target.closest('[data-dm-block-sender]');
       if (blockSenderBtn) {
         window.Lati2Sound?.tap();
-        blockCurrentDmPeer();
+        const targetAlias = blockSenderBtn.dataset.dmBlockSender;
+        const targetName = blockSenderBtn.dataset.dmBlockName;
+        if (targetAlias) blockAliasFromDm(targetAlias, targetName);
+        else blockCurrentDmPeer();
         return;
       }
 
@@ -5874,6 +6434,34 @@
       if (zoomImg) {
         const src = zoomImg.dataset.dmZoomImg;
         if (src) window.open(src, '_blank', 'noopener');
+        return;
+      }
+
+      // 1-Tap Fun Icebreaker Greeting Chip -> fills input and focuses ready to send
+      const iceBtn = e.target.closest('[data-dm-icebreaker]');
+      if (iceBtn) {
+        window.Lati2Sound?.tap();
+        const input = $('#dm-text-input');
+        if (input && !input.disabled) {
+          input.value = iceBtn.dataset.dmIcebreaker || '';
+          input.focus();
+        }
+        return;
+      }
+
+      // Visit peer profile from inside intro hero card
+      const visitPeerBtn = e.target.closest('[data-dm-visit-peer]');
+      if (visitPeerBtn) {
+        window.Lati2Sound?.tap();
+        const alias = visitPeerBtn.dataset.dmVisitPeer;
+        if (alias) loadProfileByAlias(alias, true);
+        return;
+      }
+
+      // Escudo IA info pill in thread header
+      if (e.target.closest('#btn-dm-shield-info')) {
+        window.Lati2Sound?.tap();
+        showToast('🛡️ Escudo IA activo: fotos/videos sexualizados llegan difuminados preguntando si deseas verlos. El contenido normal pasa directo.');
       }
     });
   }
@@ -5920,11 +6508,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v26-modern-icons').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v27-vibrant-chat').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=26')
+        .register('/sw.js?v=27')
         .then((reg) => {
           reg.update().catch(() => {});
         })

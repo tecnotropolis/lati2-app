@@ -1121,6 +1121,10 @@ app.delete('/api/account', requireAuth, (req, res) => {
       ['DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?', [uid, uid]],
       ['DELETE FROM dm_messages WHERE sender_id = ? OR recipient_id = ?', [uid, uid]],
       ['DELETE FROM dm_threads WHERE user1_id = ? OR user2_id = ?', [uid, uid]],
+      ['DELETE FROM dm_group_message_reveals WHERE user_id = ?', [uid]],
+      ['DELETE FROM dm_group_messages WHERE sender_id = ?', [uid]],
+      ['DELETE FROM dm_group_members WHERE user_id = ?', [uid]],
+      ['DELETE FROM dm_groups WHERE creator_id = ?', [uid]],
       ['DELETE FROM users WHERE id = ?', [uid]],
     ];
     for (const [sql, params] of cleanupTables) {
@@ -1338,10 +1342,14 @@ function getDmUnreadSummary(userId) {
       .get(userId, ...visibleThreadIds);
     unreadMessages = Number(row?.c || 0);
   }
+  const groupInvitesCount = Number(
+    db.prepare("SELECT COUNT(*) AS c FROM dm_group_members WHERE user_id = ? AND status = 'invited'").get(userId)?.c || 0
+  );
+  const totalPending = pendingRequestsCount + groupInvitesCount;
   return {
-    unreadCount: Math.max(unreadMessages, pendingRequestsCount),
+    unreadCount: Math.max(unreadMessages, totalPending),
     unreadMessages,
-    pendingRequestsCount,
+    pendingRequestsCount: totalPending,
   };
 }
 
@@ -1924,6 +1932,543 @@ app.post('/api/chat/messages/:id/reveal', requireAuth, (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo actualizar la visibilidad del contenido.' });
+  }
+});
+
+// ---------- MULTI-RECIPIENT MESSAGE BROADCAST (ENVIAR A VARIAS PERSONAS A LA VEZ) ----------
+app.post('/api/chat/broadcast', requireAuth, (req, res) => {
+  try {
+    const rawAliases = Array.isArray(req.body?.recipientAliases) ? req.body.recipientAliases : [];
+    const bodyText = String(req.body?.body || '').trim().slice(0, 1500);
+    if (!bodyText) {
+      return res.status(400).json({ error: 'Escribe el mensaje que deseas enviar.' });
+    }
+    const uniqueAliases = [...new Set(rawAliases.map((a) => normalizeAlias(a)).filter(Boolean))].slice(0, 20);
+    if (!uniqueAliases.length) {
+      return res.status(400).json({ error: 'Selecciona al menos una persona destinataria.' });
+    }
+
+    let sentCount = 0;
+    let requestsCreatedCount = 0;
+    let skippedPendingCount = 0;
+    let blockedSkippedCount = 0;
+
+    for (const alias of uniqueAliases) {
+      const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+      if (!target || Number(target.id) === Number(req.user.id)) continue;
+      if (isBlockedBetween(req.user.id, target.id)) {
+        blockedSkippedCount += 1;
+        continue;
+      }
+
+      const u1 = Math.min(Number(req.user.id), Number(target.id));
+      const u2 = Math.max(Number(req.user.id), Number(target.id));
+      let thread = db.prepare('SELECT * FROM dm_threads WHERE user1_id = ? AND user2_id = ?').get(u1, u2);
+      let isNewRequest = false;
+
+      if (!thread) {
+        const info = db
+          .prepare(
+            `INSERT INTO dm_threads (user1_id, user2_id, initiator_id, recipient_id, status, last_message_preview, last_message_at)
+             VALUES (?, ?, ?, ?, 'pending', ?, datetime('now'))`
+          )
+          .run(u1, u2, req.user.id, target.id, bodyText.slice(0, 120));
+        thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(info.lastInsertRowid);
+        isNewRequest = true;
+      } else if (thread.status === 'declined') {
+        db.prepare(
+          `UPDATE dm_threads
+           SET initiator_id = ?, recipient_id = ?, status = 'pending', accepted_at = NULL,
+               last_message_preview = ?, last_message_at = datetime('now')
+           WHERE id = ?`
+        ).run(req.user.id, target.id, bodyText.slice(0, 120), thread.id);
+        thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+        isNewRequest = true;
+      } else if (thread.status === 'pending') {
+        const existingCount = Number(
+          db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ?').get(thread.id)?.c || 0
+        );
+        if (Number(thread.recipient_id) === Number(req.user.id) || existingCount >= 1) {
+          skippedPendingCount += 1;
+          continue;
+        }
+      }
+
+      db.prepare(
+        `INSERT INTO dm_messages (thread_id, sender_id, recipient_id, body, is_read)
+         VALUES (?, ?, ?, ?, 0)`
+      ).run(thread.id, req.user.id, target.id, bodyText);
+      db.prepare("UPDATE dm_threads SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
+        bodyText.slice(0, 120),
+        thread.id
+      );
+
+      if (isNewRequest || thread.status === 'pending') requestsCreatedCount += 1;
+      sentCount += 1;
+
+      const targetSummary = getDmUnreadSummary(target.id);
+      createUserNotification({
+        userId: target.id,
+        type: thread.status === 'pending' ? 'dm_request' : 'dm_message',
+        actorAlias: req.user.alias,
+        actorName: req.user.display_name,
+        title:
+          thread.status === 'pending'
+            ? `💬 Solicitud de chat de @${req.user.alias}`
+            : `💬 Nuevo mensaje de @${req.user.alias}`,
+        body: bodyText.slice(0, 100),
+      });
+      broadcast('dm_event', {
+        kind: thread.status === 'pending' ? 'request' : 'message',
+        threadId: thread.id,
+        senderId: req.user.id,
+        targetUserId: target.id,
+        senderAlias: req.user.alias,
+        unreadDmCount: targetSummary.unreadCount,
+        pendingDmRequestsCount: targetSummary.pendingRequestsCount,
+      });
+    }
+
+    if (sentCount === 0) {
+      return res.status(400).json({
+        error:
+          skippedPendingCount > 0
+            ? 'Esas personas ya tienen una solicitud tuya pendiente de permiso.'
+            : 'No se pudo enviar a ninguno de los destinatarios seleccionados.',
+      });
+    }
+
+    res.status(201).json({
+      ok: true,
+      sentCount,
+      requestsCreatedCount,
+      skippedPendingCount,
+      blockedSkippedCount,
+      message: `Mensaje enviado a ${sentCount} ${sentCount === 1 ? 'persona' : 'personas'}${
+        requestsCreatedCount > 0 ? ` (${requestsCreatedCount} solicitud${requestsCreatedCount === 1 ? '' : 'es'} de permiso)` : ''
+      }.`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo enviar el mensaje múltiple.' });
+  }
+});
+
+// ---------- GROUP CHATS (GRUPOS CON INVITACIÓN/PERMISO Y ESCUDO IA) ----------
+function serializeGroup(g, viewerId) {
+  const members = db
+    .prepare(
+      `SELECT m.user_id, m.role, m.status, u.alias, u.display_name, u.avatar_url
+       FROM dm_group_members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.group_id = ? AND m.status IN ('accepted', 'invited')
+       ORDER BY m.role = 'admin' DESC, m.created_at ASC`
+    )
+    .all(g.id)
+    .map((m) => ({
+      id: m.user_id,
+      alias: m.alias,
+      displayName: m.display_name,
+      avatarUrl: m.avatar_url && uploadUrlExists(m.avatar_url) ? m.avatar_url : '/assets/brand/app-icon.jpg',
+      role: m.role,
+      status: m.status,
+    }));
+
+  const myMembership = members.find((m) => Number(m.id) === Number(viewerId));
+  const acceptedCount = members.filter((m) => m.status === 'accepted').length;
+
+  return {
+    id: g.id,
+    isGroup: true,
+    name: g.name,
+    avatarEmoji: g.avatar_emoji || '💖',
+    creatorId: g.creator_id,
+    myStatus: myMembership?.status || 'none',
+    myRole: myMembership?.role || 'member',
+    isPendingInvite: myMembership?.status === 'invited',
+    canSendMessages: myMembership?.status === 'accepted',
+    canSendMedia: myMembership?.status === 'accepted',
+    memberCount: members.length,
+    acceptedCount,
+    members,
+    lastMessagePreview: g.last_message_preview || `${members.length} participantes`,
+    lastMessageAt: g.last_message_at || g.created_at,
+  };
+}
+
+function serializeGroupMessage(m, viewerId, revealedSet) {
+  const isMine = Number(m.sender_id) === Number(viewerId);
+  const hasMedia = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const isSensitive = Boolean(m.is_sensitive);
+  const recipientRevealed = revealedSet ? revealedSet.has(Number(m.id)) : false;
+  return {
+    id: m.id,
+    groupId: m.group_id,
+    senderId: m.sender_id,
+    senderAlias: m.sender_alias || '',
+    senderName: m.sender_name || 'Usuario',
+    senderAvatar: m.sender_avatar && uploadUrlExists(m.sender_avatar) ? m.sender_avatar : '/assets/brand/app-icon.jpg',
+    isMine,
+    body: m.body || '',
+    mediaUrl: hasMedia ? m.media_url : '',
+    mediaType: hasMedia ? m.media_type || 'image' : '',
+    mediaMime: hasMedia ? m.media_mime || '' : '',
+    isSensitive,
+    sensitivityReason: m.sensitivity_reason || '',
+    sensitivitySource: m.sensitivity_source || '',
+    recipientRevealed,
+    shouldBlurForViewer: Boolean(hasMedia && isSensitive && !isMine && !recipientRevealed),
+    createdAt: m.created_at,
+  };
+}
+
+app.get('/api/chat/groups', requireAuth, (req, res) => {
+  try {
+    const rows = db
+      .prepare(
+        `SELECT g.*, m.status AS my_status
+         FROM dm_groups g
+         JOIN dm_group_members m ON m.group_id = g.id
+         WHERE m.user_id = ? AND m.status IN ('accepted', 'invited')
+         ORDER BY datetime(g.last_message_at) DESC, g.id DESC`
+      )
+      .all(req.user.id);
+
+    const active = [];
+    const invites = [];
+    for (const r of rows) {
+      const s = serializeGroup(r, req.user.id);
+      if (s.isPendingInvite) invites.push(s);
+      else active.push(s);
+    }
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, active, invites });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudieron cargar tus grupos.' });
+  }
+});
+
+app.post('/api/chat/groups', requireAuth, (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim().slice(0, 50);
+    const avatarEmoji = String(req.body?.avatarEmoji || '💖').trim().slice(0, 6) || '💖';
+    const rawAliases = Array.isArray(req.body?.memberAliases) ? req.body.memberAliases : [];
+    const welcomeMessage = String(req.body?.welcomeMessage || '').trim().slice(0, 800);
+
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Ponle un nombre al grupo (mínimo 2 caracteres).' });
+    }
+    const uniqueAliases = [...new Set(rawAliases.map((a) => normalizeAlias(a)).filter(Boolean))].slice(0, 25);
+    const invitedTargets = [];
+    for (const alias of uniqueAliases) {
+      const u = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+      if (!u || Number(u.id) === Number(req.user.id)) continue;
+      if (isBlockedBetween(req.user.id, u.id)) continue;
+      invitedTargets.push(u);
+    }
+    if (!invitedTargets.length) {
+      return res.status(400).json({ error: 'Selecciona al menos 1 persona para crear el grupo.' });
+    }
+
+    const preview = welcomeMessage ? `${req.user.display_name}: ${welcomeMessage.slice(0, 90)}` : `Grupo creado por @${req.user.alias}`;
+    const gInfo = db
+      .prepare(
+        `INSERT INTO dm_groups (name, avatar_emoji, creator_id, last_message_preview, last_message_at)
+         VALUES (?, ?, ?, ?, datetime('now'))`
+      )
+      .run(name, avatarEmoji, req.user.id, preview);
+    const groupId = Number(gInfo.lastInsertRowid);
+
+    // Creator joins as accepted admin
+    db.prepare(
+      `INSERT INTO dm_group_members (group_id, user_id, role, status, joined_at)
+       VALUES (?, ?, 'admin', 'accepted', datetime('now'))`
+    ).run(groupId, req.user.id);
+
+    // Invited members start as 'invited' (respecting consent/permission!)
+    const insertMember = db.prepare(
+      `INSERT OR IGNORE INTO dm_group_members (group_id, user_id, role, status)
+       VALUES (?, ?, 'member', 'invited')`
+    );
+    for (const target of invitedTargets) {
+      insertMember.run(groupId, target.id);
+    }
+
+    if (welcomeMessage) {
+      db.prepare(
+        `INSERT INTO dm_group_messages (group_id, sender_id, body)
+         VALUES (?, ?, ?)`
+      ).run(groupId, req.user.id, welcomeMessage);
+    }
+
+    for (const target of invitedTargets) {
+      const targetSummary = getDmUnreadSummary(target.id);
+      createUserNotification({
+        userId: target.id,
+        type: 'dm_group_invite',
+        actorAlias: req.user.alias,
+        actorName: req.user.display_name,
+        title: `👥 Invitación al grupo «${name}»`,
+        body: `@${req.user.alias} te invitó a un grupo. Acepta o rechaza en Mensajes → Solicitudes.`,
+      });
+      broadcast('dm_event', {
+        kind: 'group_invite',
+        groupId,
+        senderId: req.user.id,
+        targetUserId: target.id,
+        senderAlias: req.user.alias,
+        unreadDmCount: targetSummary.unreadCount,
+        pendingDmRequestsCount: targetSummary.pendingRequestsCount,
+      });
+    }
+
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+    const msgs = db
+      .prepare(
+        `SELECT gm.*, u.alias AS sender_alias, u.display_name AS sender_name, u.avatar_url AS sender_avatar
+         FROM dm_group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         WHERE gm.group_id = ?
+         ORDER BY gm.id ASC`
+      )
+      .all(groupId)
+      .map((m) => serializeGroupMessage(m, req.user.id, new Set()));
+
+    res.status(201).json({
+      ok: true,
+      group: serializeGroup(groupRow, req.user.id),
+      messages: msgs,
+      message: `Grupo «${name}» creado. Se envió invitación a ${invitedTargets.length} ${invitedTargets.length === 1 ? 'persona' : 'personas'}.`,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo crear el grupo.' });
+  }
+});
+
+app.post('/api/chat/groups/:id/respond', requireAuth, (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const action = String(req.body?.action || '').trim().toLowerCase();
+    if (!['accept', 'decline', 'leave'].includes(action)) {
+      return res.status(400).json({ error: 'Acción inválida.' });
+    }
+    const membership = db
+      .prepare('SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ?')
+      .get(groupId, req.user.id);
+    if (!membership) return res.status(404).json({ error: 'No perteneces a este grupo.' });
+
+    if (action === 'accept') {
+      db.prepare("UPDATE dm_group_members SET status = 'accepted', joined_at = datetime('now') WHERE group_id = ? AND user_id = ?").run(
+        groupId,
+        req.user.id
+      );
+      const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+      const summary = getDmUnreadSummary(req.user.id);
+      return res.json({
+        ok: true,
+        status: 'accepted',
+        group: serializeGroup(groupRow, req.user.id),
+        totalUnread: summary.unreadCount,
+        message: `Te uniste al grupo «${groupRow?.name || 'Grupo'}».`,
+      });
+    }
+
+    db.prepare('DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?').run(groupId, req.user.id);
+    const summary = getDmUnreadSummary(req.user.id);
+    res.json({
+      ok: true,
+      status: action,
+      totalUnread: summary.unreadCount,
+      message: action === 'leave' ? 'Saliste del grupo.' : 'Invitación al grupo rechazada.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo procesar la acción del grupo.' });
+  }
+});
+
+app.get('/api/chat/groups/:id/messages', requireAuth, (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const membership = db
+      .prepare("SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ? AND status IN ('accepted', 'invited')")
+      .get(groupId, req.user.id);
+    if (!membership) return res.status(403).json({ error: 'No tienes acceso a este grupo.' });
+
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+    if (!groupRow) return res.status(404).json({ error: 'Grupo no encontrado.' });
+
+    const blockedIds = getBlockedUserIds(req.user.id);
+    const revealRows = db
+      .prepare('SELECT message_id FROM dm_group_message_reveals WHERE user_id = ? AND revealed = 1')
+      .all(req.user.id);
+    const revealedSet = new Set(revealRows.map((r) => Number(r.message_id)));
+
+    const rows = db
+      .prepare(
+        `SELECT gm.*, u.alias AS sender_alias, u.display_name AS sender_name, u.avatar_url AS sender_avatar
+         FROM dm_group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         WHERE gm.group_id = ?
+         ORDER BY gm.id ASC
+         LIMIT 200`
+      )
+      .all(groupId)
+      .filter((m) => !blockedIds.has(Number(m.sender_id)));
+
+    const summary = getDmUnreadSummary(req.user.id);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      group: serializeGroup(groupRow, req.user.id),
+      messages: rows.map((m) => serializeGroupMessage(m, req.user.id, revealedSet)),
+      totalUnread: summary.unreadCount,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudieron cargar los mensajes del grupo.' });
+  }
+});
+
+app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
+  uploadChatMedia.single('media')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Archivo multimedia no válido.' });
+    next();
+  });
+}, async (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const membership = db
+      .prepare('SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ?')
+      .get(groupId, req.user.id);
+    if (!membership || membership.status !== 'accepted') {
+      if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+      return res.status(403).json({ error: 'Primero acepta la invitación para escribir en este grupo.' });
+    }
+
+    const bodyText = String(req.body?.body || '').trim().slice(0, 1500);
+    const hasFile = Boolean(req.file);
+    if (!bodyText && !hasFile) {
+      return res.status(400).json({ error: 'Escribe un mensaje o adjunta una foto o video.' });
+    }
+
+    let mediaUrl = '';
+    let mediaType = '';
+    let mediaMime = '';
+    let isSensitive = 0;
+    let sensitivityReason = '';
+    let sensitivitySource = '';
+
+    if (hasFile) {
+      mediaUrl = `/assets/uploads/${req.file.filename}`;
+      mediaMime = String(req.file.mimetype || '').toLowerCase();
+      mediaType = mediaMime.startsWith('video/') ? 'video' : 'image';
+      const verdict = await analyzeChatMedia({
+        filePath: req.file.path,
+        mimeType: mediaMime,
+        originalName: req.file.originalname || '',
+        mediaType,
+        caption: bodyText,
+        previewFrameBase64: String(req.body?.previewFrame || ''),
+        clientSkinRatio: Number(req.body?.skinRatio || 0),
+        clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
+        senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
+        recipientShieldMode: 'auto',
+      });
+      isSensitive = verdict.isSensitive ? 1 : 0;
+      sensitivityReason = verdict.reason || '';
+      sensitivitySource = verdict.source || 'normal';
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO dm_group_messages
+          (group_id, sender_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(groupId, req.user.id, bodyText, mediaUrl, mediaType, mediaMime, isSensitive, sensitivityReason, sensitivitySource);
+
+    const shortMedia = hasFile
+      ? isSensitive
+        ? mediaType === 'video'
+          ? '🛡️ Video protegido'
+          : '🛡️ Foto protegida'
+        : mediaType === 'video'
+        ? '🎥 Video'
+        : '📷 Foto'
+      : bodyText.slice(0, 90);
+    const previewText = `${req.user.display_name.split(' ')[0]}: ${shortMedia}`;
+
+    db.prepare("UPDATE dm_groups SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
+      previewText.slice(0, 120),
+      groupId
+    );
+
+    const msgRow = db
+      .prepare(
+        `SELECT gm.*, u.alias AS sender_alias, u.display_name AS sender_name, u.avatar_url AS sender_avatar
+         FROM dm_group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         WHERE gm.id = ?`
+      )
+      .get(info.lastInsertRowid);
+
+    const peers = db
+      .prepare("SELECT user_id FROM dm_group_members WHERE group_id = ? AND user_id != ? AND status = 'accepted'")
+      .all(groupId, req.user.id);
+    for (const p of peers) {
+      if (isBlockedBetween(req.user.id, p.user_id)) continue;
+      broadcast('dm_event', {
+        kind: 'group_message',
+        groupId,
+        messageId: msgRow.id,
+        senderId: req.user.id,
+        targetUserId: p.user_id,
+        senderAlias: req.user.alias,
+      });
+    }
+
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+    res.status(201).json({
+      ok: true,
+      group: serializeGroup(groupRow, req.user.id),
+      message: serializeGroupMessage(msgRow, req.user.id, new Set()),
+    });
+  } catch (err) {
+    if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+    res.status(500).json({ error: err.message || 'No se pudo enviar el mensaje al grupo.' });
+  }
+});
+
+app.post('/api/chat/group-messages/:id/reveal', requireAuth, (req, res) => {
+  try {
+    const msgId = Number(req.params.id);
+    const reveal = req.body?.reveal !== false;
+    const msg = db
+      .prepare(
+        `SELECT gm.*, u.alias AS sender_alias, u.display_name AS sender_name, u.avatar_url AS sender_avatar
+         FROM dm_group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         WHERE gm.id = ?`
+      )
+      .get(msgId);
+    if (!msg) return res.status(404).json({ error: 'Mensaje de grupo no encontrado.' });
+    const member = db
+      .prepare("SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ? AND status = 'accepted'")
+      .get(msg.group_id, req.user.id);
+    if (!member) return res.status(403).json({ error: 'No perteneces a este grupo.' });
+
+    db.prepare(
+      `INSERT INTO dm_group_message_reveals (message_id, user_id, revealed)
+       VALUES (?, ?, ?)
+       ON CONFLICT(message_id, user_id) DO UPDATE SET revealed = excluded.revealed`
+    ).run(msgId, req.user.id, reveal ? 1 : 0);
+
+    const revealedSet = reveal ? new Set([msgId]) : new Set();
+    res.json({
+      ok: true,
+      message: serializeGroupMessage(msg, req.user.id, revealedSet),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo actualizar la visibilidad.' });
   }
 });
 
