@@ -1469,62 +1469,218 @@
         img.src = src;
       });
 
-    // 1. Pastel Aurora Glass Backdrop
+    // Dynamic vibrant theme palettes
+    const activeTheme = document.documentElement.dataset.theme || 'femenino';
+    const PALETTES = {
+      femenino: {
+        bg1: '#1A0B1E', bg2: '#3B0D3C', bg3: '#7C1549',
+        orb1: '#FF3D8B', orb2: '#FF7A59', orb3: '#A855F7',
+        accent1: '#FF2E7E', accent2: '#FF7B54', accentGlow: 'rgba(255, 46, 126, 0.55)',
+        liquidTop: '#FF5EA3', liquidMid: '#E11D6D', liquidBot: '#9B0F50',
+        pillBg: 'rgba(255, 46, 126, 0.24)', pillText: '#FFD1E6',
+      },
+      masculino: {
+        bg1: '#071326', bg2: '#0E244D', bg3: '#143B7B',
+        orb1: '#2563EB', orb2: '#06B6D4', orb3: '#6366F1',
+        accent1: '#3B82F6', accent2: '#06B6D4', accentGlow: 'rgba(56, 189, 248, 0.52)',
+        liquidTop: '#38BDF8', liquidMid: '#2563EB', liquidBot: '#1E3A8A',
+        pillBg: 'rgba(56, 189, 248, 0.22)', pillText: '#BAE6FD',
+      },
+      lavanda: {
+        bg1: '#140B29', bg2: '#2B1156', bg3: '#53198F',
+        orb1: '#A855F7', orb2: '#EC4899', orb3: '#38BDF8',
+        accent1: '#A855F7', accent2: '#EC4899', accentGlow: 'rgba(168, 85, 247, 0.55)',
+        liquidTop: '#C084FC', liquidMid: '#9333EA', liquidBot: '#581C87',
+        pillBg: 'rgba(192, 132, 252, 0.24)', pillText: '#F3E8FF',
+      },
+      esmeralda: {
+        bg1: '#061B1A', bg2: '#0B3532', bg3: '#0E584E',
+        orb1: '#10B981', orb2: '#06B6D4', orb3: '#F59E0B',
+        accent1: '#10B981', accent2: '#06B6D4', accentGlow: 'rgba(16, 185, 129, 0.52)',
+        liquidTop: '#34D399', liquidMid: '#059669', liquidBot: '#065F46',
+        pillBg: 'rgba(52, 211, 153, 0.22)', pillText: '#D1FAE5',
+      },
+    };
+    const pal = PALETTES[activeTheme] || PALETTES.femenino;
+
+    // 1. Vibrant Deep Mesh Backdrop + Luminous Neon Aurora Orbs
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#DCEEFB');
-    bg.addColorStop(0.45, '#F5C4DE');
-    bg.addColorStop(1, '#FDE0D2');
+    bg.addColorStop(0, pal.bg1);
+    bg.addColorStop(0.52, pal.bg2);
+    bg.addColorStop(1, pal.bg3);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // 2. Frosted Inner Glass Card
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+    const drawOrb = (x, y, r, color, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawOrb(W * 0.14, H * 0.12, 250, pal.orb1, 0.62);
+    drawOrb(W * 0.88, H * 0.28, 240, pal.orb2, 0.5);
+    drawOrb(W * 0.5, H * 0.56, 270, pal.orb1, 0.42);
+    drawOrb(W * 0.15, H * 0.86, 220, pal.orb3, 0.45);
+    drawOrb(W * 0.85, H * 0.9, 230, pal.orb2, 0.48);
+
+    // Subtle dynamic diagonal kinetic light beams
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-0.42);
+    ctx.fillRect(-420, -280, 900, 38);
+    ctx.fillRect(-420, 120, 900, 22);
+    ctx.restore();
+
+    // Dynamic ECG Heartbeat Line across the mid background
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.roundRect(28, 32, W - 56, H - 64, 38);
+    ctx.moveTo(0, 466);
+    ctx.lineTo(92, 466);
+    ctx.lineTo(114, 434);
+    ctx.lineTo(134, 498);
+    ctx.lineTo(156, 412);
+    ctx.lineTo(176, 484);
+    ctx.lineTo(196, 466);
+    ctx.lineTo(344, 466);
+    ctx.lineTo(364, 438);
+    ctx.lineTo(384, 494);
+    ctx.lineTo(404, 420);
+    ctx.lineTo(424, 480);
+    ctx.lineTo(444, 466);
+    ctx.lineTo(W, 466);
+    ctx.stroke();
+    ctx.restore();
+
+    // Floating luminous sparkles
+    const sparkles = [
+      [66, 178, 3.2], [472, 162, 4], [456, 336, 2.8], [76, 372, 3.5],
+      [482, 540, 3.6], [62, 588, 2.8], [468, 704, 3.2], [86, 730, 3],
+    ];
+    ctx.save();
+    for (const [sx, sy, sr] of sparkles) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Modern Frosted Dark-Glass Main Frame with Gradient Rim
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 14, 30, 0.46)';
+    ctx.beginPath();
+    ctx.roundRect(24, 26, W - 48, H - 52, 36);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    const borderGrad = ctx.createLinearGradient(24, 26, W - 24, H - 26);
+    borderGrad.addColorStop(0, 'rgba(255,255,255,0.52)');
+    borderGrad.addColorStop(0.5, pal.accent1);
+    borderGrad.addColorStop(1, 'rgba(255,255,255,0.42)');
+    ctx.strokeStyle = borderGrad;
     ctx.lineWidth = 2.5;
     ctx.stroke();
+    ctx.restore();
 
-    // 3. Mascot + Brand Header
+    // 3. Top Header Bar: Mascot Brand Lockup + Live Top Latidos Pill
     try {
       const mascot = await loadImg('/assets/brand/mascot-icon.jpg');
       ctx.save();
-      ctx.beginPath(); ctx.arc(82, 86, 28, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-      ctx.drawImage(mascot, 54, 58, 56, 56);
+      ctx.beginPath();
+      ctx.arc(76, 78, 24, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(mascot, 52, 54, 48, 48);
       ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(76, 78, 24, 0, Math.PI * 2);
+      ctx.stroke();
     } catch { /* ignore */ }
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#1C1926';
-    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Lati2', 122, 84);
-    ctx.fillStyle = '#C42B6A';
-    ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Top Latidos · Sin fronteras', 122, 106);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 22px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('Lati2', 112, 76);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    ctx.font = '600 12.5px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('Top Latidos · Sin fronteras', 112, 95);
 
-    // 4. Owner Name & Alias on Top
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#1C1926';
-    ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(p.displayName, W / 2, 168);
+    // Live badge top-right
+    ctx.save();
+    ctx.fillStyle = pal.pillBg;
+    ctx.beginPath();
+    ctx.roundRect(W - 164, 58, 120, 34, 17);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.arc(W - 144, 75, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 12px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('EN VIVO', W - 132, 79);
+    ctx.restore();
 
-    ctx.fillStyle = '#C42B6A';
-    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`@${p.alias} · ${p.city || 'Sin fronteras'}`, W / 2, 200);
+    // 4. Hero Circular Avatar with Vibrant Glowing Story Ring
+    const avY = 178;
+    ctx.save();
+    ctx.shadowColor = pal.accentGlow;
+    ctx.shadowBlur = 28;
+    const ringGrad = ctx.createLinearGradient(W / 2 - 64, avY - 64, W / 2 + 64, avY + 64);
+    ringGrad.addColorStop(0, pal.accent1);
+    ringGrad.addColorStop(0.5, '#FDE047');
+    ringGrad.addColorStop(1, pal.accent2);
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(W / 2, avY, 58, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
 
-    // 5. Circular Profile Avatar
     try {
-      const img = await loadImg(p.avatarUrl || '/assets/demo/camila.jpg');
+      const img = await loadImg(p.avatarUrl || '/assets/brand/app-icon.jpg');
       ctx.save();
-      ctx.beginPath(); ctx.arc(W / 2, 286, 58, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-      ctx.drawImage(img, W / 2 - 58, 228, 116, 116);
+      ctx.beginPath();
+      ctx.arc(W / 2, avY, 52, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(img, W / 2 - 52, avY - 52, 104, 104);
       ctx.restore();
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(W / 2, 286, 60, 0, Math.PI * 2); ctx.stroke();
     } catch { /* ignore */ }
 
-    // 6. Luminous Rose Heart Below
+    // Owner Name & Vibrant Alias Pill
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 34px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText(String(p.displayName || '').slice(0, 22), W / 2, 276);
+
+    const aliasText = `@${p.alias} · ${p.city || 'Sin fronteras'}`;
+    ctx.font = '700 16px "DM Sans", -apple-system, sans-serif';
+    const aliasW = Math.min(W - 96, ctx.measureText(aliasText).width + 34);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - aliasW / 2, 290, aliasW, 32, 16);
+    ctx.fill();
+    ctx.fillStyle = pal.pillText;
+    ctx.fillText(aliasText, W / 2, 311);
+    ctx.restore();
+
+    // 5. 3D Luminous Liquid Heart with Wave Surface & Glass Specular Sheen
     const drawHeart = (cx, cy, s) => {
       ctx.beginPath();
       ctx.moveTo(cx, cy + 90 * s);
@@ -1534,47 +1690,158 @@
       ctx.bezierCurveTo(cx + 135 * s, cy - 85 * s, cx + 120 * s, cy + 15 * s, cx, cy + 90 * s);
       ctx.closePath();
     };
-    const cx = W / 2, cy = 472, pct = Math.min(1, p.giftsReceived / 200);
+    const cx = W / 2;
+    const cy = 460;
+    const pct = Math.min(1, Math.max(0.08, p.giftsReceived / 200));
+    const fillTopY = cy + 90 - pct * 195;
+
+    // Outer neon heart glow
     ctx.save();
-    drawHeart(cx, cy, 0.96);
-    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fill(); ctx.clip();
-    ctx.fillStyle = '#E84B8A';
-    ctx.fillRect(cx - 160, cy + 92 - pct * 200, 320, 230);
+    ctx.shadowColor = pal.accentGlow;
+    ctx.shadowBlur = 42;
+    drawHeart(cx, cy, 1.02);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fill();
     ctx.restore();
-    drawHeart(cx, cy, 0.96);
-    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4; ctx.stroke();
 
-    ctx.fillStyle = '#1C1926';
-    ctx.font = '800 44px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`${p.giftsReceived} / 200`, W / 2, 622);
+    // Inner clipped liquid with curved wave & bubbles
+    ctx.save();
+    drawHeart(cx, cy, 1.02);
+    ctx.clip();
 
-    ctx.fillStyle = '#5A546A';
-    ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(
-      p.isRanked ? `Puesto #${p.rankPosition} en Top Latidos` : `Faltan ${p.remainingToRank} regalos para el Top Latidos`,
-      W / 2,
-      654
-    );
+    const liqBack = ctx.createLinearGradient(cx, cy - 105, cx, cy + 95);
+    liqBack.addColorStop(0, pal.liquidTop);
+    liqBack.addColorStop(0.55, pal.liquidMid);
+    liqBack.addColorStop(1, pal.liquidBot);
+    ctx.fillStyle = liqBack;
+    ctx.beginPath();
+    ctx.moveTo(cx - 160, fillTopY + 8);
+    ctx.quadraticCurveTo(cx - 60, fillTopY - 12, cx, fillTopY + 4);
+    ctx.quadraticCurveTo(cx + 65, fillTopY + 18, cx + 160, fillTopY - 6);
+    ctx.lineTo(cx + 160, cy + 140);
+    ctx.lineTo(cx - 160, cy + 140);
+    ctx.closePath();
+    ctx.fill();
 
-    // 7. Scannable Direct-Gift QR Code + "Enviar Regalo" Pill Button
+    // Glowing crest highlight on wave
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - 140, fillTopY + 8);
+    ctx.quadraticCurveTo(cx - 60, fillTopY - 12, cx, fillTopY + 4);
+    ctx.quadraticCurveTo(cx + 65, fillTopY + 18, cx + 140, fillTopY - 6);
+    ctx.stroke();
+
+    // Floating liquid bubbles
+    const bubbles = [
+      [cx - 38, Math.max(fillTopY + 24, cy + 18), 5],
+      [cx + 32, Math.max(fillTopY + 34, cy + 40), 3.8],
+      [cx + 6, Math.max(fillTopY + 18, cy + 56), 4.4],
+    ];
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (const [bx, by, br] of bubbles) {
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Specular 3D glass highlight on upper-left lobe
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 56, cy - 58, 28, 13, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp luminous heart outline
+    ctx.save();
+    drawHeart(cx, cy, 1.02);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. Bold Counter + Dynamic Gradient Progress Bar
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 48px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText(`${p.giftsReceived} / 200`, W / 2, 608);
+
+    // Sleek glowing progress track
+    const barX = 76;
+    const barY = 624;
+    const barW = W - 152;
+    const barH = 12;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 6);
+    ctx.fill();
+    const fillGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+    fillGrad.addColorStop(0, pal.accent1);
+    fillGrad.addColorStop(1, pal.accent2);
+    ctx.fillStyle = fillGrad;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(24, barW * pct), barH, 6);
+    ctx.fill();
+    ctx.restore();
+
+    const statusCopy = p.isRanked
+      ? `👑 Puesto #${p.rankPosition} en el Top Latidos`
+      : `🔥 Faltan ${p.remainingToRank} regalos para el Top Latidos`;
+    ctx.fillStyle = pal.pillText;
+    ctx.font = '700 17px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText(statusCopy, W / 2, 664);
+
+    // 7. Modern Floating QR Dock Card (Left QR + Right Direct Callout)
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.beginPath();
+    ctx.roundRect(52, 690, W - 104, 134, 24);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+
     try {
       const qrImg = await loadImg(`/api/qr?alias=${encodeURIComponent(p.alias)}`);
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.roundRect(W / 2 - 68, 676, 136, 136, 18);
+      ctx.roundRect(68, 704, 106, 106, 16);
       ctx.fill();
-      ctx.drawImage(qrImg, W / 2 - 60, 684, 120, 120);
+      ctx.drawImage(qrImg, 74, 710, 94, 94);
     } catch { /* ignore */ }
 
-    ctx.fillStyle = '#E84B8A';
-    ctx.beginPath(); ctx.roundRect(68, 830, W - 136, 58, 29); ctx.fill();
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 18px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`Enviar Regalo a @${p.alias}`, W / 2, 865);
+    ctx.font = '800 19px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('¡Haz latir mi corazón!', 192, 742);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = '500 14px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('Escanea el código QR o toca', 192, 768);
+    ctx.fillText('el enlace para regalar ahora.', 192, 788);
 
-    ctx.fillStyle = '#5A546A';
-    ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Escanea el QR o toca el enlace del Estado', W / 2, 912);
+    // 8. Vibrant Gradient CTA Pill at Bottom
+    ctx.save();
+    ctx.shadowColor = pal.accentGlow;
+    ctx.shadowBlur = 22;
+    const ctaGrad = ctx.createLinearGradient(52, 842, W - 52, 898);
+    ctaGrad.addColorStop(0, pal.accent1);
+    ctaGrad.addColorStop(1, pal.accent2);
+    ctx.fillStyle = ctaGrad;
+    ctx.beginPath();
+    ctx.roundRect(52, 842, W - 104, 56, 28);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 18px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText(`❤️  Enviar Regalo a @${p.alias}`, W / 2, 876);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.68)';
+    ctx.font = '600 12.5px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText('Comparte tu corazón con todos · Lati2', W / 2, 922);
   }
 
   function setNotifTab(tabName) {
