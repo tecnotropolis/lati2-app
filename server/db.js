@@ -443,6 +443,14 @@ function seedDatabase() {
     setSetting('pago_movil_id', config.PAYMENTS.pagoMovil.documentId);
     setSetting('pago_movil_holder', config.PAYMENTS.pagoMovil.holder);
   }
+  const curTrc = getSetting('binance_trc20', '');
+  if (!curTrc || /lati2usdt|latidodemo|demo/i.test(curTrc)) {
+    setSetting('binance_trc20', config.PAYMENTS.binance.trc20Address);
+  }
+  const curBep = getSetting('binance_bep20', '');
+  if (!curBep || /lati2usdt|latidodemo|demo/i.test(curBep)) {
+    setSetting('binance_bep20', config.PAYMENTS.binance.bep20Address);
+  }
 
   const defaults = {
     brand_name: config.BRAND.name,

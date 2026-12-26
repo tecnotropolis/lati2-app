@@ -92,8 +92,8 @@ module.exports = {
     },
     binance: {
       // On-chain USDT deposit addresses never expose your Binance username or personal name
-      trc20Address: process.env.BINANCE_TRC20 || 'TX9kLati2USDT8wQp2nVzR7mK4xJ9vP3sH',
-      bep20Address: process.env.BINANCE_BEP20 || '0x71C9Lati2USDT4B2e8A91c5F30dE7a2C8941',
+      trc20Address: process.env.BINANCE_TRC20 || 'TQHH3PFAXoKSHzUQwbH43mB65jsn1Mu5Md',
+      bep20Address: process.env.BINANCE_BEP20 || '0xfc0b24a907023aba72b952566fa90b456fdeb56e',
       binancePayId: process.env.BINANCE_PAY_ID || '',
     },
     stripe: {
