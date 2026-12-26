@@ -264,7 +264,7 @@ async function runSelfAudit(triggerType = 'scheduled_24h') {
   if (rankFixes > 0) {
     issuesFound += rankFixes;
     issuesFixed += rankFixes;
-    actions.push(`Inconsistencias de Ranking Nacional reparadas automáticamente: ${rankFixes}.`);
+    actions.push(`Inconsistencias de Top Latidos reparadas automáticamente: ${rankFixes}.`);
   }
 
   // Check 4: Auto-heal negative balances or counters

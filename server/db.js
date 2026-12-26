@@ -399,8 +399,8 @@ function seedDatabase() {
       name: 'Valentina Mendoza',
       email: 'valentina@demo.lati2.app',
       phone: '+584121112201',
-      city: 'Caracas',
-      bio: 'Amante de los atardeceres frente al Ávila. ¡Gracias por llenar mi corazón este San Valentín!',
+      city: 'Caracas, 🇻🇪',
+      bio: 'Amante de los atardeceres frente al Ávila. ¡Gracias por llenar mi corazón en Top Latidos!',
       avatar: '/assets/demo/valentina.jpg',
       gallery: ['/assets/demo/valentina.jpg', '/assets/demo/sunset.jpg', '/assets/demo/camila.jpg'],
       gifts: 284,
@@ -415,8 +415,8 @@ function seedDatabase() {
       name: 'Mateo Salazar',
       email: 'mateo@demo.lati2.app',
       phone: '+584141112202',
-      city: 'Valencia',
-      bio: 'Música, café y buenas vibras. Rumbo al #1 del Ranking Nacional.',
+      city: 'Madrid, 🇪🇸',
+      bio: 'Música, café y buenas vibras sin fronteras. Rumbo al #1 del Top Latidos.',
       avatar: '/assets/demo/mateo.jpg',
       gallery: ['/assets/demo/mateo.jpg', '/assets/demo/sunset.jpg'],
       gifts: 241,
@@ -431,8 +431,8 @@ function seedDatabase() {
       name: 'Camila Rincón',
       email: 'camila@demo.lati2.app',
       phone: '+584241112203',
-      city: 'Maracaibo',
-      bio: 'Cada rosa cuenta. Comparte mi alias en tu estado y te devuelvo un latido.',
+      city: 'Miami, 🇺🇸',
+      bio: 'Cada rosa cuenta desde cualquier país. Comparte mi alias en tu estado y te devuelvo un latido.',
       avatar: '/assets/demo/camila.jpg',
       gallery: ['/assets/demo/camila.jpg', '/assets/demo/sunset.jpg', '/assets/demo/valentina.jpg'],
       gifts: 212,
@@ -447,8 +447,8 @@ function seedDatabase() {
       name: 'Sofía Herrera',
       email: 'sofia@demo.lati2.app',
       phone: '+584121112204',
-      city: 'Barquisimeto',
-      bio: '¡Solo me faltan 2 regalos para llenar mi corazón y entrar al Ranking Nacional!',
+      city: 'Barquisimeto, 🇻🇪',
+      bio: '¡Solo me faltan 2 regalos para llenar mi corazón y entrar al Top Latidos!',
       avatar: '/assets/demo/camila.jpg',
       gallery: ['/assets/demo/camila.jpg', '/assets/demo/sunset.jpg'],
       gifts: 198,
@@ -463,8 +463,8 @@ function seedDatabase() {
       name: 'Diego Paredes',
       email: 'diego@demo.lati2.app',
       phone: '+584161112205',
-      city: 'Mérida',
-      bio: 'Desde los Andes llenando el corazón paso a paso.',
+      city: 'Bogotá, 🇨🇴',
+      bio: 'Llenando el corazón paso a paso rumbo al Top Latidos.',
       avatar: '/assets/demo/mateo.jpg',
       gallery: ['/assets/demo/mateo.jpg'],
       gifts: 154,
@@ -479,8 +479,8 @@ function seedDatabase() {
       name: 'Andrea Villalobos',
       email: 'andrea@demo.lati2.app',
       phone: '+584241112206',
-      city: 'Porlamar',
-      bio: 'Sol, playa y regalos de San Valentín.',
+      city: 'CDMX, 🇲🇽',
+      bio: 'Sol, playa y regalos en Lati2 sin fronteras.',
       avatar: '/assets/demo/valentina.jpg',
       gallery: ['/assets/demo/valentina.jpg', '/assets/demo/sunset.jpg'],
       gifts: 92,
@@ -495,7 +495,7 @@ function seedDatabase() {
       name: 'Administrador Lati2',
       email: 'admin@latido.app',
       phone: '+584120000001',
-      city: 'Caracas',
+      city: 'Global · Lati2',
       bio: 'Cuenta oficial de administración, seguridad Centinela y respaldos.',
       avatar: '/assets/demo/sunset.jpg',
       gallery: ['/assets/demo/sunset.jpg'],
@@ -532,7 +532,28 @@ function seedDatabase() {
   }
 }
 
+function migrateDemoGlobalTopLatidos() {
+  const updates = [
+    ['valen_ccs', 'Caracas, 🇻🇪', 'Amante de los atardeceres frente al Ávila. ¡Gracias por llenar mi corazón en Top Latidos!'],
+    ['mateo_vlc', 'Madrid, 🇪🇸', 'Música, café y buenas vibras sin fronteras. Rumbo al #1 del Top Latidos.'],
+    ['camila_maracaibo', 'Miami, 🇺🇸', 'Cada rosa cuenta desde cualquier país. Comparte mi alias en tu estado y te devuelvo un latido.'],
+    ['sofia_bqto', 'Barquisimeto, 🇻🇪', '¡Solo me faltan 2 regalos para llenar mi corazón y entrar al Top Latidos!'],
+    ['diego_merida', 'Bogotá, 🇨🇴', 'Llenando el corazón paso a paso rumbo al Top Latidos.'],
+    ['andrea_margarita', 'CDMX, 🇲🇽', 'Sol, playa y regalos en Lati2 sin fronteras.'],
+  ];
+  const stmt = db.prepare(
+    "UPDATE users SET city = ?, bio = ? WHERE alias = ? AND email LIKE '%@demo.%'"
+  );
+  for (const [alias, city, bio] of updates) {
+    stmt.run(city, bio, alias);
+  }
+  db.prepare(
+    "UPDATE users SET city = 'Global · Lati2', display_name = 'Administrador Lati2' WHERE alias = 'admin_latido'"
+  ).run();
+}
+
 seedDatabase();
+migrateDemoGlobalTopLatidos();
 
 module.exports = {
   db,

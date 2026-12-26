@@ -147,7 +147,7 @@ const VALENTINE_GIFTS = [
     category: 'Joyería',
     emoji: '👑',
     accent: '#C89B4F',
-    description: 'Distinción real para los líderes del Ranking Nacional.',
+    description: 'Distinción real para los líderes del Top Latidos.',
     price_usd: 0.99,
     animation_type: 'shine',
   },

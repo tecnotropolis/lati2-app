@@ -1,13 +1,19 @@
 {
-  "name": "Lati2 — Ranking Nacional del Corazón",
+  "name": "Lati2 — Top Latidos Sin Fronteras",
   "short_name": "Lati2",
-  "description": "Llena tu corazón con 200 regalos de San Valentín, comparte tu tarjeta con QR directo y conquista el Ranking Nacional.",
+  "description": "Llena tu corazón líquido con 200 regalos, comparte tu tarjeta con QR directo y conquista el Top Latidos sin fronteras.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EFE7F4",
+  "background_color": "#EFE6F2",
   "theme_color": "#E9C8E4",
   "orientation": "portrait-primary",
   "icons": [
+    {
+      "src": "/assets/brand/app-icon.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
     {
       "src": "/assets/brand/app-icon.jpg",
       "sizes": "512x512",

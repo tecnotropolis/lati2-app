@@ -69,8 +69,8 @@ module.exports = {
 
   BRAND: {
     name: process.env.BRAND_NAME || 'Lati2',
-    tagline: 'Ranking Nacional del Corazón',
-    country: 'Venezuela',
+    tagline: 'Top Latidos · Sin fronteras',
+    country: 'Global · Sin fronteras',
     heartGoal: 200,
     giftPriceUsd: 0.99,
     maxGalleryPhotos: 4,

@@ -203,11 +203,11 @@
     $('#heart-progressbar').setAttribute('aria-valuenow', String(Math.min(goal, p.giftsReceived)));
     $('#heart-status-caption').textContent = p.isRanked
       ? `Corazón lleno · Top #${p.rankPosition}`
-      : `Faltan ${p.remainingToRank} para el Ranking`;
+      : `Faltan ${p.remainingToRank} para Top Latidos`;
 
     $('#heart-page-title').textContent = p.displayName;
     $('#owner-alias-text').textContent = `@${p.alias}`;
-    $('#owner-city-eyebrow').textContent = p.city || 'Venezuela';
+    $('#owner-city-eyebrow').textContent = p.city || 'Sin fronteras';
     $('#owner-avatar-img').src = p.avatarUrl || '/assets/demo/camila.jpg';
     const bioEl = $('#owner-bio-text');
     if (bioEl) {
@@ -217,11 +217,11 @@
     // 2-column minimalist frosted metric tiles
     $('#owner-stat-gifts').textContent = `${p.giftsReceived.toLocaleString('es-VE')} / ${goal}`;
     $('#metric-gifts-sub').textContent = p.isRanked
-      ? `Top #${p.rankPosition} Nacional`
+      ? `Top #${p.rankPosition} · Top Latidos`
       : `Faltan ${p.remainingToRank} · ${p.progressPct}%`;
     $('#owner-stat-followers').textContent = p.followersCount.toLocaleString('es-VE');
     $('#owner-stat-rank').textContent = p.isRanked
-      ? `Ranking activo`
+      ? `En Top Latidos`
       : `Meta al ${p.progressPct}%`;
 
     const followBtn = $('#btn-follow-owner');
@@ -731,7 +731,7 @@
     ctx.fillText('Lati2', 122, 84);
     ctx.fillStyle = '#C42B6A';
     ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('Ranking Nacional del Corazón', 122, 106);
+    ctx.fillText('Top Latidos · Sin fronteras', 122, 106);
 
     // 4. Owner Name & Alias on Top
     ctx.textAlign = 'center';
@@ -741,7 +741,7 @@
 
     ctx.fillStyle = '#C42B6A';
     ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(`@${p.alias} · ${p.city || 'Venezuela'}`, W / 2, 200);
+    ctx.fillText(`@${p.alias} · ${p.city || 'Sin fronteras'}`, W / 2, 200);
 
     // 5. Circular Profile Avatar
     try {
@@ -781,7 +781,7 @@
     ctx.fillStyle = '#5A546A';
     ctx.font = '600 17px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(
-      p.isRanked ? `Puesto #${p.rankPosition} en el Ranking Nacional` : `Faltan ${p.remainingToRank} regalos para el Ranking`,
+      p.isRanked ? `Puesto #${p.rankPosition} en Top Latidos` : `Faltan ${p.remainingToRank} regalos para el Top Latidos`,
       W / 2,
       654
     );
@@ -951,8 +951,8 @@
     state.featured = data.featuredProfile;
 
     $('#brand-name-text').textContent = `${state.brand.name}.`;
-    document.title = `${state.brand.name} — Llena tu Corazón y Conquista el Ranking Nacional`;
-    $('#ranking-capacity-pill').textContent = `${state.stats.totalUsers.toLocaleString('es-VE')} / ${state.stats.maxCapacityUsers.toLocaleString('es-VE')} activos`;
+    document.title = `${state.brand.name} — Llena tu Corazón y Conquista el Top Latidos`;
+    $('#ranking-capacity-pill').textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
 
     const [r1, r2] = await Promise.all([
       api('/api/ranking?tab=ranked&limit=3'),
@@ -1176,7 +1176,7 @@
       window.Lati2Sound?.tap();
       if (!state.featured) return;
       const url = getProfileShareUrl(state.featured.alias);
-      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para el Ranking Nacional (${state.featured.giftsReceived}/200). Toca aquí para ir directo a mi perfil: ${url}`;
+      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para entrar al Top Latidos (${state.featured.giftsReceived}/200). Toca aquí para ir directo a mi perfil: ${url}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     };
 
@@ -1420,7 +1420,7 @@
             else window.Lati2Sound?.giftSent();
             showToast(
               res.credited.justEnteredRanking
-                ? `¡Corazón lleno! @${res.credited.recipient.alias} entró al Ranking Nacional.`
+                ? `¡Corazón lleno! @${res.credited.recipient.alias} entró al Top Latidos.`
                 : `Pago ${res.orderCode} validado (${res.agentVerdict?.verdict || 'OK'}).`
             );
           } else {
@@ -1925,8 +1925,125 @@
     });
   }
 
+  // ---- REAL-TIME LIVE SYNC (SSE) & AUTOMATIC LIVE APP UPDATES ----
+  let liveKnownBuildId = null;
+  let liveReloading = false;
+  let liveRefreshTimer = null;
+
+  async function applyLiveAppUpdate() {
+    if (liveReloading) return;
+    liveReloading = true;
+    window.Lati2Sound?.success?.();
+    showToast('✨ Lati2 se actualizó en vivo — cargando nueva versión...');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) {
+        await reg.update();
+        if (reg.waiting) reg.waiting.postMessage('SKIP_WAITING');
+      }
+    } catch { /* ok */ }
+    setTimeout(() => window.location.reload(), 1200);
+  }
+
+  function scheduleRankingRefresh() {
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer = setTimeout(() => {
+      if (typeof loadRanking === 'function') {
+        loadRanking().catch(() => {});
+      }
+    }, 350);
+  }
+
+  function initLiveRealtimeSync() {
+    // Also verify buildId whenever the user returns to the app tab/PWA
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState !== 'visible' || !liveKnownBuildId) return;
+      try {
+        const h = await fetch('/api/health', { cache: 'no-store' }).then((r) => r.json());
+        if (h?.buildId && h.buildId !== liveKnownBuildId) {
+          applyLiveAppUpdate();
+        }
+      } catch { /* ok */ }
+    });
+
+    if (typeof EventSource === 'undefined') return;
+
+    const es = new EventSource('/api/live/stream');
+
+    es.addEventListener('hello', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!liveKnownBuildId) {
+          liveKnownBuildId = data.buildId;
+        } else if (data.buildId && data.buildId !== liveKnownBuildId) {
+          applyLiveAppUpdate();
+        }
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('gift_sent', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (state.featured && state.featured.alias === data.recipientAlias) {
+          state.featured.giftsReceived = data.giftsReceived;
+          state.featured.remainingToRank = data.remainingToRank;
+          state.featured.progressPct = data.progressPct;
+          state.featured.isRanked = data.isRanked;
+          state.featured.rankPosition = data.rankPosition;
+          renderHeartProfile();
+          triggerHeartCelebration();
+          if (data.justEnteredRanking) window.Lati2Sound?.rankUp?.();
+          else window.Lati2Sound?.giftSent?.();
+          showToast(`${data.giftEmoji || '💖'} ¡@${data.recipientAlias} recibió ${data.quantity > 1 ? `${data.quantity}× ` : ''}${data.giftName} en vivo!`);
+        } else if (data.justEnteredRanking) {
+          showToast(`🏆 ¡@${data.recipientAlias} acaba de entrar al Top Latidos!`);
+        }
+        scheduleRankingRefresh();
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('follow_updated', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (state.featured && state.featured.alias === data.alias) {
+          state.featured.followersCount = data.followersCount;
+          const el = $('#owner-stat-followers');
+          if (el) el.textContent = Number(data.followersCount || 0).toLocaleString('es-VE');
+        }
+        scheduleRankingRefresh();
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('profile_updated', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (state.featured && state.featured.alias === data.alias) {
+          loadProfileByAlias(data.alias, false).catch(() => {});
+        }
+        scheduleRankingRefresh();
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('user_joined', () => {
+      if (state.stats) {
+        state.stats.totalUsers = Number(state.stats.totalUsers || 0) + 1;
+        const pill = $('#ranking-capacity-pill');
+        if (pill) pill.textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
+      }
+      scheduleRankingRefresh();
+    });
+  }
+
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        reg.update().catch(() => {});
+      }).catch(() => {});
+    });
   }
 
   // Apply persisted theme immediately before paint!
@@ -1942,6 +2059,9 @@
   bindEvents();
   bindV6Controls();
   bootstrap()
-    .then(() => checkStripeReturn())
+    .then(() => {
+      checkStripeReturn();
+      initLiveRealtimeSync();
+    })
     .catch((err) => showToast(err.message));
 })();

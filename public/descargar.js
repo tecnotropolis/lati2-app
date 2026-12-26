@@ -30,8 +30,8 @@
     },
     3: {
       icon: '🏆',
-      title: 'Llega a 200 regalos y entra al Ranking Nacional',
-      copy: 'Cada obsequio llena tu corazón líquido en tiempo real. Al alcanzar 200 regalos entras oficialmente al Ranking Nacional de Venezuela — y solo tú puedes ver quién te regaló.',
+      title: 'Llega a 200 regalos y entra al Top Latidos',
+      copy: 'Cada obsequio llena tu corazón líquido en tiempo real. Al alcanzar 200 regalos entras oficialmente al Top Latidos sin fronteras — y solo tú puedes ver quién te regaló.',
     },
   };
 
@@ -158,18 +158,18 @@
     if (demoBarFill) demoBarFill.style.width = `${pct}%`;
 
     if (remaining === 0) {
-      if (demoStatus) demoStatus.textContent = '🏆 ¡CORAZÓN LLENO! Entraste al Ranking Nacional de Venezuela';
+      if (demoStatus) demoStatus.textContent = '🏆 ¡CORAZÓN LLENO! Entraste al Top Latidos sin fronteras';
       if (demoReset) demoReset.hidden = false;
       if (!celebrated) {
         celebrated = true;
         sfx()?.rankUp?.();
-        toast('🏆 ¡Así se siente entrar al Ranking Nacional en Lati2!');
+        toast('🏆 ¡Así se siente conquistar el Top Latidos en Lati2!');
       }
     } else {
       if (demoStatus) {
         demoStatus.textContent = remaining === 1
-          ? '¡Solo falta 1 regalo más para desbloquear el Ranking Nacional!'
-          : `Toca un regalo abajo — ¡solo faltan ${remaining} para entrar al Ranking!`;
+          ? '¡Solo falta 1 regalo más para entrar al Top Latidos!'
+          : `Toca un regalo abajo — ¡solo faltan ${remaining} para entrar al Top Latidos!`;
       }
       if (demoReset) demoReset.hidden = true;
     }
@@ -352,7 +352,7 @@
   const shareUrl = `${window.location.origin}/descargar`;
   const waBtn = $('lp-btn-wa');
   if (waBtn) {
-    const waText = `💘 ¿Conoces Lati2? Llena tu corazón líquido con 200 regalos y entra al Ranking Nacional de Venezuela. ¡Tu 1er regalo es gratis! Descárgala aquí: ${shareUrl}`;
+    const waText = `💘 ¿Conoces Lati2? Llena tu corazón líquido con 200 regalos y conquista el Top Latidos sin fronteras. ¡Tu 1er regalo es gratis! Descárgala aquí: ${shareUrl}`;
     waBtn.href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
   }
 
@@ -365,6 +365,40 @@
       toast(shareUrl);
     }
   });
+
+  // ---- Real-Time Live Sync & Automatic App Update Listener ----
+  let knownBuildId = null;
+  let reloadingForUpdate = false;
+  async function applyLiveAppUpdate() {
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    toast('✨ Nueva actualización de Lati2 disponible — actualizando en vivo...');
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      const reg = await navigator.serviceWorker?.getRegistration();
+      if (reg) await reg.update();
+    } catch { /* ok */ }
+    setTimeout(() => window.location.reload(), 1100);
+  }
+
+  if (typeof EventSource !== 'undefined') {
+    const es = new EventSource('/api/live/stream');
+    es.addEventListener('hello', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (!knownBuildId) {
+          knownBuildId = data.buildId;
+        } else if (data.buildId && data.buildId !== knownBuildId) {
+          applyLiveAppUpdate();
+        }
+      } catch { /* ok */ }
+    });
+    es.addEventListener('gift_sent', () => { loadLivePulse(); });
+    es.addEventListener('profile_updated', () => { loadLivePulse(); });
+  }
 
   // ---- Scroll Reveal Fallback (only when CSS Scroll-Driven Animations are unsupported) ----
   if (

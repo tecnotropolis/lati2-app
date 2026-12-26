@@ -1,14 +1,6 @@
-/* Lati2 — Service Worker (v9 Interactive Landing + Real Payments + PWA) */
-const CACHE_NAME = 'lati2-v9-landing';
+/* Lati2 — Service Worker (v10 Real-Time Auto-Update + Top Latidos Global) */
+const CACHE_NAME = 'lati2-v10-realtime';
 const STATIC_ASSETS = [
-  '/',
-  '/descargar',
-  '/styles.css',
-  '/descargar.css',
-  '/icons.js',
-  '/sounds.js',
-  '/app.js',
-  '/descargar.js',
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
   '/assets/brand/mascot-icon.jpg',
@@ -30,11 +22,27 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || request.url.includes('/api/')) return;
+
+  const isDocOrCode =
+    request.mode === 'navigate' ||
+    request.destination === 'document' ||
+    request.destination === 'script' ||
+    request.destination === 'style';
+
+  // Always fetch fresh HTML/CSS/JS from network with no-store so live deploys apply instantly
+  const netReq = isDocOrCode ? new Request(request, { cache: 'no-store' }) : request;
+
   event.respondWith(
-    fetch(request)
+    fetch(netReq)
       .then((res) => {
         if (res.ok && res.type === 'basic') {
           const clone = res.clone();

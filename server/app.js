@@ -41,6 +41,7 @@ const {
 } = require('./securitySentinel');
 const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcvRate');
 const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
+const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
 
 const app = express();
 app.disable('x-powered-by');
@@ -215,7 +216,7 @@ async function creditGiftsToRecipient({
   await sendPseudoEmail({
     to: recipientAfter.email,
     subject: justEnteredRanking
-      ? `🏆 ¡Tu corazón se llenó! Entraste al Ranking Nacional (#${sanitized.rankPosition})`
+      ? `🏆 ¡Tu corazón se llenó! Entraste al Top Latidos (#${sanitized.rankPosition})`
       : `${gift.emoji} Recibiste ${qty > 1 ? `${qty}x ` : ''}${gift.name} en tu corazón`,
     preheader: `Solo tú puedes ver quién te envió este obsequio en ${getAllSettings().brandName}`,
     bodyHtml: `
@@ -243,8 +244,28 @@ async function creditGiftsToRecipient({
     textBody: `Hola ${recipientAfter.display_name}, ${displaySender} te envió ${qty}x ${gift.name}. Ahora tienes ${recipientAfter.gifts_received}/200 regalos.`,
   });
 
+  broadcast('gift_sent', {
+    recipientAlias: sanitized.alias,
+    recipientName: sanitized.displayName,
+    recipientCity: sanitized.city,
+    giftsReceived: sanitized.giftsReceived,
+    remainingToRank: sanitized.remainingToRank,
+    progressPct: sanitized.progressPct,
+    isRanked: sanitized.isRanked,
+    rankPosition: sanitized.rankPosition,
+    justEnteredRanking,
+    giftName: gift.name,
+    giftEmoji: gift.emoji,
+    quantity: qty,
+  });
+
   return { recipient: sanitized, justEnteredRanking };
 }
+
+// ---------- REAL-TIME SSE STREAM & LIVE BUILD SYNC ----------
+app.get('/api/live/stream', (req, res) => {
+  attachSseClient(req, res);
+});
 
 // ---------- BOOTSTRAP & CATALOG ----------
 app.get('/api/health', (_req, res) => {
@@ -252,6 +273,8 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     brand: config.BRAND.name,
+    buildId: BUILD_ID,
+    onlineCount: getOnlineCount(),
     bcvRate: bcv.rate,
     bcvSource: bcv.source,
     timestamp: new Date().toISOString(),
@@ -436,8 +459,15 @@ app.post('/api/auth/register', async (req, res) => {
       textBody: `Hola ${displayName} (@${alias}), tu código de confirmación en ${brandName} es: ${code}.`,
     });
 
+    const newUser = sanitizeUser(userRow, { includePrivate: true });
+    broadcast('user_joined', {
+      alias: newUser.alias,
+      displayName: newUser.displayName,
+      city: newUser.city,
+    });
+
     res.status(201).json({
-      user: sanitizeUser(userRow, { includePrivate: true }),
+      user: newUser,
       requiresConfirmation: true,
       demoVerificationCode: mailResult.provider.includes('sandbox') ? code : undefined,
       sentFrom: mailResult.from,
@@ -562,7 +592,15 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
     'UPDATE users SET display_name = ?, city = ?, bio = ?, alias = ?, gender = ?, theme_palette = ? WHERE id = ?'
   ).run(displayName, city, bio, newAlias, gender, themePalette, req.user.id);
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  res.json({ user: sanitizeUser(updated, { includePrivate: true }) });
+  const pub = sanitizeUser(updated, { includePrivate: true });
+  broadcast('profile_updated', {
+    alias: pub.alias,
+    displayName: pub.displayName,
+    city: pub.city,
+    avatarUrl: pub.avatarUrl,
+    themePalette: pub.themePalette,
+  });
+  res.json({ user: pub });
 });
 
 app.put('/api/profile/theme', requireAuth, (req, res) => {
@@ -582,7 +620,9 @@ app.post('/api/profile/avatar', requireAuth, upload.single('photo'), (req, res) 
   const url = `/assets/uploads/${req.file.filename}`;
   db.prepare('UPDATE users SET avatar_url = ? WHERE id = ?').run(url, req.user.id);
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  res.json({ avatarUrl: url, user: sanitizeUser(updated, { includePrivate: true }) });
+  const pub = sanitizeUser(updated, { includePrivate: true });
+  broadcast('profile_updated', { alias: pub.alias, displayName: pub.displayName, avatarUrl: url });
+  res.json({ avatarUrl: url, user: pub });
 });
 
 app.post('/api/profile/gallery', requireAuth, upload.single('photo'), (req, res) => {
@@ -643,6 +683,10 @@ app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
   }
 
   const refreshed = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id);
+  broadcast('follow_updated', {
+    alias: refreshed.alias,
+    followersCount: refreshed.followers_count,
+  });
   res.json({ following, followersCount: refreshed.followers_count });
 });
 
@@ -1460,8 +1504,8 @@ app.get('/u/:alias', (req, res) => {
     const s = sanitizeUser(user);
     const title = `❤️ Llena el corazón de ${s.displayName} (@${s.alias}) — ${settings.brandName}`;
     const desc = s.isRanked
-      ? `¡En el Ranking Nacional #${s.rankPosition} con ${s.giftsReceived} regalos! Envíale un obsequio de San Valentín.`
-      : `Lleva ${s.giftsReceived} de 200 regalos para entrar al Ranking Nacional. ¡Ayúdalo en ${settings.brandName}!`;
+      ? `¡Puesto #${s.rankPosition} en Top Latidos con ${s.giftsReceived} regalos! Envíale un obsequio en ${settings.brandName}.`
+      : `Lleva ${s.giftsReceived} de 200 regalos para entrar al Top Latidos sin fronteras. ¡Ayúdalo en ${settings.brandName}!`;
     html = html
       .replace(/<title>.*?<\/title>/, `<title>${title.replace(/</g, '&lt;')}</title>`)
       .replace(

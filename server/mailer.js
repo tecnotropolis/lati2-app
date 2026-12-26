@@ -27,7 +27,7 @@ function wrapEmailHtml({ brandName, title, preheader, bodyHtml }) {
       <td style="padding:28px 32px;background:linear-gradient(135deg,#8C102B,#B3193B);color:#FFF8F5;text-align:center;">
         <div style="font-size:28px;line-height:1;">❤️</div>
         <div style="font-family:Georgia,serif;font-size:24px;letter-spacing:0.06em;margin-top:8px;">${brandName}</div>
-        <div style="font-size:12px;opacity:0.85;letter-spacing:0.12em;text-transform:uppercase;margin-top:4px;">Ranking Nacional del Corazón</div>
+        <div style="font-size:12px;opacity:0.85;letter-spacing:0.12em;text-transform:uppercase;margin-top:4px;">Top Latidos · Sin fronteras</div>
       </td>
     </tr>
     <tr>

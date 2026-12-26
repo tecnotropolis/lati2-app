@@ -8,12 +8,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Lati2 — Llena tu Corazón y Conquista el Ranking Nacional</title>
-  <meta name="description" content="Recibe 200 regalos de San Valentín, llena tu corazón, comparte tu tarjeta en Estados de WhatsApp y conquista el Ranking Nacional en Lati2.">
+  <title>Lati2 — Llena tu Corazón y Conquista el Top Latidos</title>
+  <meta name="description" content="Recibe 200 regalos, llena tu corazón líquido, comparte tu tarjeta en Estados de WhatsApp y conquista el Top Latidos sin fronteras en Lati2.">
   <meta name="theme-color" content="#E9C8E4">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Lati2 — Ranking Nacional del Corazón">
-  <meta property="og:description" content="Toca para ir directo al perfil y enviar un regalo de San Valentín en Lati2.">
+  <meta property="og:title" content="Lati2 — Top Latidos Sin Fronteras">
+  <meta property="og:description" content="Toca para ir directo al perfil y enviar un regalo en Lati2.">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/brand/app-icon.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="/assets/brand/app-icon.jpg">
@@ -99,7 +99,7 @@
           <label for="home-search-input" class="visually-hidden">Buscar @alias o ciudad</label>
           <input type="search" id="home-search-input" placeholder="Buscar @alias o ciudad..." enterkeyhint="search">
         </form>
-        <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Ranking Nacional" aria-label="Ranking Nacional">
+        <button type="button" class="glass-circle-btn" id="btn-quick-ranking" title="Top Latidos" aria-label="Top Latidos">
           <span class="svg-ico" data-ico="trophy"></span>
         </button>
       </div>
@@ -259,32 +259,32 @@
       </section>
     </section>
 
-    <!-- VIEW 2: NATIONAL RANKING (100,000 CAPACITY) -->
+    <!-- VIEW 2: TOP LATIDOS — PULSO GLOBAL SIN FRONTERAS (100,000+ CAPACITY) -->
     <section id="view-ranking" class="view-section" aria-labelledby="ranking-title" hidden>
       <div class="section-header">
         <div>
-          <p class="section-eyebrow">Clasificación oficial Venezuela · Capacidad para 100.000 personas</p>
-          <h2 class="section-title" id="ranking-title">Ranking Nacional</h2>
+          <p class="section-eyebrow">Pulso global sin fronteras · En vivo · Hasta 100.000 corazones</p>
+          <h2 class="section-title" id="ranking-title">Top Latidos</h2>
         </div>
-        <div class="glass-tag" id="ranking-capacity-pill">7 / 100.000 activos</div>
+        <div class="glass-tag" id="ranking-capacity-pill">● En vivo · 7 activos</div>
       </div>
 
       <div class="podium-grid" id="ranking-podium"></div>
 
       <div class="ranking-controls">
-        <div class="segmented-tabs" role="tablist" aria-label="Filtrar ranking">
-          <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-rank-tab="ranked">En Ranking (200+)</button>
-          <button type="button" role="tab" aria-selected="false" class="seg-tab" data-rank-tab="rising">Llenando Corazón (0–199)</button>
+        <div class="segmented-tabs" role="tablist" aria-label="Filtrar Top Latidos">
+          <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-rank-tab="ranked">Top Latidos (200+)</button>
+          <button type="button" role="tab" aria-selected="false" class="seg-tab" data-rank-tab="rising">En Ascenso (0–199)</button>
         </div>
         <form class="search-box" id="ranking-search-form" role="search">
-          <label for="ranking-search-input" class="visually-hidden">Buscar por alias o ciudad</label>
-          <input type="search" id="ranking-search-input" placeholder="Buscar @alias, nombre o ciudad..." enterkeyhint="search">
+          <label for="ranking-search-input" class="visually-hidden">Buscar por alias, ciudad o país</label>
+          <input type="search" id="ranking-search-input" placeholder="Buscar @alias, ciudad o país..." enterkeyhint="search">
           <button type="submit" class="btn-rose btn-sm">Buscar</button>
         </form>
       </div>
 
       <div class="glass-table-wrap">
-        <table class="ranking-table" aria-label="Tabla del Ranking Nacional">
+        <table class="ranking-table" aria-label="Tabla de Top Latidos">
           <thead>
             <tr>
               <th scope="col">Puesto</th>
@@ -579,9 +579,9 @@
       <span class="dock-label">Inicio</span>
       <span class="dock-dot" aria-hidden="true"></span>
     </button>
-    <button type="button" class="dock-item" data-view="ranking" id="dock-ranking" aria-label="Ranking Nacional">
+    <button type="button" class="dock-item" data-view="ranking" id="dock-ranking" aria-label="Top Latidos">
       <span class="dock-ico"><span class="svg-ico" data-ico="trophy"></span></span>
-      <span class="dock-label">Ranking</span>
+      <span class="dock-label">Top Latidos</span>
       <span class="dock-dot" aria-hidden="true"></span>
     </button>
     <button type="button" class="dock-item" data-view="store" id="dock-store" aria-label="Tienda de Regalos">
@@ -645,8 +645,8 @@
           <div id="reg-alias-error" class="error-msg">3-24 sin espacios.</div>
         </div>
         <div class="field">
-          <label for="reg-city">Ciudad</label>
-          <input type="text" id="reg-city" name="city" value="Caracas" placeholder="Caracas" autocomplete="address-level2" enterkeyhint="next" required>
+          <label for="reg-city">Ciudad y país</label>
+          <input type="text" id="reg-city" name="city" value="Caracas, 🇻🇪" placeholder="Ej. Caracas, Madrid, Miami..." autocomplete="address-level2" enterkeyhint="next" required>
         </div>
       </div>
 
