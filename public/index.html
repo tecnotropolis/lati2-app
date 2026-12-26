@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=21">
+  <link rel="stylesheet" href="/styles.css?v=22">
   <link rel="stylesheet" href="/descargar.css?v=17">
 </head>
 <body>
@@ -689,10 +689,13 @@
       </div>
     </section>
 
-    <!-- VIEW 4: MODERN iOS ACCOUNT CENTER (Clean, Grouped, Zero Clutter) -->
+    <!-- VIEW 4: MI CUENTA — CENTRO DE CONTROL, BILLETERA, ACTIVIDAD Y AJUSTES (V22) -->
     <section id="view-profile" class="view-section" aria-labelledby="profile-title" hidden>
       <div class="acct-top-bar">
-        <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
+        <div>
+          <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
+          <p class="acct-subtitle">Billetera, actividad privada y ajustes</p>
+        </div>
         <span class="acct-shield-pill">
           <span class="svg-ico" data-ico="shield"></span>
           <span>Protegida</span>
@@ -705,49 +708,86 @@
           <img src="/assets/brand/app-icon.jpg" alt="Lati2" width="52" height="52">
         </div>
         <h3>Tu cuenta Lati2 gratis</h3>
-        <p class="muted-copy">Recibe tu 1er regalo gratis al confirmar, guarda tus obsequios en inventario y controla quién ve tus remitentes.</p>
+        <p class="muted-copy">Administra tu billetera, revisa quién te envía regalos en privado y configura tu experiencia.</p>
         <div class="acct-guest-actions">
           <button type="button" class="sp-btn-primary is-accent" id="btn-profile-register">Crear cuenta gratis</button>
           <button type="button" class="sp-btn-secondary" id="btn-profile-login">Iniciar sesión</button>
         </div>
       </div>
 
-      <!-- Authenticated Account Hub -->
+      <!-- Authenticated Wallet & Control Header (Distinct Dark Premium Card — NOT a duplicate of Inicio!) -->
       <div class="acct-authed-stack" id="profile-authed-grid" hidden>
-        <!-- Hero Identity + Balance Summary Card -->
-        <article class="acct-card acct-hero-card">
-          <div class="acct-hero-row">
-            <div class="acct-avatar-wrap">
-              <img src="/assets/demo/camila.jpg" alt="Tu foto" class="acct-avatar-img" id="acct-hero-avatar">
-              <button type="button" class="acct-avatar-cam" id="btn-upload-avatar-profile" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
-                <span class="svg-ico" data-ico="camera"></span>
-              </button>
+        <article class="acct-wallet-hero">
+          <div class="acct-wh-top">
+            <div class="acct-wh-identity">
+              <div class="acct-avatar-wrap is-compact">
+                <img src="/assets/demo/camila.jpg" alt="Tu foto" class="acct-avatar-img" id="acct-hero-avatar">
+                <button type="button" class="acct-avatar-cam" id="btn-upload-avatar-profile" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
+                  <span class="svg-ico" data-ico="camera"></span>
+                </button>
+              </div>
+              <div class="acct-wh-meta">
+                <div class="acct-wh-name-row">
+                  <strong id="acct-hero-name">Tu Cuenta</strong>
+                  <span class="acct-wh-badge" id="acct-status-pill">Activa</span>
+                </div>
+                <span id="acct-hero-sub">@alias · Ciudad</span>
+              </div>
             </div>
-            <div class="acct-hero-info">
-              <strong id="acct-hero-name">Tu Perfil</strong>
-              <span id="acct-hero-sub">@alias · Ciudad</span>
-            </div>
-            <button type="button" class="acct-view-btn" id="btn-view-my-heart">Ver perfil</button>
+            <button type="button" class="acct-wh-profile-btn" id="btn-view-my-heart">Mi perfil ↗</button>
           </div>
 
-          <div class="acct-wallet-strip">
-            <div class="acct-w-metric">
+          <!-- Compact Goal Meter inside Wallet -->
+          <div class="acct-wh-goal">
+            <div class="acct-wh-goal-row">
+              <span id="acct-goal-label">Meta Top Latidos · 0 / 200</span>
+              <strong id="acct-goal-pct">0%</strong>
+            </div>
+            <div class="acct-wh-bar"><i id="acct-goal-bar" style="width:0%"></i></div>
+          </div>
+
+          <!-- 3 Interactive Wallet Metric Tiles -->
+          <div class="acct-wh-metrics">
+            <button type="button" class="acct-wh-tile" id="btn-acct-tile-credits">
               <strong id="profile-credits-val">0</strong>
               <span>Créditos</span>
-            </div>
-            <div class="acct-w-metric">
+            </button>
+            <button type="button" class="acct-wh-tile" id="btn-acct-go-inventory">
               <strong id="acct-inv-count">0</strong>
               <span>Inventario</span>
-            </div>
-            <div class="acct-w-metric">
+            </button>
+            <button type="button" class="acct-wh-tile" id="btn-acct-go-activity">
               <strong id="acct-gifts-rec">0</strong>
               <span>Recibidos</span>
-            </div>
-            <button type="button" class="acct-recharge-btn" id="btn-profile-buy-pack">Recargar</button>
+            </button>
+          </div>
+
+          <div class="acct-wh-actions">
+            <button type="button" class="acct-wh-cta-primary" id="btn-profile-buy-pack">
+              <span class="svg-ico" data-ico="wallet"></span>
+              <span>Recargar saldo</span>
+            </button>
+            <button type="button" class="acct-wh-cta-ghost" id="btn-acct-quick-qr">
+              <span class="svg-ico" data-ico="share"></span>
+              <span>Tarjeta QR</span>
+            </button>
           </div>
         </article>
 
-        <!-- Subtle Single-Line Color Theme Row (Non-Invasive iOS Settings Style) -->
+        <!-- Clean 3-Tab Segmented Control (Separates Settings vs Activity vs Profile Edit!) -->
+        <div class="acct-seg-tabs" id="acct-seg-tabs" role="tablist" aria-label="Secciones de Mi Cuenta">
+          <button type="button" class="acct-seg-tab is-active" data-acct-tab="settings" role="tab" aria-selected="true">Ajustes</button>
+          <button type="button" class="acct-seg-tab" data-acct-tab="activity" role="tab" aria-selected="false">
+            <span>Actividad</span>
+            <span class="acct-seg-badge" id="acct-tab-act-count" hidden>0</span>
+          </button>
+          <button type="button" class="acct-seg-tab" data-acct-tab="edit" role="tab" aria-selected="false">Editar perfil</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: AJUSTES (Default — Visible for both guests & signed-in users; auth-only rows toggle cleanly) -->
+      <div class="acct-authed-stack acct-tab-pane" id="acct-pane-settings" style="margin-top:12px;">
+        <!-- Subtle Single-Line Color Theme Row -->
         <div class="acct-theme-strip">
           <div class="acct-theme-label">
             <span>Apariencia</span>
@@ -769,48 +809,6 @@
           </div>
         </div>
 
-        <!-- Clean Grouped Edit Profile & Gallery Card -->
-        <article class="acct-card acct-edit-card">
-          <div class="acct-card-head">
-            <span>Información del perfil</span>
-            <button type="button" class="link-btn" id="btn-upload-gallery-profile">+ Subir foto</button>
-          </div>
-
-          <div class="acct-gallery-row" id="profile-manage-gallery"></div>
-
-          <form id="form-edit-profile" class="acct-clean-form" novalidate>
-            <div class="acct-field">
-              <label for="edit-name">Nombre público</label>
-              <input type="text" id="edit-name" name="displayName" autocomplete="name" required minlength="2">
-            </div>
-            <div class="acct-field-2col">
-              <div class="acct-field">
-                <label for="edit-alias">Alias</label>
-                <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
-              </div>
-              <div class="acct-field">
-                <label for="edit-city">Ciudad</label>
-                <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
-              </div>
-            </div>
-            <div class="acct-field">
-              <label for="edit-gender">Estilo</label>
-              <select id="edit-gender" name="gender">
-                <option value="mujer">Mujer · Rosa</option>
-                <option value="hombre">Hombre · Azul</option>
-              </select>
-            </div>
-            <div class="acct-field">
-              <label for="edit-bio">Biografía</label>
-              <textarea id="edit-bio" name="bio" rows="2" maxlength="220" placeholder="Cuéntale al mundo sobre ti..."></textarea>
-            </div>
-            <button type="submit" class="sp-btn-primary is-accent acct-save-btn">Guardar cambios</button>
-          </form>
-        </article>
-      </div>
-
-      <!-- COMPLETE REAL OPTIONS PANEL (Visible to all users; auth-only actions toggle automatically) -->
-      <div class="acct-authed-stack" style="margin-top:12px;">
         <article class="acct-card acct-list-card">
           <p class="acct-group-title">Preferencias y Aplicación</p>
 
@@ -934,7 +932,7 @@
           </button>
         </article>
 
-        <article class="acct-card acct-list-card" id="acct-session-card">
+        <article class="acct-card acct-list-card" id="acct-session-card" hidden>
           <p class="acct-group-title">Sesión y Cuenta</p>
 
           <button type="button" class="acct-list-row is-btn" id="btn-logout" hidden>
@@ -954,6 +952,73 @@
             </div>
             <span class="acct-chevron" aria-hidden="true">›</span>
           </button>
+        </article>
+      </div>
+
+      <!-- TAB 2: ACTIVIDAD PRIVADA (Regalos recibidos con remitentes + Historial de compras/pagos) -->
+      <div class="acct-authed-stack acct-tab-pane" id="acct-pane-activity" style="margin-top:12px;" hidden>
+        <article class="acct-card acct-activity-card">
+          <div class="acct-card-head">
+            <div>
+              <span>Regalos recibidos (Solo tú)</span>
+              <small class="acct-card-sub">Nadie más puede ver quién te envió cada regalo</small>
+            </div>
+            <button type="button" class="link-btn" id="btn-refresh-activity">Actualizar</button>
+          </div>
+          <div class="acct-activity-list" id="acct-received-gifts-list">
+            <p class="acct-empty-note">Cargando tus regalos recibidos...</p>
+          </div>
+        </article>
+
+        <article class="acct-card acct-activity-card">
+          <div class="acct-card-head">
+            <div>
+              <span>Historial de pagos y órdenes</span>
+              <small class="acct-card-sub">Estado real de tus pagos en Pago Móvil y USDT</small>
+            </div>
+            <button type="button" class="link-btn" id="btn-activity-open-outbox">Buzón</button>
+          </div>
+          <div class="acct-activity-list" id="acct-orders-list">
+            <p class="acct-empty-note">Sin compras registradas aún.</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- TAB 3: EDITAR PERFIL (Dedicado únicamente cuando quieres editar tus datos o fotos) -->
+      <div class="acct-authed-stack acct-tab-pane" id="acct-pane-edit" style="margin-top:12px;" hidden>
+        <article class="acct-card acct-edit-card">
+          <div class="acct-card-head">
+            <div>
+              <span>Galería de fotos (máx. 4)</span>
+              <small class="acct-card-sub">Aparecen en tu perfil y en el Feed</small>
+            </div>
+            <button type="button" class="link-btn" id="btn-upload-gallery-profile">+ Subir foto</button>
+          </div>
+
+          <div class="acct-gallery-row acct-gallery-grid-4" id="profile-manage-gallery"></div>
+
+          <form id="form-edit-profile" class="acct-clean-form" novalidate>
+            <input type="hidden" id="edit-gender" name="gender" value="mujer">
+            <div class="acct-field">
+              <label for="edit-name">Nombre público</label>
+              <input type="text" id="edit-name" name="displayName" autocomplete="name" required minlength="2">
+            </div>
+            <div class="acct-field-2col">
+              <div class="acct-field">
+                <label for="edit-alias">Alias</label>
+                <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
+              </div>
+              <div class="acct-field">
+                <label for="edit-city">Ciudad</label>
+                <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
+              </div>
+            </div>
+            <div class="acct-field">
+              <label for="edit-bio">Biografía</label>
+              <textarea id="edit-bio" name="bio" rows="2" maxlength="220" placeholder="Cuéntale al mundo sobre ti..."></textarea>
+            </div>
+            <button type="submit" class="sp-btn-primary is-accent acct-save-btn">Guardar cambios</button>
+          </form>
         </article>
       </div>
 
@@ -1811,8 +1876,8 @@
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=21" defer></script>
   <script src="/sounds.js?v=17" defer></script>
-  <script src="/i18n.js?v=21" defer></script>
-  <script src="/app.js?v=21" defer></script>
+  <script src="/i18n.js?v=22" defer></script>
+  <script src="/app.js?v=22" defer></script>
   <script src="/descargar.js?v=17" defer></script>
 </body>
 </html>

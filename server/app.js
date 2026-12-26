@@ -1044,6 +1044,85 @@ app.delete('/api/account', requireAuth, (req, res) => {
   }
 });
 
+app.get('/api/account/activity', requireAuth, (req, res) => {
+  try {
+    const uid = req.user.id;
+    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
+    const s = sanitizeUser(fresh || req.user, { includePrivate: true });
+
+    const receivedGifts = db
+      .prepare(
+        `SELECT id, sender_alias, sender_name, gift_slug, gift_name, gift_emoji, message, is_anonymous, is_free_gift, created_at
+         FROM gift_transactions
+         WHERE recipient_user_id = ?
+         ORDER BY id DESC
+         LIMIT 30`
+      )
+      .all(uid)
+      .map((g) => ({
+        id: g.id,
+        senderName: g.is_anonymous ? 'Admirador anónimo' : g.sender_name || 'Participante',
+        senderAlias: g.is_anonymous ? '' : g.sender_alias || '',
+        giftSlug: g.gift_slug,
+        giftName: g.gift_name,
+        giftEmoji: g.gift_emoji || '🎁',
+        message: g.message || '',
+        isAnonymous: Boolean(g.is_anonymous),
+        isFreeGift: Boolean(g.is_free_gift),
+        createdAt: g.created_at,
+      }));
+
+    const orders = db
+      .prepare(
+        `SELECT p.id, p.order_code, p.order_type, p.package_slug, p.gift_slug, p.quantity,
+                p.amount_usd, p.amount_bs, p.method, p.network, p.reference_code, p.status,
+                p.created_at, p.verified_at, u.alias AS recipient_alias
+         FROM payments p
+         LEFT JOIN users u ON u.id = p.recipient_user_id
+         WHERE p.user_id = ?
+         ORDER BY p.id DESC
+         LIMIT 25`
+      )
+      .all(uid)
+      .map((o) => ({
+        id: o.id,
+        orderCode: o.order_code,
+        orderType: o.order_type,
+        packageSlug: o.package_slug || '',
+        giftSlug: o.gift_slug || '',
+        quantity: Number(o.quantity || 1),
+        amountUsd: Number(o.amount_usd || 0),
+        amountBs: Number(o.amount_bs || 0),
+        method: o.method,
+        network: o.network || '',
+        referenceCode: o.reference_code || '',
+        recipientAlias: o.recipient_alias || '',
+        status: o.status,
+        createdAt: o.created_at,
+        verifiedAt: o.verified_at || null,
+      }));
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      summary: {
+        giftsReceived: s.giftsReceived,
+        giftsSent: s.giftsSent,
+        followersCount: s.followersCount,
+        giftCredits: s.giftCredits,
+        progressPct: s.progressPct,
+        remainingToRank: s.remainingToRank,
+        isRanked: s.isRanked,
+        rankPosition: s.rankPosition,
+      },
+      receivedGifts,
+      orders,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo cargar la actividad de tu cuenta.' });
+  }
+});
+
 // ---------- PROFILES, AVATAR & 4-PHOTO GALLERY ----------
 app.get('/api/profiles/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);

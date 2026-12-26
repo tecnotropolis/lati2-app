@@ -5496,4 +5496,368 @@ dialog.modal-dialog {
   }
 }
 
+/* ==========================================================================
+   V22 MI CUENTA — PREMIUM WALLET HERO, 3-TAB CONTROL HUB & PRIVATE ACTIVITY
+   ========================================================================== */
+.acct-subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+.acct-wallet-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 16px;
+  color: #FFFFFF;
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--accent, #E11D48) 42%, transparent), transparent 56%),
+    linear-gradient(155deg, #121728 0%, #1C233A 55%, #111827 100%);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.acct-wh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.acct-wh-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+.acct-avatar-wrap.is-compact {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+.acct-avatar-wrap.is-compact .acct-avatar-img {
+  width: 48px;
+  height: 48px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+.acct-avatar-wrap.is-compact .acct-avatar-cam {
+  width: 22px;
+  height: 22px;
+  right: -2px;
+  bottom: -2px;
+}
+.acct-wh-meta {
+  min-width: 0;
+  flex: 1;
+}
+.acct-wh-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.acct-wh-name-row strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acct-wh-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  color: #6EE7B7;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.acct-wh-meta > span {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acct-wh-profile-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+.acct-wh-profile-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.acct-wh-goal {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+.acct-wh-goal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 7px;
+}
+.acct-wh-goal-row strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.acct-wh-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.acct-wh-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #E11D48), #F472B6);
+  transition: width 0.35s ease;
+}
+.acct-wh-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.acct-wh-tile {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 10px 8px;
+  text-align: center;
+  cursor: pointer;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.acct-wh-tile:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.acct-wh-tile:active {
+  transform: scale(0.98);
+}
+.acct-wh-tile strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.15;
+}
+.acct-wh-tile span {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.68);
+}
+.acct-wh-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+}
+.acct-wh-cta-primary,
+.acct-wh-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  border: none;
+}
+.acct-wh-cta-primary {
+  background: var(--accent, #E11D48);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.acct-wh-cta-ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.acct-wh-cta-primary .svg-ico svg,
+.acct-wh-cta-ghost .svg-ico svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 3-Tab Segmented Switcher inside Mi Cuenta */
+.acct-seg-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+.acct-seg-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft, #475569);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.acct-seg-tab.is-active {
+  background: var(--accent, #E11D48);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent, #E11D48) 32%, transparent);
+}
+.acct-seg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(15, 23, 42, 0.1);
+  color: inherit;
+}
+.acct-seg-tab.is-active .acct-seg-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+/* Private Activity Cards (Received Gifts + Order History) */
+.acct-activity-card {
+  padding: 16px;
+}
+.acct-card-sub {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-subtle);
+  margin-top: 2px;
+}
+.acct-activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.acct-empty-note {
+  margin: 0;
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-subtle);
+  background: rgba(15, 23, 42, 0.025);
+  border-radius: 12px;
+}
+.acct-act-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+.acct-act-emo {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  flex-shrink: 0;
+}
+.acct-act-body {
+  min-width: 0;
+  flex: 1;
+}
+.acct-act-body strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.acct-act-body span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft, #475569);
+  margin-top: 1px;
+}
+.acct-act-msg {
+  font-style: italic;
+  color: var(--ink-subtle) !important;
+}
+.acct-order-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.acct-order-pill.is-approved {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+.acct-order-pill.is-pending {
+  background: #FFFBEB;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+.acct-order-pill.is-rejected {
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1px solid #FECACA;
+}
+
+/* Fix Edit Profile 4-photo gallery so the 4 slots fill the full width cleanly! */
+.acct-gallery-grid-4 {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 12px;
+  margin-bottom: 14px;
+}
+.acct-gallery-grid-4 .gallery-slot,
+.acct-gallery-grid-4 .gallery-empty-slot {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+}
+
+
 

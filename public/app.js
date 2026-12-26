@@ -761,11 +761,38 @@
       const heroSub = $('#acct-hero-sub');
       const acctInv = $('#acct-inv-count');
       const acctRec = $('#acct-gifts-rec');
+      const statusPill = $('#acct-status-pill');
+      const goalLbl = $('#acct-goal-label');
+      const goalPct = $('#acct-goal-pct');
+      const goalBar = $('#acct-goal-bar');
+      const actBadge = $('#acct-tab-act-count');
+      const recCount = Number(state.me.giftsReceived || 0);
+      const pct = Math.min(100, Math.round((recCount / 200) * 100));
+      const rem = Math.max(0, 200 - recCount);
+
       if (heroAvatar) heroAvatar.src = state.me.avatarUrl || '/assets/demo/camila.jpg';
       if (heroName) heroName.textContent = state.me.displayName || state.me.alias;
       if (heroSub) heroSub.textContent = `@${state.me.alias}${state.me.city ? ` · ${state.me.city}` : ''}`;
       if (acctInv) acctInv.textContent = String(state.inventoryTotal || 0);
-      if (acctRec) acctRec.textContent = Number(state.me.giftsReceived || 0).toLocaleString('es-VE');
+      if (acctRec) acctRec.textContent = recCount.toLocaleString('es-VE');
+      if (statusPill) {
+        statusPill.textContent = state.me.isRanked
+          ? `Top #${state.me.rankPosition || '★'}`
+          : state.me.verified
+          ? 'Verificada'
+          : 'Activa';
+      }
+      if (goalLbl) {
+        goalLbl.textContent = state.me.isRanked
+          ? `★ En Top Latidos · ${recCount.toLocaleString('es-VE')} regalos`
+          : `Meta Top Latidos · ${recCount} / 200 (faltan ${rem})`;
+      }
+      if (goalPct) goalPct.textContent = `${pct}%`;
+      if (goalBar) goalBar.style.width = `${pct}%`;
+      if (actBadge) {
+        actBadge.textContent = String(recCount);
+        actBadge.hidden = recCount <= 0;
+      }
 
       $('#edit-name').value = state.me.displayName || '';
       $('#edit-alias').value = state.me.alias || '';
@@ -786,6 +813,7 @@
       if (delAcctBtn) delAcctBtn.hidden = true;
       adminPanel.hidden = true;
       $('#store-wallet-badge').textContent = 'Saldo: 0';
+      if (typeof window.__lati2SetAccountTab === 'function') window.__lati2SetAccountTab('settings');
     }
     if (typeof syncOptionsControls === 'function') syncOptionsControls();
   }
@@ -4367,7 +4395,134 @@
       }
     });
 
-    // 2. Complete Options Controls
+    // 2. Complete Options Controls & V22 Mi Cuenta Control Hub (Tabs + Private Activity)
+    async function loadAccountActivity() {
+      const giftsList = $('#acct-received-gifts-list');
+      const ordersList = $('#acct-orders-list');
+      if (!state.me) return;
+      if (giftsList) giftsList.innerHTML = '<p class="acct-empty-note">Cargando regalos recibidos...</p>';
+      if (ordersList) ordersList.innerHTML = '<p class="acct-empty-note">Cargando historial de pagos...</p>';
+      try {
+        const data = await api('/api/account/activity');
+        const gifts = Array.isArray(data.receivedGifts) ? data.receivedGifts : [];
+        const orders = Array.isArray(data.orders) ? data.orders : [];
+
+        if (giftsList) {
+          if (!gifts.length) {
+            giftsList.innerHTML = '<p class="acct-empty-note">Aún no has recibido obsequios. Comparte tu tarjeta QR para recibir el primero.</p>';
+          } else {
+            giftsList.innerHTML = gifts
+              .map(
+                (g) => `
+                <div class="acct-act-item">
+                  <div class="acct-act-emo" aria-hidden="true">${escapeHtml(g.giftEmoji || '🎁')}</div>
+                  <div class="acct-act-body">
+                    <strong>${escapeHtml(g.giftName)}${g.isFreeGift ? ' · Gratis' : ''}</strong>
+                    <span>De: <b>${escapeHtml(g.senderName)}</b>${g.senderAlias ? ` (@${escapeHtml(g.senderAlias)})` : ''}</span>
+                    ${g.message ? `<span class="acct-act-msg">“${escapeHtml(g.message)}”</span>` : ''}
+                  </div>
+                </div>`
+              )
+              .join('');
+          }
+        }
+
+        if (ordersList) {
+          if (!orders.length) {
+            ordersList.innerHTML = '<p class="acct-empty-note">Todavía no has realizado compras en la tienda.</p>';
+          } else {
+            const statusMap = {
+              approved: ['Aprobado', 'is-approved'],
+              pending: ['En revisión', 'is-pending'],
+              rejected: ['Rechazado', 'is-rejected'],
+            };
+            const methodMap = {
+              pago_movil: 'Pago Móvil',
+              binance_usdt: 'Binance USDT',
+              card_usd: 'Tarjeta',
+            };
+            ordersList.innerHTML = orders
+              .map((o) => {
+                const [stLbl, stCls] = statusMap[o.status] || [o.status || 'Pendiente', 'is-pending'];
+                const mLbl = methodMap[o.method] || o.method;
+                const itemDesc = o.orderType === 'package'
+                  ? `Paquete (${o.quantity} créditos)`
+                  : `${o.quantity}× obsequio${o.recipientAlias ? ` → @${o.recipientAlias}` : ''}`;
+                return `
+                  <div class="acct-act-item">
+                    <div class="acct-act-emo" aria-hidden="true">${o.method === 'binance_usdt' ? '₮' : '💳'}</div>
+                    <div class="acct-act-body">
+                      <strong>${escapeHtml(itemDesc)} · $${formatUsd(o.amountUsd)}</strong>
+                      <span>${escapeHtml(mLbl)}${o.network ? ` (${escapeHtml(o.network)})` : ''} · Ref: ${escapeHtml(o.referenceCode || o.orderCode)}</span>
+                    </div>
+                    <span class="acct-order-pill ${stCls}">${escapeHtml(stLbl)}</span>
+                  </div>`;
+              })
+              .join('');
+          }
+        }
+      } catch (err) {
+        if (giftsList) giftsList.innerHTML = `<p class="acct-empty-note">${escapeHtml(err.message)}</p>`;
+        if (ordersList) ordersList.innerHTML = '<p class="acct-empty-note">No se pudo cargar el historial.</p>';
+      }
+    }
+
+    window.__lati2SetAccountTab = function setAcctTabInner(tabName = 'settings') {
+      const valid = ['settings', 'activity', 'edit'].includes(tabName) ? tabName : 'settings';
+      const resolved = !state.me && valid !== 'settings' ? 'settings' : valid;
+      $$('[data-acct-tab]').forEach((b) => {
+        const active = b.dataset.acctTab === resolved;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+      ['settings', 'activity', 'edit'].forEach((id) => {
+        const pane = $(`#acct-pane-${id}`);
+        if (pane) pane.hidden = id !== resolved;
+      });
+      if (resolved === 'activity' && state.me) {
+        loadAccountActivity();
+      }
+    };
+
+    $('#acct-seg-tabs')?.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-acct-tab]');
+      if (!tabBtn) return;
+      window.Lati2Sound?.tap();
+      window.__lati2SetAccountTab(tabBtn.dataset.acctTab);
+    });
+
+    $('#btn-acct-tile-credits')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      $('#btn-profile-buy-pack')?.click();
+    });
+
+    $('#btn-acct-go-inventory')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      setActiveView('store');
+      const invTab = document.querySelector('[data-store-tab="inventory"]');
+      if (invTab) invTab.click();
+    });
+
+    $('#btn-acct-go-activity')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      window.__lati2SetAccountTab('activity');
+    });
+
+    $('#btn-acct-quick-qr')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      $('#btn-opt-share-qr')?.click();
+    });
+
+    $('#btn-refresh-activity')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      loadAccountActivity();
+    });
+
+    $('#btn-activity-open-outbox')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      $('#btn-open-outbox-profile')?.click();
+    });
+
     function renderLanguagePickerGrid() {
       const grid = $('#lang-picker-grid');
       if (!grid || !window.Lati2I18n) return;
@@ -4693,11 +4848,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v21-i18n').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v22-account').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=21')
+        .register('/sw.js?v=22')
         .then((reg) => {
           reg.update().catch(() => {});
         })
