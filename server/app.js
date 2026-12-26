@@ -221,24 +221,11 @@ async function sendRecoverySms({ toPhone, code, brandName, alias }) {
         },
         body: form.toString(),
       });
-      if (resp.ok) return { provider: 'twilio-live', sent: true };
-    } catch { /* fall back cleanly to sandbox log */ }
+      if (resp.ok) return { provider: 'twilio-live', sent: true, delivered: true };
+    } catch { /* fall through safely without exposing code */ }
   }
 
-  // Record SMS dispatch in official notifications log for immediate visibility
-  db.prepare(
-    `INSERT INTO emails_log (from_address, to_address, subject, html_body, text_body, provider, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    'Lati2 SMS <sms@lati2.app>',
-    toPhone,
-    `[SMS] Código de recuperación ${brandName}`,
-    `<p>${bodyText}</p>`,
-    bodyText,
-    'sms-sandbox',
-    'delivered-sandbox'
-  );
-  return { provider: 'sms-sandbox', sent: true };
+  return { provider: 'sms-unconfigured', sent: false, delivered: false };
 }
 
 function createSession(res, userId, req = null) {
@@ -905,7 +892,7 @@ app.post('/api/auth/login', async (req, res) => {
   res.json({ user: sanitizeUser(user, { includePrivate: true }), sessionToken });
 });
 
-// ---------- ACCOUNT RECOVERY VIA 6-DIGIT CODE (EMAIL OR SMS) ----------
+// ---------- ACCOUNT RECOVERY VIA 6-DIGIT CODE (ZERO IN-APP CODE EXPOSURE) ----------
 app.post('/api/auth/recovery/request', async (req, res) => {
   try {
     const identifier = String(req.body.identifier || '').trim();
@@ -924,7 +911,22 @@ app.post('/api/auth/recovery/request', async (req, res) => {
       return res.status(400).json({ error: 'Esta cuenta no tiene un teléfono registrado. Elige recuperación por correo electrónico.' });
     }
     if (channel === 'email' && !user.email) {
-      return res.status(400).json({ error: 'Esta cuenta no tiene un correo registrado. Elige recuperación por SMS.' });
+      return res.status(400).json({ error: 'Esta cuenta no tiene un correo registrado.' });
+    }
+
+    // Rate limit: max 3 recovery requests per user in 15 minutes
+    const recentCount = Number(
+      db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM password_recovery_codes
+           WHERE user_id = ? AND created_at > datetime('now', '-15 minutes')`
+        )
+        .get(user.id)?.c || 0
+    );
+    if (recentCount >= 3) {
+      return res.status(429).json({
+        error: 'Has solicitado varios códigos seguidos. Espera unos minutos y revisa tu bandeja de entrada o carpeta de spam.',
+      });
     }
 
     const code = generateVerificationCode();
@@ -935,45 +937,65 @@ app.post('/api/auth/recovery/request', async (req, res) => {
     // Invalidate previous active codes for this user
     db.prepare("UPDATE password_recovery_codes SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL").run(user.id);
     const destination = channel === 'sms' ? user.phone : user.email;
-    db.prepare(
-      `INSERT INTO password_recovery_codes (user_id, channel, destination, code_hash, expires_at)
-       VALUES (?, ?, ?, ?, ?)`
-    ).run(user.id, channel, destination, codeHash, expiresAt);
+    const inserted = db
+      .prepare(
+        `INSERT INTO password_recovery_codes (user_id, channel, destination, code_hash, expires_at, attempts)
+         VALUES (?, ?, ?, ?, ?, 0)`
+      )
+      .run(user.id, channel, destination, codeHash, expiresAt);
+    const codeRowId = Number(inserted.lastInsertRowid);
 
-    let deliveryProvider = 'sandbox';
+    let deliveryProvider = 'unconfigured';
+    let delivered = false;
+    let sentFrom = getAllSettings().mailFromAddress || 'notificaciones@lati2.app';
+
     if (channel === 'sms') {
       const smsRes = await sendRecoverySms({ toPhone: user.phone, code, brandName, alias: user.alias });
       deliveryProvider = smsRes.provider;
+      delivered = Boolean(smsRes.delivered);
     } else {
       const mailRes = await sendPseudoEmail({
         to: user.email,
         subject: `🔐 Código de recuperación de tu perfil @${user.alias} en ${brandName}`,
-        preheader: `Tu código de recuperación es ${code}`,
+        preheader: 'Usa este código confidencial para restablecer tu contraseña',
+        sensitive: true,
         bodyHtml: `
           <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">Recuperación de tu cuenta ${brandName}</h2>
-          <p>Hola <strong>${user.display_name}</strong> (@${user.alias}), recibimos una solicitud para recuperar el acceso a tu perfil.</p>
-          <p>Ingresa este código de 6 dígitos (válido por 15 minutos):</p>
+          <p>Hola <strong>${user.display_name}</strong> (@${user.alias}), recibimos una solicitud para restablecer la contraseña de tu perfil.</p>
+          <p>Ingresa este código confidencial de 6 dígitos en la app (válido por 15 minutos):</p>
           <div style="margin:20px 0;padding:16px;text-align:center;background:#FDF8F6;border:1px dashed #E11D48;border-radius:12px;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#9E1432;">
             ${code}
           </div>
-          <p style="font-size:12px;color:#66585D;">Si no solicitaste este código, ignora este mensaje.</p>
+          <p style="font-size:12px;color:#66585D;">Por tu seguridad, este código nunca se muestra dentro de la aplicación. Si no solicitaste este cambio, ignora este correo y tu cuenta seguirá intacta.</p>
         `,
-        textBody: `Hola @${user.alias}, tu código de recuperación en ${brandName} es: ${code} (válido por 15 minutos).`,
+        textBody: `Hola @${user.alias}, tu código confidencial de recuperación en ${brandName} es: ${code} (válido por 15 minutos). Si no lo solicitaste, ignora este mensaje.`,
       });
       deliveryProvider = mailRes.provider;
+      delivered = Boolean(mailRes.delivered);
+      sentFrom = mailRes.from || sentFrom;
     }
 
-    const isSandbox = String(deliveryProvider || '').includes('sandbox');
+    // CRITICAL SECURITY RULE: NEVER expose recovery codes in the app or allow unverified fallback!
+    if (!delivered) {
+      db.prepare("UPDATE password_recovery_codes SET used_at = datetime('now') WHERE id = ?").run(codeRowId);
+      return res.status(503).json({
+        error:
+          channel === 'sms'
+            ? 'El envío de SMS no está activado aún. Por seguridad, el código nunca se muestra en la app; usa recuperación por correo electrónico.'
+            : 'No pudimos enviar el correo de recuperación en este momento porque el servidor de correo saliente (SMTP/Resend/Brevo) aún no está activado. Por seguridad, el código nunca se muestra dentro de la app.',
+      });
+    }
+
     res.json({
       ok: true,
       channel,
       alias: user.alias,
       maskedTarget: channel === 'sms' ? maskPhone(user.phone) : maskEmail(user.email),
+      sentFrom,
       provider: deliveryProvider,
-      demoCode: isSandbox ? code : undefined,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message || 'No se pudo generar el código de recuperación.' });
+    res.status(500).json({ error: err.message || 'No se pudo procesar la solicitud de recuperación.' });
   }
 });
 
@@ -983,9 +1005,10 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
     const code = String(req.body.code || '').replace(/\D/g, '').trim();
     const newPassword = String(req.body.newPassword || '');
     const keepPassword = Boolean(req.body.keepPassword);
+    const ip = getClientIp(req);
 
     if (!identifier || code.length !== 6) {
-      return res.status(400).json({ error: 'Ingresa el código de 6 dígitos que recibiste.' });
+      return res.status(400).json({ error: 'Ingresa el código de 6 dígitos que llegó a tu correo.' });
     }
     if (!keepPassword && newPassword.length < 6) {
       return res.status(400).json({ error: 'Crea una nueva contraseña de al menos 6 caracteres.' });
@@ -1005,7 +1028,7 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
       .get(user.id);
 
     if (!latest) {
-      return res.status(400).json({ error: 'El código expiró o ya fue usado. Solicita un código nuevo.' });
+      return res.status(400).json({ error: 'El código expiró o ya fue usado. Solicita un código nuevo a tu correo.' });
     }
 
     const suppliedHash = crypto.createHash('sha256').update(code).digest('hex');
@@ -1014,7 +1037,29 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
       crypto.timingSafeEqual(Buffer.from(suppliedHash), Buffer.from(latest.code_hash));
 
     if (!validBuf) {
-      return res.status(400).json({ error: 'Código incorrecto. Revisa los 6 dígitos e intenta de nuevo.' });
+      const nextAttempts = Number(latest.attempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        db.prepare("UPDATE password_recovery_codes SET attempts = ?, used_at = datetime('now') WHERE id = ?").run(
+          nextAttempts,
+          latest.id
+        );
+        await logSecurityEvent({
+          severity: 'HIGH',
+          eventType: 'RECOVERY_BRUTE_FORCE',
+          ipAddress: ip,
+          reqPath: '/api/auth/recovery/reset',
+          detail: `5 intentos fallidos de código de recuperación para @${user.alias} desde IP ${ip}.`,
+          autoAction: 'Código de recuperación revocado automáticamente',
+          notifyAdmin: true,
+        });
+        return res.status(429).json({
+          error: 'Demasiados intentos incorrectos. Por seguridad, este código fue anulado. Solicita uno nuevo a tu correo.',
+        });
+      }
+      db.prepare('UPDATE password_recovery_codes SET attempts = ? WHERE id = ?').run(nextAttempts, latest.id);
+      return res.status(400).json({
+        error: `Código incorrecto (${5 - nextAttempts} intento${5 - nextAttempts === 1 ? '' : 's'} restante${5 - nextAttempts === 1 ? '' : 's'}). Revisa tu correo.`,
+      });
     }
 
     db.prepare("UPDATE password_recovery_codes SET used_at = datetime('now') WHERE id = ?").run(latest.id);
@@ -1025,6 +1070,8 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
         nextHash,
         user.id
       );
+      // Invalidate all previous active sessions so only the owner stays signed in
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id);
     } else {
       db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, verified = 1 WHERE id = ?').run(user.id);
     }
@@ -1034,13 +1081,14 @@ app.post('/api/auth/recovery/reset', async (req, res) => {
 
     await sendPseudoEmail({
       to: refreshed.email,
-      subject: `✅ Acceso recuperado en ${getAllSettings().brandName} (@${refreshed.alias})`,
-      preheader: 'Tu cuenta fue desbloqueada y el acceso restablecido',
+      subject: `✅ Contraseña actualizada en ${getAllSettings().brandName} (@${refreshed.alias})`,
+      preheader: 'Tu cuenta fue desbloqueada y tu acceso restablecido con éxito',
       bodyHtml: `
         <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">¡Bienvenido de vuelta, @${refreshed.alias}!</h2>
-        <p>Confirmamos que el acceso a tu perfil fue recuperado mediante código verificado (${latest.channel === 'sms' ? 'SMS' : 'Correo electrónico'}).</p>
+        <p>Confirmamos que el acceso a tu perfil fue restablecido mediante código confidencial verificado por ${latest.channel === 'sms' ? 'SMS' : 'correo electrónico'}.</p>
+        <p style="font-size:12px;color:#66585D;">Por seguridad, cerramos todas las sesiones anteriores en otros dispositivos.</p>
       `,
-      textBody: `Tu acceso a @${refreshed.alias} en ${getAllSettings().brandName} fue recuperado con éxito.`,
+      textBody: `Tu acceso a @${refreshed.alias} en ${getAllSettings().brandName} fue restablecido con éxito.`,
     });
 
     res.json({
@@ -3679,19 +3727,39 @@ app.post('/api/agent/bank-notification', async (req, res) => {
   }
 });
 
-// ---------- PSEUDO-EMAIL OUTBOX ----------
+// ---------- PSEUDO-EMAIL OUTBOX (STRICT PRIVACY: AUTH ONLY & ZERO OTP LEAKS) ----------
 app.get('/api/emails/outbox', (req, res) => {
+  if (!req.user) {
+    return res.json({ emails: [] });
+  }
   let rows = [];
-  if (req.user?.is_admin) {
-    rows = db.prepare('SELECT * FROM emails_log ORDER BY id DESC LIMIT 35').all();
-  } else if (req.user) {
+  if (req.user.is_admin) {
     rows = db
-      .prepare('SELECT * FROM emails_log WHERE lower(to_address) = ? ORDER BY id DESC LIMIT 20')
-      .all(req.user.email.toLowerCase());
+      .prepare(
+        `SELECT id, from_address, to_address, subject, provider, status, created_at,
+                CASE
+                  WHEN subject LIKE '%Código de recuperación%' OR subject LIKE '%[SMS] Código de recuperación%'
+                    THEN 'Código confidencial enviado por correo electrónico (oculto por seguridad).'
+                  ELSE text_body
+                END AS text_body
+         FROM emails_log
+         ORDER BY id DESC LIMIT 35`
+      )
+      .all();
   } else {
     rows = db
-      .prepare('SELECT id, from_address, subject, provider, status, created_at, text_body FROM emails_log ORDER BY id DESC LIMIT 6')
-      .all();
+      .prepare(
+        `SELECT id, from_address, to_address, subject, provider, status, created_at,
+                CASE
+                  WHEN subject LIKE '%Código de recuperación%' OR subject LIKE '%[SMS] Código de recuperación%'
+                    THEN 'Código confidencial enviado por correo electrónico (oculto por seguridad).'
+                  ELSE text_body
+                END AS text_body
+         FROM emails_log
+         WHERE lower(to_address) = ?
+         ORDER BY id DESC LIMIT 20`
+      )
+      .all(req.user.email.toLowerCase());
   }
   res.json({ emails: rows });
 });

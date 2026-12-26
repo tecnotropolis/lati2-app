@@ -350,6 +350,17 @@ ensureColumn('users', 'terms_accepted_ip', "TEXT DEFAULT ''");
 ensureColumn('payments', 'order_type', "TEXT NOT NULL DEFAULT 'gift'");
 ensureColumn('payments', 'package_slug', "TEXT DEFAULT ''");
 ensureColumn('payments', 'delivery_mode', "TEXT NOT NULL DEFAULT 'send_other'");
+ensureColumn('password_recovery_codes', 'attempts', 'INTEGER DEFAULT 0');
+
+// Security scrub: redact any historical password recovery codes from emails_log
+try {
+  db.prepare(
+    `UPDATE emails_log
+     SET text_body = 'Código confidencial enviado exclusivamente por correo electrónico (oculto por seguridad).',
+         html_body = '<p>Código confidencial enviado exclusivamente por correo electrónico (oculto por seguridad).</p>'
+     WHERE subject LIKE '%Código de recuperación%' OR subject LIKE '%[SMS] Código de recuperación%'`
+  ).run();
+} catch { /* ok */ }
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');

@@ -45,7 +45,7 @@ function wrapEmailHtml({ brandName, title, preheader, bodyHtml }) {
 </html>`;
 }
 
-async function sendPseudoEmail({ to, subject, bodyHtml, textBody, preheader }) {
+async function sendPseudoEmail({ to, subject, bodyHtml, textBody, preheader, sensitive = false }) {
   const settings = getAllSettings();
   const brandName = settings.brandName || config.BRAND.name;
   const fromName = settings.mailFromName || config.MAIL.fromName;
@@ -56,9 +56,12 @@ async function sendPseudoEmail({ to, subject, bodyHtml, textBody, preheader }) {
   const text = textBody || subject;
 
   let provider = 'pseudo-sandbox';
-  let status = 'delivered-sandbox';
+  let status = 'unconfigured-no-delivery';
+  let delivered = false;
+  let actualFrom = fromFormatted;
+  let deliveryError = '';
 
-  // Option 1: Resend HTTP API (recommended for custom pseudo-email domains)
+  // Option 1: Resend HTTP API (recommended for custom domains)
   if (config.MAIL.resendApiKey) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
@@ -79,17 +82,58 @@ async function sendPseudoEmail({ to, subject, bodyHtml, textBody, preheader }) {
       if (res.ok) {
         provider = 'resend';
         status = 'sent';
+        delivered = true;
       } else {
-        provider = 'resend-fallback';
-        status = 'queued-sandbox';
+        provider = 'resend-error';
+        status = 'failed';
+        deliveryError = `HTTP ${res.status}`;
       }
-    } catch {
-      provider = 'resend-fallback';
-      status = 'queued-sandbox';
+    } catch (err) {
+      provider = 'resend-error';
+      status = 'failed';
+      deliveryError = err.message || 'network-error';
+    }
+  } else if (config.MAIL.brevoApiKey) {
+    // Option 2: Brevo Transactional HTTP API (free 300/day, works over HTTPS 443)
+    try {
+      const senderEmail = process.env.BREVO_SENDER_EMAIL || fromAddress;
+      actualFrom = `${fromName} <${senderEmail}>`;
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': config.MAIL.brevoApiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: fromName, email: senderEmail },
+          to: [{ email: to }],
+          replyTo: { email: config.MAIL.replyTo || senderEmail, name: fromName },
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+      });
+      if (res.ok) {
+        provider = 'brevo';
+        status = 'sent';
+        delivered = true;
+      } else {
+        provider = 'brevo-error';
+        status = 'failed';
+        deliveryError = `HTTP ${res.status}`;
+      }
+    } catch (err) {
+      provider = 'brevo-error';
+      status = 'failed';
+      deliveryError = err.message || 'network-error';
     }
   } else if (config.MAIL.smtpHost && config.MAIL.smtpUser && config.MAIL.smtpPass) {
-    // Option 2: Dedicated SMTP transactional relay (Brevo, Postmark, SES, Mailgun, etc.)
+    // Option 3: Standard SMTP (Gmail App Password, Brevo SMTP, Zoho, Postmark, etc.)
     try {
+      const isGmail = String(config.MAIL.smtpHost).toLowerCase().includes('gmail.com');
+      const smtpFromAddress = isGmail ? config.MAIL.smtpUser : fromAddress;
+      actualFrom = `${fromName} <${smtpFromAddress}>`;
       const transporter = nodemailer.createTransport({
         host: config.MAIL.smtpHost,
         port: config.MAIL.smtpPort,
@@ -100,27 +144,46 @@ async function sendPseudoEmail({ to, subject, bodyHtml, textBody, preheader }) {
         },
       });
       await transporter.sendMail({
-        from: fromFormatted,
+        from: actualFrom,
         to,
-        replyTo: config.MAIL.replyTo,
+        replyTo: config.MAIL.replyTo || smtpFromAddress,
         subject,
         html,
         text,
       });
       provider = 'smtp';
       status = 'sent';
-    } catch {
-      provider = 'smtp-fallback';
-      status = 'queued-sandbox';
+      delivered = true;
+    } catch (err) {
+      provider = 'smtp-error';
+      status = 'failed';
+      deliveryError = err.message || 'smtp-error';
     }
   }
+
+  // NEVER store plaintext OTP / password-recovery codes in emails_log!
+  const loggedHtml = sensitive
+    ? '<p>Código confidencial enviado exclusivamente por correo electrónico (oculto por seguridad).</p>'
+    : html;
+  const loggedText = sensitive
+    ? 'Código confidencial enviado exclusivamente por correo electrónico (oculto por seguridad).'
+    : text;
 
   db.prepare(`
     INSERT INTO emails_log (from_address, to_address, subject, html_body, text_body, provider, status)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(fromFormatted, to, subject, html, text, provider, status);
+  `).run(actualFrom, to, subject, loggedHtml, loggedText, provider, status);
 
-  return { from: fromFormatted, to, subject, provider, status };
+  return { from: actualFrom, to, subject, provider, status, delivered, deliveryError };
 }
 
-module.exports = { sendPseudoEmail };
+function isRealEmailConfigured() {
+  return Boolean(
+    config.MAIL.resendApiKey ||
+      config.MAIL.brevoApiKey ||
+      (config.MAIL.smtpHost && config.MAIL.smtpUser && config.MAIL.smtpPass)
+  );
+}
+
+module.exports = { sendPseudoEmail, isRealEmailConfigured };
+

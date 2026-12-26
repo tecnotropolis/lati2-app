@@ -1803,7 +1803,7 @@
     }
   }
 
-  let pendingRecovery = { identifier: '', channel: 'email', maskedTarget: '', alias: '', demoCode: '' };
+  let pendingRecovery = { identifier: '', channel: 'email', maskedTarget: '', alias: '', sentFrom: '' };
 
   function openAuthDialog(mode = 'register', payload = '') {
     const regForm = $('#form-register');
@@ -1846,11 +1846,12 @@
       $('#auth-dialog-title').textContent = 'Ingresa tu código';
       const viaLabel = info.channel === 'sms' ? 'mensaje de texto (SMS)' : 'correo electrónico';
       const targetTxt = info.maskedTarget ? ` (${escapeHtml(info.maskedTarget)})` : '';
-      $('#rec-verify-notice').innerHTML = info.demoCode
-        ? `Código de recuperación enviado por <strong>${viaLabel}</strong>${targetTxt} para <strong>@${escapeHtml(info.alias || '')}</strong>.<br><strong>Tu código (15 min):</strong> <code style="font-size:17px;letter-spacing:0.12em;">${escapeHtml(info.demoCode)}</code>`
-        : `Enviamos un código de 6 dígitos por <strong>${viaLabel}</strong>${targetTxt} para <strong>@${escapeHtml(info.alias || '')}</strong>. Válido por 15 minutos.`;
+      const fromTxt = info.sentFrom
+        ? ` desde <strong>${escapeHtml(info.sentFrom)}</strong>`
+        : ` desde <strong>${escapeHtml(state.settings?.mailFromAddress || 'notificaciones@lati2.app')}</strong>`;
+      $('#rec-verify-notice').innerHTML = `Enviamos un código confidencial de 6 dígitos por <strong>${viaLabel}</strong>${info.channel === 'email' ? fromTxt : ''} a tu cuenta registrada${targetTxt}. Revisa tu bandeja de entrada o spam (válido por 15 min).<br><small style="opacity:.85;">🛡️ Por seguridad, este código nunca se muestra dentro de la app.</small>`;
       const codeInput = $('#rec-code');
-      if (codeInput) codeInput.value = info.demoCode || '';
+      if (codeInput) codeInput.value = '';
       const pwInput = $('#rec-new-password');
       if (pwInput) pwInput.value = '';
     } else {
@@ -3395,14 +3396,14 @@
           channel: res.channel,
           maskedTarget: res.maskedTarget,
           alias: res.alias,
-          demoCode: res.demoCode || '',
+          sentFrom: res.sentFrom || '',
         };
         window.Lati2Sound?.success();
         openAuthDialog('recover-verify', pendingRecovery);
         showToast(
           res.channel === 'sms'
-            ? `Código enviado por SMS a ${res.maskedTarget}`
-            : `Código enviado a ${res.maskedTarget}`
+            ? `Código confidencial enviado por SMS a ${res.maskedTarget}`
+            : `Código confidencial enviado a tu correo ${res.maskedTarget}`
         );
       } catch (err) {
         window.Lati2Sound?.error();
@@ -6508,11 +6509,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v27-vibrant-chat').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v28-secure-recovery').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=27')
+        .register('/sw.js?v=28')
         .then((reg) => {
           reg.update().catch(() => {});
         })

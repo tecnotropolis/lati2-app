@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v27 Vibrant Modern Chat Studio) */
-const CACHE_NAME = 'lati2-v27-vibrant-chat';
+/* Lati2 — Service Worker (v28 Secure Password Recovery) */
+const CACHE_NAME = 'lati2-v28-secure-recovery';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
