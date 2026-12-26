@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v15 iOS/Safari WebKit-Safe, Permanent Media Fast Mode) */
-const CACHE_NAME = 'lati2-v15-media';
+/* Lati2 — Service Worker (v16 iOS/Safari WebKit-Safe, Mobile UX & Inventory Mode) */
+const CACHE_NAME = 'lati2-v16-ux';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

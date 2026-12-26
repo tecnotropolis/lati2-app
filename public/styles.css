@@ -3955,6 +3955,426 @@ dialog.modal-dialog {
   padding-top: 2px;
 }
 
+/* ============================================================================
+   V16 MOBILE UX POLISH: ZERO HORIZONTAL SCROLL, CLEAN BCV, APARIENCIA & SHARE
+   ============================================================================ */
+
+/* 1. Top Latidos Equal-Width Podium (Zero Clipping / Zero Native Button Box) */
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.podium-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 11px 7px 9px;
+  border-radius: 18px;
+}
+.podium-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--rose-deep);
+}
+.podium-card.is-first .podium-medal,
+.podium-card.is-first .podium-name,
+.podium-card.is-first .podium-count {
+  color: #FFFFFF;
+}
+.podium-card .podium-name,
+.podium-card .podium-alias {
+  width: 100%;
+  max-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.podium-card .podium-name { font-size: 12px; line-height: 1.25; }
+.podium-card .podium-alias { font-size: 10.5px; line-height: 1.2; }
+.podium-card .podium-count { font-size: 11.5px; font-weight: 800; margin: 2px 0 4px; }
+.podium-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: auto;
+}
+.btn-podium-ghost,
+.btn-podium-cta {
+  width: 100%;
+  height: 29px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  transition: transform 0.14s, opacity 0.14s;
+}
+.btn-podium-ghost:active,
+.btn-podium-cta:active { transform: scale(0.97); }
+.btn-podium-ghost {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(28, 25, 38, 0.1);
+  color: var(--ink);
+}
+.btn-podium-cta {
+  background: var(--cta-grad);
+  color: #FFFFFF;
+}
+.podium-card.is-first .btn-podium-ghost {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+}
+.podium-card.is-first .btn-podium-cta {
+  background: #FFFFFF;
+  color: var(--rose-deep);
+}
+
+/* Fix live progress bar fill for both <span> and <i> */
+.mini-progress {
+  width: 100%;
+  max-width: 96px;
+  height: 6px;
+  background: rgba(28, 25, 38, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.mini-progress span,
+.mini-progress i {
+  display: block;
+  height: 100%;
+  background: var(--cta-grad);
+  border-radius: 999px;
+}
+
+/* 2. Responsive Top Latidos Table — Zero Horizontal Scroll on Mobile (@container + fallback) */
+.glass-table-wrap {
+  container-type: inline-size;
+  overflow-x: hidden;
+  width: 100%;
+}
+.rank-user-cell { min-width: 0; }
+.rank-user-meta { min-width: 0; flex: 1; }
+.rank-user-meta strong,
+.rank-user-sub {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-user-sub {
+  font-size: 11.5px;
+  color: var(--rose-deep);
+  font-weight: 600;
+}
+.rk-btn-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.rk-fol-lbl { display: none; }
+
+@container (width < 600px) {
+  .ranking-table,
+  .ranking-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .ranking-table thead {
+    display: none;
+  }
+  .ranking-table tr.rk-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pos user act"
+      "pos prog fol";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 6px;
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(28, 25, 38, 0.06);
+  }
+  .ranking-table tr.rk-row:last-child { border-bottom: none; }
+  .ranking-table tr.rk-row td {
+    display: block;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  .ranking-table td.rk-pos {
+    grid-area: pos;
+    text-align: center;
+    font-size: 13px;
+    color: var(--rose-deep);
+  }
+  .ranking-table td.rk-user { grid-area: user; }
+  .ranking-table td.rk-act { grid-area: act; justify-self: end; }
+  .ranking-table td.rk-prog {
+    grid-area: prog;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .ranking-table td.rk-prog strong {
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--ink);
+  }
+  .ranking-table td.rk-prog .mini-progress {
+    flex: 1;
+    max-width: 110px;
+    margin-top: 0;
+  }
+  .ranking-table td.rk-fol {
+    grid-area: fol;
+    justify-self: end;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-subtle);
+    white-space: nowrap;
+  }
+  .ranking-table .rk-fol-lbl { display: inline; }
+  .ranking-table .rk-btn-row .btn-xs {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .ranking-table tr.rk-empty-row,
+  .ranking-table tr.rk-empty-row td {
+    display: block;
+    width: 100%;
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (max-width: 640px) {
+    .ranking-table,
+    .ranking-table tbody { display: block; width: 100%; }
+    .ranking-table thead { display: none; }
+    .ranking-table tr.rk-row {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) auto;
+      grid-template-areas: "pos user act" "pos prog fol";
+      align-items: center;
+      column-gap: 8px;
+      row-gap: 6px;
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(28, 25, 38, 0.06);
+    }
+    .ranking-table tr.rk-row td { display: block; padding: 0; border: none; min-width: 0; }
+    .ranking-table td.rk-pos { grid-area: pos; text-align: center; }
+    .ranking-table td.rk-user { grid-area: user; }
+    .ranking-table td.rk-act { grid-area: act; justify-self: end; }
+    .ranking-table td.rk-prog { grid-area: prog; display: flex; align-items: center; gap: 8px; }
+    .ranking-table td.rk-fol { grid-area: fol; justify-self: end; font-size: 11px; color: var(--ink-subtle); }
+    .ranking-table .rk-fol-lbl { display: inline; }
+  }
+}
+
+/* 3. Boutique Header BCV Pill + Zero-Horizontal-Scroll Wrapped Price Pills */
+.boutique-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.boutique-head-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.bcv-store-pill {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  background: #FFFFFF;
+  border: 1px solid rgba(28, 25, 38, 0.1);
+}
+.price-range-pills,
+.chk-picker-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+.price-range-pills .pr-pill {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.chk-picker-ranges .pr-pill {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* 4. Inventario Pending Orders Section */
+.inv-pending-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.inv-pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding: 2px 4px;
+}
+.inv-pending-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #B45309;
+  font-size: 11px;
+  font-weight: 700;
+}
+.inv-card.is-pending {
+  border-style: dashed;
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(255, 251, 235, 0.82);
+}
+.inv-qty-badge.is-pending {
+  background: rgba(245, 158, 11, 0.16);
+  color: #B45309;
+}
+.inv-pending-note {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #92400E;
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+/* 5. Mi Cuenta Subtle Non-Invasive Single-Line Apariencia Strip */
+.acct-theme-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(28, 25, 38, 0.07);
+}
+.acct-theme-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+.acct-theme-label span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.acct-theme-label small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-subtle);
+}
+.acct-theme-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.acct-theme-dot {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.acct-theme-dot:active { transform: scale(0.92); }
+.acct-theme-dot .swatch-orb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: block;
+}
+.acct-theme-dot.is-active {
+  border-color: var(--ink);
+  transform: scale(1.06);
+}
+
+/* 6. Tarjeta QR Organized Social Share Grid (WhatsApp, Instagram, Facebook) */
+.story-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+}
+.story-social-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.story-social-btn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 1px solid rgba(28, 25, 38, 0.1);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s, background 0.14s, border-color 0.14s;
+}
+.story-social-btn:active { transform: scale(0.96); }
+.story-social-btn .svg-ico { width: 18px; height: 18px; }
+.story-social-btn.is-wa {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.28);
+  color: #15803D;
+}
+.story-social-btn.is-ig {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.09), rgba(168, 85, 247, 0.1));
+  border-color: rgba(217, 70, 239, 0.28);
+  color: #A21CAF;
+}
+.story-social-btn.is-fb {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.28);
+  color: #1D4ED8;
+}
+
 
 
 

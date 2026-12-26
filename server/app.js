@@ -435,6 +435,24 @@ function addGiftToInventory(userId, giftSlug, quantity) {
   return getUserInventory(userId);
 }
 
+function getPendingInventoryOrders(userId) {
+  if (!userId) return [];
+  return db
+    .prepare(
+      `SELECT p.id, p.order_code, p.gift_slug AS slug, p.quantity, p.amount_usd, p.amount_bs,
+              p.method, p.reference_code, p.status, p.created_at,
+              g.name, g.emoji, g.category, g.price_usd, g.accent
+       FROM payments p
+       JOIN gifts_catalog g ON g.slug = p.gift_slug
+       WHERE p.user_id = ?
+         AND p.delivery_mode = 'keep_inventory'
+         AND p.status = 'pending'
+       ORDER BY p.id DESC
+       LIMIT 30`
+    )
+    .all(userId);
+}
+
 // ---------- BOOTSTRAP & CATALOG ----------
 app.get('/api/health', (_req, res) => {
   const bcv = getCurrentBcvInfo();
@@ -501,6 +519,8 @@ app.get('/api/bootstrap', (req, res) => {
 
   const inventory = req.user ? getUserInventory(req.user.id) : [];
   const inventoryTotal = inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const pendingInventory = req.user ? getPendingInventoryOrders(req.user.id) : [];
+  const pendingInventoryTotal = pendingInventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   const unreadNotifications = req.user
     ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
     : 0;
@@ -549,6 +569,8 @@ app.get('/api/bootstrap', (req, res) => {
     me: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null,
     inventory,
     inventoryTotal,
+    pendingInventory,
+    pendingInventoryTotal,
     unreadNotifications,
     spotlightUsers: [...topRising, ...topRanked],
     featuredPhotoMeta: featuredRow ? buildPhotosMeta(featuredRow, req.user) : {},
@@ -1148,7 +1170,10 @@ app.get('/api/profiles/:alias/followers', (req, res) => {
 app.get('/api/inventory', requireAuth, (req, res) => {
   const items = getUserInventory(req.user.id);
   const total = items.reduce((s, i) => s + Number(i.quantity || 0), 0);
-  res.json({ items, total });
+  const pendingItems = getPendingInventoryOrders(req.user.id);
+  const pendingTotal = pendingItems.reduce((s, i) => s + Number(i.quantity || 0), 0);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ items, total, pendingItems, pendingTotal });
 });
 
 app.post('/api/inventory/use', requireAuth, async (req, res) => {
@@ -1447,9 +1472,13 @@ app.post('/api/gifts/send-free', requireAuth, async (req, res) => {
   }
 });
 
-// ---------- SEND GIFT INSTANTLY USING PREPAID PACKAGE CREDITS ----------
+// ---------- SEND OR SAVE GIFT INSTANTLY USING PREPAID PACKAGE CREDITS ----------
 app.post('/api/gifts/send-with-credits', requireAuth, async (req, res) => {
   try {
+    const rawDelivery = String(req.body.deliveryMode || 'send_other').trim();
+    const deliveryMode = ['send_other', 'keep_inventory', 'self_heart'].includes(rawDelivery)
+      ? rawDelivery
+      : 'send_other';
     const qty = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
     const currentCredits = Number(req.user.gift_credits || 0);
     if (currentCredits < qty) {
@@ -1458,11 +1487,34 @@ app.post('/api/gifts/send-with-credits', requireAuth, async (req, res) => {
       });
     }
 
-    const recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
-    if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
-
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(String(req.body.giftSlug || 'rosa-eterna'));
     if (!gift) return res.status(400).json({ error: 'Regalo no válido.' });
+
+    if (deliveryMode === 'keep_inventory') {
+      db.prepare('UPDATE users SET gift_credits = gift_credits - ? WHERE id = ?').run(qty, req.user.id);
+      const inventory = addGiftToInventory(req.user.id, gift.slug, qty);
+      const inventoryTotal = inventory.reduce((s, i) => s + Number(i.quantity || 0), 0);
+      const pendingInventory = getPendingInventoryOrders(req.user.id);
+      const pendingInventoryTotal = pendingInventory.reduce((s, i) => s + Number(i.quantity || 0), 0);
+      const refreshedMe = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      return res.json({
+        ok: true,
+        deliveryMode,
+        gift,
+        usedCredits: qty,
+        inventory,
+        inventoryTotal,
+        pendingInventory,
+        pendingInventoryTotal,
+        me: sanitizeUser(refreshedMe, { includePrivate: true }),
+      });
+    }
+
+    let recipient = req.user;
+    if (deliveryMode === 'send_other') {
+      recipient = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.body.recipientAlias));
+      if (!recipient) return res.status(404).json({ error: 'Participante destino no encontrado.' });
+    }
 
     db.prepare('UPDATE users SET gift_credits = gift_credits - ? WHERE id = ?').run(qty, req.user.id);
 
@@ -1473,13 +1525,20 @@ app.post('/api/gifts/send-with-credits', requireAuth, async (req, res) => {
       gift,
       quantity: qty,
       message: String(req.body.message || '').trim().slice(0, 180),
-      isAnonymous: Boolean(req.body.isAnonymous),
+      isAnonymous: deliveryMode === 'self_heart' ? false : Boolean(req.body.isAnonymous),
       isFreeGift: false,
       paymentId: null,
     });
 
     const refreshedMe = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    res.json({ ok: true, gift, usedCredits: qty, me: sanitizeUser(refreshedMe, { includePrivate: true }), ...credited });
+    res.json({
+      ok: true,
+      deliveryMode,
+      gift,
+      usedCredits: qty,
+      me: sanitizeUser(refreshedMe, { includePrivate: true }),
+      ...credited,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1751,8 +1810,10 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       });
     }
 
-    const invList = Array.isArray(inventoryData) ? inventoryData : null;
+    const invList = req.user && deliveryMode === 'keep_inventory' ? (Array.isArray(inventoryData) ? inventoryData : getUserInventory(req.user.id)) : null;
     const invTotal = invList ? invList.reduce((s, it) => s + Number(it.quantity || 0), 0) : null;
+    const pendingInv = req.user && deliveryMode === 'keep_inventory' ? getPendingInventoryOrders(req.user.id) : null;
+    const pendingInvTotal = pendingInv ? pendingInv.reduce((s, it) => s + Number(it.quantity || 0), 0) : null;
     const unreadNotifications = req.user
       ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
       : null;
@@ -1771,6 +1832,8 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       credited,
       inventory: invList,
       inventoryTotal: invTotal,
+      pendingInventory: pendingInv,
+      pendingInventoryTotal: pendingInvTotal,
       unreadNotifications,
     });
   } catch (err) {

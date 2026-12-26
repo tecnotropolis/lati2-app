@@ -25,6 +25,8 @@
     featured: null,
     inventory: [],
     inventoryTotal: 0,
+    pendingInventory: [],
+    pendingInventoryTotal: 0,
     unreadNotifications: 0,
     photoMeta: {},
     activePhoto: null,
@@ -741,9 +743,18 @@
     const acctInv = $('#acct-inv-count');
     const grid = $('#inventory-grid');
     const total = Number(state.inventoryTotal || 0);
-    if (badge) badge.textContent = String(total);
-    if (totalPill) totalPill.textContent = `${total} disponible${total === 1 ? '' : 's'}`;
-    if (acctInv) acctInv.textContent = String(total);
+    const pendingItems = state.pendingInventory || [];
+    const pendingTotal = Number(state.pendingInventoryTotal || 0);
+    const combinedCount = total + pendingTotal;
+
+    if (badge) badge.textContent = String(combinedCount);
+    if (totalPill) {
+      totalPill.textContent =
+        pendingTotal > 0
+          ? `${total} listo${total === 1 ? '' : 's'} · ${pendingTotal} en revisión`
+          : `${total} disponible${total === 1 ? '' : 's'}`;
+    }
+    if (acctInv) acctInv.textContent = String(combinedCount);
     if (!grid) return;
 
     if (!state.me) {
@@ -758,7 +769,7 @@
     }
 
     const items = state.inventory || [];
-    if (!items.length) {
+    if (!items.length && !pendingItems.length) {
       grid.innerHTML = `
         <div class="inv-empty-card">
           <strong>Tu inventario está vacío</strong>
@@ -769,7 +780,7 @@
       return;
     }
 
-    grid.innerHTML = items
+    const readyHtml = items
       .map(
         (it) => `
         <article class="inv-card">
@@ -788,12 +799,50 @@
         </article>`
       )
       .join('');
+
+    const methodLabels = {
+      pago_movil: 'Pago Móvil',
+      binance_usdt: 'Binance USDT',
+      card_usd: 'Tarjeta USD',
+    };
+
+    const pendingHtml = pendingItems.length
+      ? `
+        <div class="inv-pending-section">
+          <div class="inv-pending-head">
+            <span>Compras en verificación</span>
+            <span class="inv-pending-pill">${pendingTotal} pendiente${pendingTotal === 1 ? '' : 's'}</span>
+          </div>
+          ${pendingItems
+            .map(
+              (p) => `
+              <article class="inv-card is-pending">
+                <div class="inv-card-top">
+                  <div class="sgc-icon">${renderGiftMedallion(p, 'sm')}</div>
+                  <div class="inv-card-meta">
+                    <strong>${escapeHtml(p.name)}</strong>
+                    <span>${escapeHtml(methodLabels[p.method] || p.method)} · #${escapeHtml(p.order_code)}</span>
+                  </div>
+                  <span class="inv-qty-badge is-pending">×${p.quantity}</span>
+                </div>
+                <div class="inv-pending-note">
+                  ⏳ Verificando pago ($${formatUsd(p.amount_usd)} USD). Al validarse aparecerá listo para enviar o usar en tu corazón.
+                </div>
+              </article>`
+            )
+            .join('')}
+        </div>`
+      : '';
+
+    grid.innerHTML = `${readyHtml}${pendingHtml}`;
   }
 
   async function refreshInventory() {
     if (!state.me) {
       state.inventory = [];
       state.inventoryTotal = 0;
+      state.pendingInventory = [];
+      state.pendingInventoryTotal = 0;
       renderInventoryPane();
       return;
     }
@@ -801,6 +850,8 @@
       const res = await api('/api/inventory');
       state.inventory = res.items || [];
       state.inventoryTotal = Number(res.total || 0);
+      state.pendingInventory = res.pendingItems || [];
+      state.pendingInventoryTotal = Number(res.pendingTotal || 0);
       renderInventoryPane();
       if (state.featured && state.me.alias === state.featured.alias) renderHeartProfile();
     } catch { /* ok */ }
@@ -981,15 +1032,15 @@
           .slice(0, 3)
           .map(
             (u, i) => `
-            <article class="podium-card rank-${i + 1}">
-              <span class="podium-medal"><span class="svg-ico" style="width:14px;height:14px;">${ICONS.ui(i === 0 ? 'crown' : 'trophy')}</span> Puesto #${i + 1}</span>
-              <img class="podium-avatar" src="${escapeHtml(u.avatarUrl || '/assets/demo/valentina.jpg')}" alt="${escapeHtml(u.displayName)}">
+            <article class="podium-card rank-${i + 1}${i === 0 ? ' is-first' : ''}">
+              <span class="podium-medal"><span class="svg-ico" style="width:13px;height:13px;">${ICONS.ui(i === 0 ? 'crown' : 'trophy')}</span> #${i + 1}</span>
+              <img class="podium-avatar" src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
               <h3 class="podium-name">${escapeHtml(u.displayName)}</h3>
-              <span class="podium-alias">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</span>
-              <strong>${u.giftsReceived.toLocaleString('es-VE')} regalos</strong>
-              <div class="btn-row" style="margin-top:4px;">
-                <button type="button" class="${i === 0 ? 'btn-frosted-light' : 'btn-glass-outline'} btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Perfil</button>
-                <button type="button" class="${i === 0 ? 'btn-white-solid' : 'btn-rose'} btn-sm" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
+              <span class="podium-alias">@${escapeHtml(u.alias)}</span>
+              <strong class="podium-count">${u.giftsReceived.toLocaleString('es-VE')} reg.</strong>
+              <div class="podium-actions">
+                <button type="button" class="btn-podium-ghost" data-visit-heart="${escapeHtml(u.alias)}">Perfil</button>
+                <button type="button" class="btn-podium-cta" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
               </div>
             </article>`
           )
@@ -998,31 +1049,31 @@
 
       const tbody = $('#ranking-tbody');
       if (!data.items.length) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:24px;">No se encontraron participantes.</td></tr>`;
+        tbody.innerHTML = `<tr class="rk-empty-row"><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:24px;">No se encontraron participantes.</td></tr>`;
       } else {
         tbody.innerHTML = data.items
           .map(
             (u) => `
-            <tr>
-              <td><strong>${u.isRanked ? `#${u.rankPosition}` : '—'}</strong></td>
-              <td>
+            <tr class="rk-row">
+              <td class="rk-pos"><strong>${u.isRanked ? `#${u.rankPosition}` : '—'}</strong></td>
+              <td class="rk-user">
                 <div class="rank-user-cell">
-                  <img src="${escapeHtml(u.avatarUrl || '/assets/demo/camila.jpg')}" alt="">
-                  <div>
+                  <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="">
+                  <div class="rank-user-meta">
                     <strong>${escapeHtml(u.displayName)}</strong>
-                    <div style="font-size:12px;color:var(--rose-deep);font-weight:600;">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</div>
+                    <span class="rank-user-sub">@${escapeHtml(u.alias)} · ${escapeHtml(u.city)}</span>
                   </div>
                 </div>
               </td>
-              <td>
+              <td class="rk-prog">
                 <strong>${u.giftsReceived} / 200</strong>
                 <div class="mini-progress"><span style="width:${u.progressPct}%"></span></div>
               </td>
-              <td>${u.followersCount.toLocaleString('es-VE')}</td>
-              <td>
-                <div class="btn-row">
-                  <button type="button" class="btn-glass-outline btn-sm" data-visit-heart="${escapeHtml(u.alias)}">Ver</button>
-                  <button type="button" class="btn-rose btn-sm" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
+              <td class="rk-fol"><span class="rk-fol-num">${u.followersCount.toLocaleString('es-VE')}</span><span class="rk-fol-lbl"> seg.</span></td>
+              <td class="rk-act">
+                <div class="rk-btn-row">
+                  <button type="button" class="btn-glass-outline btn-xs" data-visit-heart="${escapeHtml(u.alias)}">Ver</button>
+                  <button type="button" class="btn-rose btn-xs" data-quick-gift="${escapeHtml(u.alias)}">Regalar</button>
                 </div>
               </td>
             </tr>`
@@ -1210,9 +1261,24 @@
       $('#checkout-free-callout').hidden = !(isOther && state.me?.verified && state.me?.freeGiftAvailable && !isSelf);
       const credits = Number(state.me?.giftCredits || 0);
       const creditsBox = $('#checkout-credits-callout');
-      if (isOther && state.me && credits >= qty) {
+      if (state.me && credits >= qty) {
         creditsBox.hidden = false;
-        $('#credits-callout-title').textContent = `Tienes ${credits} en saldo (usarás ${qty})`;
+        const actionVerb =
+          state.checkoutDeliveryMode === 'keep_inventory'
+            ? `Guardar ${qty} en inventario`
+            : state.checkoutDeliveryMode === 'self_heart'
+            ? `Enviar ${qty} a mi corazón`
+            : `Enviar ${qty} con mi saldo`;
+        $('#credits-callout-title').textContent = `Tienes ${credits} en saldo (${actionVerb})`;
+        const creditsBtn = $('#btn-send-with-credits');
+        if (creditsBtn) {
+          creditsBtn.textContent =
+            state.checkoutDeliveryMode === 'keep_inventory'
+              ? 'Guardar en inventario'
+              : state.checkoutDeliveryMode === 'self_heart'
+              ? 'Aplicar a mi corazón'
+              : 'Enviar con saldo';
+        }
       } else {
         creditsBox.hidden = true;
       }
@@ -1714,6 +1780,8 @@
     state.me = data.me || null;
     state.inventory = data.inventory || [];
     state.inventoryTotal = Number(data.inventoryTotal || 0);
+    state.pendingInventory = data.pendingInventory || [];
+    state.pendingInventoryTotal = Number(data.pendingInventoryTotal || 0);
     updateNotificationBadge(data.unreadNotifications || 0);
 
     // ALWAYS ensure a logged-in user without an explicit /u/:alias link lands directly on THEIR OWN profile!
@@ -2350,24 +2418,90 @@
       if (state.featured) copyText(getProfileShareUrl(state.featured.alias), 'Enlace directo copiado');
     });
 
+    const buildShareCopy = () => {
+      const alias = state.featured?.alias || state.me?.alias || 'lati2';
+      const url = getProfileShareUrl(alias);
+      const giftsCount = state.featured?.giftsReceived ?? 0;
+      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para entrar al Top Latidos (${giftsCount}/200). Toca aquí para ir directo a mi perfil: ${url}`;
+      return { alias, url, text };
+    };
+
+    const getStoryPngFile = async () => {
+      const canvas = $('#story-canvas');
+      if (!canvas) return null;
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) return null;
+      return new File([blob], `lati2-${state.featured?.alias || 'corazon'}-qr.png`, { type: 'image/png' });
+    };
+
+    const triggerStoryPngDownload = () => {
+      const canvas = $('#story-canvas');
+      if (!canvas) return;
+      const a = document.createElement('a');
+      a.download = `lati2-${state.featured?.alias || 'corazon'}-qr.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    };
+
     const openWhatsAppShare = () => {
       window.Lati2Sound?.tap();
       if (!state.featured) return;
-      const url = getProfileShareUrl(state.featured.alias);
-      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para entrar al Top Latidos (${state.featured.giftsReceived}/200). Toca aquí para ir directo a mi perfil: ${url}`;
+      const { text } = buildShareCopy();
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    };
+
+    const shareStoryInstagram = async () => {
+      window.Lati2Sound?.tap();
+      if (!state.featured) return;
+      const { url, text } = buildShareCopy();
+      try {
+        const file = await getStoryPngFile();
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, url, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+      triggerStoryPngDownload();
+      try { await navigator.clipboard.writeText(url); } catch { /* ok */ }
+      window.Lati2Sound?.success();
+      showToast('Tarjeta descargada y enlace copiado. Súbela a tu Historia o publicación en Instagram.');
+    };
+
+    const shareStoryFacebook = async () => {
+      window.Lati2Sound?.tap();
+      if (!state.featured) return;
+      const { url, text } = buildShareCopy();
+      try {
+        const file = await getStoryPngFile();
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, url, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+      window.open(
+        `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`,
+        '_blank',
+        'noopener'
+      );
     };
 
     $('#btn-share-whatsapp').addEventListener('click', openWhatsAppShare);
     $('#btn-story-whatsapp').addEventListener('click', openWhatsAppShare);
+    $('#btn-story-instagram')?.addEventListener('click', shareStoryInstagram);
+    $('#btn-story-facebook')?.addEventListener('click', shareStoryFacebook);
+    $('#btn-story-copy')?.addEventListener('click', () => {
+      window.Lati2Sound?.success();
+      if (state.featured) copyText(getProfileShareUrl(state.featured.alias), 'Enlace directo copiado');
+    });
     $('#btn-generate-story').addEventListener('click', () => { window.Lati2Sound?.tap(); generateStoryCard(); });
 
     $('#btn-download-story').addEventListener('click', () => {
       window.Lati2Sound?.success();
-      const a = document.createElement('a');
-      a.download = `lati2-${state.featured?.alias || 'corazon'}-qr.png`;
-      a.href = $('#story-canvas').toDataURL('image/png');
-      a.click();
+      triggerStoryPngDownload();
       if (state.featured) {
         copyText(getProfileShareUrl(state.featured.alias), 'Tarjeta descargada y enlace directo copiado');
       }
@@ -2724,6 +2858,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            deliveryMode: state.checkoutDeliveryMode,
             recipientAlias: $('#chk-recipient').value.trim(),
             giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
             quantity: Number($('#chk-qty').value || 1),
@@ -2732,12 +2867,26 @@
           }),
         });
         state.me = res.me;
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         closeDialog('dialog-checkout');
-        await loadProfileByAlias(res.recipient.alias, true);
         renderAuthChrome();
-        triggerHeartCelebration();
-        window.Lati2Sound?.giftSent();
-        showToast(`Enviado desde tu saldo. Te quedan ${state.me.giftCredits} obsequios.`);
+        if (res.deliveryMode === 'keep_inventory') {
+          state.inventory = res.inventory || [];
+          state.inventoryTotal = Number(res.inventoryTotal || 0);
+          state.pendingInventory = res.pendingInventory || state.pendingInventory;
+          state.pendingInventoryTotal = Number(res.pendingInventoryTotal ?? state.pendingInventoryTotal ?? 0);
+          renderInventoryPane();
+          renderHeartProfile();
+          setActiveView('store');
+          setStoreTab('inventory');
+          window.Lati2Sound?.success();
+          showToast(`¡Guardado en tu Inventario! Te quedan ${state.me.giftCredits} en saldo.`);
+        } else {
+          await loadProfileByAlias(res.recipient.alias, true);
+          triggerHeartCelebration();
+          window.Lati2Sound?.giftSent();
+          showToast(`Enviado desde tu saldo. Te quedan ${state.me.giftCredits} obsequios.`);
+        }
       } catch (err) { window.Lati2Sound?.error(); $('#checkout-feedback').textContent = err.message; }
     });
 
@@ -2815,6 +2964,7 @@
           const res = await api('/api/packages/checkout', { method: 'POST', body: fd });
           clearSensitiveCardInputs();
           state.me = res.me;
+          try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
           closeDialog('dialog-checkout');
           renderAuthChrome();
           renderHeartProfile();
@@ -2838,12 +2988,17 @@
           fd.append('isAnonymous', String($('#chk-anon').checked));
           const res = await api('/api/payments/checkout', { method: 'POST', body: fd });
           clearSensitiveCardInputs();
+          try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
           closeDialog('dialog-checkout');
 
-          if (res.status === 'approved' && res.deliveryMode === 'keep_inventory') {
+          if (res.deliveryMode === 'keep_inventory') {
             if (Array.isArray(res.inventory)) {
               state.inventory = res.inventory;
               state.inventoryTotal = Number(res.inventoryTotal || 0);
+            }
+            if (Array.isArray(res.pendingInventory)) {
+              state.pendingInventory = res.pendingInventory;
+              state.pendingInventoryTotal = Number(res.pendingInventoryTotal || 0);
             } else {
               await refreshInventory();
             }
@@ -2859,7 +3014,11 @@
                 .catch(() => {});
             }
             window.Lati2Sound?.success();
-            showToast('¡Obsequio guardado en tu Inventario! Úsalo en ti o envíalo cuando quieras.');
+            showToast(
+              res.status === 'approved'
+                ? '¡Obsequio guardado en tu Inventario! Úsalo en ti o envíalo cuando quieras.'
+                : `Orden ${res.orderCode} registrada en tu Inventario (verificando pago).`
+            );
           } else if (res.status === 'approved' && res.credited) {
             await loadProfileByAlias(res.credited.recipient.alias, true);
             triggerHeartCelebration();
@@ -3572,11 +3731,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v15-media').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v16-ux').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=15')
+        .register('/sw.js?v=16')
         .then((reg) => {
           reg.update().catch(() => {});
         })
