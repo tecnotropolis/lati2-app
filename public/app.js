@@ -4442,7 +4442,7 @@
       if (listEl) listEl.innerHTML = '<div class="empty-note">Cargando usuarios bloqueados...</div>';
       try {
         const res = await api('/api/blocks');
-        const items = Array.isArray(res.blocked) ? res.blocked : [];
+        const items = Array.isArray(res.items) ? res.items : Array.isArray(res.blocked) ? res.blocked : [];
         state.blockedUsersCount = items.length;
         if (countEl) countEl.textContent = String(items.length);
         if (!listEl) return;

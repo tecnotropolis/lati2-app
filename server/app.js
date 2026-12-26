@@ -1187,17 +1187,19 @@ app.get('/api/blocks', requireAuth, (req, res) => {
       )
       .all(req.user.id);
 
+    const mapped = rows.map((r) => ({
+      alias: r.alias,
+      displayName: r.display_name,
+      avatarUrl: r.avatar_url || '/assets/brand/app-icon.jpg',
+      city: r.city || '',
+      blockedAt: r.blocked_at,
+    }));
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
-      count: rows.length,
-      items: rows.map((r) => ({
-        alias: r.alias,
-        displayName: r.display_name,
-        avatarUrl: r.avatar_url || '/assets/brand/app-icon.jpg',
-        city: r.city || '',
-        blockedAt: r.blocked_at,
-      })),
+      count: mapped.length,
+      items: mapped,
+      blocked: mapped,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo cargar tu lista de bloqueados.' });
