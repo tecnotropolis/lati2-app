@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=18">
+  <link rel="stylesheet" href="/styles.css?v=20">
   <link rel="stylesheet" href="/descargar.css?v=17">
 </head>
 <body>
@@ -522,6 +522,45 @@
       </section>
     </section>
 
+    <!-- VIEW 1B: INSTAGRAM-STYLE PARTICIPANT FEED (ALL HEARTS + AVATAR + 1-2 PHOTOS + LIVE PROGRESS) -->
+    <section id="view-feed" class="view-section" aria-labelledby="feed-title" hidden>
+      <div class="ig-feed-head">
+        <div>
+          <h2 class="section-title" id="feed-title">Explorar</h2>
+          <p class="ig-feed-sub" id="feed-count-label">Corazones participando en vivo</p>
+        </div>
+        <button type="button" class="ig-feed-refresh-btn" id="btn-refresh-feed" aria-label="Actualizar feed">
+          <span class="svg-ico" data-ico="refresh"></span>
+          <span>En vivo</span>
+        </button>
+      </div>
+
+      <!-- Instagram-style horizontal active hearts stories strip -->
+      <div class="ig-stories-rail" id="feed-stories-rail" aria-label="Corazones destacados"></div>
+
+      <!-- Unified Search + Filter Bar -->
+      <div class="ig-feed-toolbar">
+        <form class="ig-feed-search" id="feed-search-form" role="search">
+          <span class="svg-ico" data-ico="spark"></span>
+          <label for="feed-search-input" class="visually-hidden">Buscar participante</label>
+          <input type="search" id="feed-search-input" placeholder="Buscar @alias, nombre o ciudad..." autocomplete="off" enterkeyhint="search">
+        </form>
+        <div class="ig-feed-filters" id="feed-filter-pills" role="tablist" aria-label="Filtrar participantes">
+          <button type="button" role="tab" aria-selected="true" class="ig-fpill is-active" data-feed-filter="all">Todos</button>
+          <button type="button" role="tab" aria-selected="false" class="ig-fpill" data-feed-filter="closest">Cerca de 200</button>
+          <button type="button" role="tab" aria-selected="false" class="ig-fpill" data-feed-filter="top">Top Latidos</button>
+          <button type="button" role="tab" aria-selected="false" class="ig-fpill" data-feed-filter="new">Nuevos</button>
+        </div>
+      </div>
+
+      <!-- Vertical Scroll Feed of Participants -->
+      <div class="ig-feed-list" id="feed-cards-list"></div>
+
+      <div class="ig-feed-more-wrap" id="feed-load-more-wrap" hidden>
+        <button type="button" class="btn-ghost btn-full" id="btn-feed-load-more">Ver más participantes</button>
+      </div>
+    </section>
+
     <!-- VIEW 2: TOP LATIDOS — PULSO GLOBAL SIN FRONTERAS (100,000+ CAPACITY) -->
     <section id="view-ranking" class="view-section" aria-labelledby="ranking-title" hidden>
       <div class="section-header">
@@ -563,7 +602,7 @@
       <div class="pagination-bar" id="ranking-pagination"></div>
     </section>
 
-    <!-- VIEW 3: FLAGSHIP BOUTIQUE STORE (100 Gifts $0.20-$5.00 | Price Ranges | VIP Showcase | Paquetes | Mi Inventario) -->
+    <!-- VIEW 3: FLAGSHIP BOUTIQUE STORE (100 Gifts $0.20-$5.00 | Clean Luxury Layout) -->
     <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
       <div class="boutique-head">
         <div>
@@ -587,43 +626,43 @@
       </div>
 
       <div id="store-pane-gifts" class="store-pane">
-        <!-- Obsidian & 24K Gold VIP Spotlight Carousel ($3.00 - $5.00 Prestige Gifts) -->
+        <!-- Symmetrical 3-Card Luxury VIP Spotlight (Zero Cut-off Cards) -->
         <div class="vip-showcase-wrap" aria-label="Colección VIP Lujo hasta $5">
           <div class="vip-showcase-head">
-            <span class="vip-kicker">Colección VIP · Hasta $5,00</span>
+            <span class="vip-kicker">✦ Colección VIP · Hasta $5,00</span>
             <button type="button" class="vip-see-all" data-price-range="3.00-5.00">Ver los 25 →</button>
           </div>
           <div class="vip-showcase-rail" id="vip-showcase-rail"></div>
         </div>
 
-        <!-- Search + Sort Toolbar -->
-        <div class="boutique-toolbar">
-          <div class="boutique-search">
-            <span class="svg-ico" data-ico="spark"></span>
-            <label for="store-search-input" class="visually-hidden">Buscar entre 100 obsequios</label>
-            <input type="search" id="store-search-input" placeholder="Buscar entre 100 obsequios..." autocomplete="off">
+        <!-- Unified Boutique Controls Surface (Search + Balanced 5-Pill Filter + Recipient) -->
+        <div class="boutique-controls-card">
+          <div class="boutique-toolbar">
+            <div class="boutique-search">
+              <span class="svg-ico" data-ico="spark"></span>
+              <label for="store-search-input" class="visually-hidden">Buscar entre 100 obsequios</label>
+              <input type="search" id="store-search-input" placeholder="Buscar entre 100 obsequios..." autocomplete="off">
+            </div>
+            <button type="button" class="boutique-sort-btn" id="btn-store-sort" title="Cambiar orden de precio">
+              <span id="store-sort-label">$ ↑</span>
+            </button>
           </div>
-          <button type="button" class="boutique-sort-btn" id="btn-store-sort" title="Cambiar orden de precio">
-            <span id="store-sort-label">$ ↑</span>
-          </button>
-        </div>
 
-        <!-- Price Range Filter Pills (All together OR by Price Range) -->
-        <div class="price-range-pills" id="store-price-pills" role="tablist" aria-label="Filtrar por rango de precio">
-          <button type="button" role="tab" aria-selected="true" class="pr-pill is-active" data-price-range="all">Todos <span>100</span></button>
-          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.20-0.50">$0,20–$0,50</button>
-          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.60-1.00">$0,60–$1,00</button>
-          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.20-2.50">$1,20–$2,50</button>
-          <button type="button" role="tab" aria-selected="false" class="pr-pill is-vip" data-price-range="3.00-5.00">VIP $3–$5</button>
-        </div>
-
-        <!-- Compact Recipient Bar -->
-        <div class="boutique-recipient-row">
-          <div class="recipient-left">
-            <span class="muted-copy">Para</span>
-            <strong id="store-recipient-label">@sofia_bqto</strong>
+          <div class="price-range-pills" id="store-price-pills" role="tablist" aria-label="Filtrar por rango de precio">
+            <button type="button" role="tab" aria-selected="true" class="pr-pill is-active" data-price-range="all">Todos <span>100</span></button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.20-0.50">$0,20–0,50</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.60-1.00">$0,60–1</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.20-2.50">$1,20–2,50</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill is-vip" data-price-range="3.00-5.00">VIP $3–5</button>
           </div>
-          <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
+
+          <div class="boutique-recipient-row">
+            <div class="recipient-left">
+              <span class="muted-copy">Para</span>
+              <strong id="store-recipient-label">@sofia_bqto</strong>
+            </div>
+            <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
+          </div>
         </div>
 
         <!-- Hidden legacy category container for safe compatibility -->
@@ -768,9 +807,42 @@
             <button type="submit" class="sp-btn-primary is-accent acct-save-btn">Guardar cambios</button>
           </form>
         </article>
+      </div>
 
-        <!-- Clean iOS Settings Action Group -->
+      <!-- COMPLETE REAL OPTIONS PANEL (Visible to all users; auth-only actions toggle automatically) -->
+      <div class="acct-authed-stack" style="margin-top:12px;">
         <article class="acct-card acct-list-card">
+          <p class="acct-group-title">Preferencias y Aplicación</p>
+
+          <div class="acct-list-row" id="opt-sound-row">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="volumeOn"></span></div>
+            <div class="acct-row-text">
+              <strong>Sonidos y efectos</strong>
+              <span id="opt-sound-hint">Latidos, olas del corazón y celebraciones</span>
+            </div>
+            <button type="button" class="acct-switch is-on" id="btn-opt-sound" role="switch" aria-checked="true" aria-label="Activar o silenciar sonidos">
+              <span class="acct-switch-thumb"></span>
+            </button>
+          </div>
+
+          <div class="acct-list-row" id="opt-push-row">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="bell"></span></div>
+            <div class="acct-row-text">
+              <strong>Alertas en tu celular</strong>
+              <span id="opt-push-hint">Seguidores, comentarios y regalos en vivo</span>
+            </div>
+            <button type="button" class="acct-row-pill" id="btn-opt-push">Activar</button>
+          </div>
+
+          <button type="button" class="acct-list-row is-btn" id="btn-open-outbox-profile">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="mail"></span></div>
+            <div class="acct-row-text">
+              <strong>Notificaciones y recibos</strong>
+              <span>Historial de alertas y comprobantes</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
           <div class="acct-list-row" id="install-app-card">
             <div class="acct-row-ico"><img src="/assets/brand/app-icon.jpg" alt="" width="28" height="28"></div>
             <div class="acct-row-text">
@@ -780,20 +852,95 @@
             <button type="button" class="acct-row-pill" id="btn-install-pwa">Instalar</button>
           </div>
 
-          <button type="button" class="acct-list-row is-btn" id="btn-open-outbox-profile">
-            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="bell"></span></div>
+          <button type="button" class="acct-list-row is-btn" id="btn-opt-force-update">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="refresh"></span></div>
             <div class="acct-row-text">
-              <strong>Notificaciones y recibos</strong>
-              <span>Alertas en vivo y comprobantes</span>
+              <strong>Actualizar app en vivo</strong>
+              <span>Limpiar caché y sincronizar la última versión</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+        </article>
+
+        <article class="acct-card acct-list-card">
+          <p class="acct-group-title">Seguridad y Privacidad</p>
+
+          <div class="acct-list-row">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="shield"></span></div>
+            <div class="acct-row-text">
+              <strong>Privacidad de regalos</strong>
+              <span>Solo tú ves quién te envía cada obsequio</span>
+            </div>
+            <span class="acct-badge-ok">Activa</span>
+          </div>
+
+          <button type="button" class="acct-list-row is-btn" id="btn-opt-share-qr">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="share"></span></div>
+            <div class="acct-row-text">
+              <strong>Compartir mi enlace y tarjeta QR</strong>
+              <span>Copiar link directo de tu corazón</span>
             </div>
             <span class="acct-chevron" aria-hidden="true">›</span>
           </button>
 
-          <button type="button" class="acct-list-row is-btn is-danger" id="btn-logout" hidden>
-            <div class="acct-row-ico is-danger"><span class="svg-ico" data-ico="user"></span></div>
+          <button type="button" class="acct-list-row is-btn" id="btn-opt-change-pw" hidden>
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="lock"></span></div>
+            <div class="acct-row-text">
+              <strong>Cambiar contraseña</strong>
+              <span>Actualiza tu clave de acceso de forma segura</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+        </article>
+
+        <article class="acct-card acct-list-card">
+          <p class="acct-group-title">Centro Legal y Normas</p>
+
+          <button type="button" class="acct-list-row is-btn" data-open-legal="terminos">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="check"></span></div>
+            <div class="acct-row-text">
+              <strong>Términos y Condiciones</strong>
+              <span>Uso de la plataforma y obsequios digitales</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="acct-list-row is-btn" data-open-legal="privacidad">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="shield"></span></div>
+            <div class="acct-row-text">
+              <strong>Política de Privacidad</strong>
+              <span>Protección de datos y cero tarjetas guardadas</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="acct-list-row is-btn" data-open-legal="normas">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="heart"></span></div>
+            <div class="acct-row-text">
+              <strong>Normas de la Comunidad</strong>
+              <span>Convivencia, seguridad y reportes</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+        </article>
+
+        <article class="acct-card acct-list-card" id="acct-session-card">
+          <p class="acct-group-title">Sesión y Cuenta</p>
+
+          <button type="button" class="acct-list-row is-btn" id="btn-logout" hidden>
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="user"></span></div>
             <div class="acct-row-text">
               <strong>Cerrar sesión</strong>
               <span>Salir de tu cuenta en este dispositivo</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="acct-list-row is-btn is-danger" id="btn-opt-delete-account" hidden>
+            <div class="acct-row-ico is-danger"><span class="svg-ico" data-ico="shield"></span></div>
+            <div class="acct-row-text">
+              <strong>Eliminar mi cuenta</strong>
+              <span>Borrado permanente de perfil, fotos y datos</span>
             </div>
             <span class="acct-chevron" aria-hidden="true">›</span>
           </button>
@@ -925,6 +1072,11 @@
 
     <footer class="site-footer">
       © 2026 <strong>Lati2</strong> · Todos los derechos de autor reservados.
+      <span class="footer-legal-links">
+        · <button type="button" class="footer-legal-btn" data-open-legal="terminos">Términos</button>
+        · <button type="button" class="footer-legal-btn" data-open-legal="privacidad">Privacidad</button>
+        · <button type="button" class="footer-legal-btn" data-open-legal="normas">Normas</button>
+      </span>
     </footer>
   </main>
 
@@ -935,9 +1087,14 @@
       <span class="dock-label">Inicio</span>
       <span class="dock-dot" aria-hidden="true"></span>
     </button>
+    <button type="button" class="dock-item" data-view="feed" id="dock-feed" aria-label="Explorar participantes">
+      <span class="dock-ico"><span class="svg-ico" data-ico="grid"></span></span>
+      <span class="dock-label">Feed</span>
+      <span class="dock-dot" aria-hidden="true"></span>
+    </button>
     <button type="button" class="dock-item" data-view="ranking" id="dock-ranking" aria-label="Top Latidos">
       <span class="dock-ico"><span class="svg-ico" data-ico="trophy"></span></span>
-      <span class="dock-label">Top Latidos</span>
+      <span class="dock-label">Top</span>
       <span class="dock-dot" aria-hidden="true"></span>
     </button>
     <button type="button" class="dock-item" data-view="store" id="dock-store" aria-label="Tienda de Regalos">
@@ -1027,7 +1184,7 @@
 
       <label class="checkbox-field">
         <input type="checkbox" id="reg-accept" name="acceptTerms" required>
-        <span>Confirmo unirme a Lati2 y activar mi 1er regalo gratis.</span>
+        <span>Acepto los <button type="button" class="inline-legal-btn" data-open-legal="terminos">Términos y Condiciones</button> y la <button type="button" class="inline-legal-btn" data-open-legal="privacidad">Política de Privacidad</button> de Lati2 y activo mi 1er regalo gratis.</span>
       </label>
       <p class="form-feedback" id="reg-feedback" role="alert"></p>
       <button type="submit" class="btn-rose btn-full">Confirmar y unirme</button>
@@ -1509,10 +1666,128 @@
     <button type="button" class="lp-btn-primary" id="lp-dlg-join">Crear mi Corazón Gratis →</button>
   </dialog>
 
+  <!-- DIALOG 7: CENTRO LEGAL LATI2 (Términos, Privacidad y Normas de la Comunidad) -->
+  <dialog id="dialog-legal" class="modal-dialog modal-wide legal-modal" closedby="any" aria-labelledby="legal-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="legal-dialog-title">Centro Legal de Lati2</h1>
+        <p class="legal-modal-sub">Estándares internacionales · Actualizado 2026</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-legal" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="dialog-tabs legal-tabs" role="tablist" aria-label="Secciones legales">
+      <button type="button" class="dialog-tab is-active" data-legal-tab="terminos" role="tab" aria-selected="true">Términos</button>
+      <button type="button" class="dialog-tab" data-legal-tab="privacidad" role="tab" aria-selected="false">Privacidad</button>
+      <button type="button" class="dialog-tab" data-legal-tab="normas" role="tab" aria-selected="false">Normas</button>
+    </div>
+
+    <div class="legal-scroll-body">
+      <section class="legal-pane" id="legal-pane-terminos">
+        <h3>1. Uso de la Plataforma y Elegibilidad</h3>
+        <p>Lati2 es una red social interactiva abierta a usuarios mayores de 13 años (o edad mínima legal local). Para realizar compras de obsequios digitales o paquetes, debes ser <strong>mayor de 18 años</strong> o contar con autorización de tu representante legal.</p>
+
+        <h3>2. Obsequios Digitales y Saldo (Bienes Virtuales)</h3>
+        <ul>
+          <li>Los obsequios digitales, paquetes prepagados y posiciones en <strong>Top Latidos</strong> son artículos virtuales de entretenimiento social.</li>
+          <li><strong>Sin valor monetario ni reembolso:</strong> Al igual que TikTok Gifts o Twitch Bits, los obsequios no tienen valor en efectivo, no son canjeables por dinero real ni reembolsables una vez acreditados, salvo error técnico verificado o lo exigido por ley.</li>
+          <li><strong>Prohibida la reventa:</strong> Está prohibido comprar, vender o transferir cuentas, saldos o regalos fuera de la tienda oficial de Lati2.</li>
+          <li><strong>Pagos verificados:</strong> Todos los pagos en Pago Móvil (Bs. a tasa BCV oficial) y Binance USDT (mínimo $10,00 USD) pasan por verificación real antes de acreditarse.</li>
+        </ul>
+
+        <h3>3. Propiedad Intelectual y Licencia</h3>
+        <p>El software, marca <strong>Lati2</strong>, mascota, diseño visual, código fuente y catálogo de obsequios están protegidos por leyes nacionales e internacionales de derechos de autor (Convenio de Berna y tratados OMPI). Conservas la propiedad de las fotos que subes a tu perfil y otorgas a Lati2 una licencia limitada para mostrarlas dentro de la plataforma.</p>
+
+        <h3>4. Suspensión y Limitación de Responsabilidad</h3>
+        <p>Podemos suspender cuentas involucradas en fraude de comprobantes, bots, suplantación de identidad o incumplimiento de nuestras normas. El servicio se ofrece “tal cual” con monitoreo de seguridad 24/7.</p>
+      </section>
+
+      <section class="legal-pane" id="legal-pane-privacidad" hidden>
+        <h3>1. Datos que Recopilamos</h3>
+        <p>Recopilamos únicamente lo necesario para operar tu perfil: nombre público, alias único, correo electrónico, teléfono (para verificación y recuperación), ciudad, biografía, fotos voluntarias y registros de obsequios.</p>
+
+        <h3>2. Cero Tarjetas Guardadas</h3>
+        <p>Lati2 <strong>nunca almacena</strong> números de tarjetas de crédito, códigos CVV ni credenciales bancarias en sus servidores. Tus contraseñas se protegen con hash criptográfico salteado (scrypt) y cookies HttpOnly.</p>
+
+        <h3>3. Privacidad Exclusiva de Remitentes</h3>
+        <p>Solo el dueño de cada cuenta puede ver el historial detallado de quién le envió cada obsequio. Los visitantes solo ven el total de regalos del corazón, fotos públicas y posición en Top Latidos.</p>
+
+        <h3>4. Tus Derechos (GDPR / Control Total)</h3>
+        <p>Puedes editar tu información en cualquier momento, cambiar tu contraseña o <strong>eliminar permanentemente tu cuenta</strong> y todos tus datos directamente desde <em>Mi Cuenta → Opciones</em>.</p>
+      </section>
+
+      <section class="legal-pane" id="legal-pane-normas" hidden>
+        <h3>1. Respeto y Convivencia Sana</h3>
+        <p>No toleramos acoso, intimidación, discursos de odio, amenazas ni discriminación en comentarios, mensajes de regalo o biografías.</p>
+
+        <h3>2. Contenido Seguro en Galerías</h3>
+        <p>Están estrictamente prohibidos el contenido sexual explícito, violencia gráfica, explotación de menores, doxxing (publicar datos privados de terceros) y material ilegal.</p>
+
+        <h3>3. Integridad del Top Latidos y Cero Fraude</h3>
+        <p>Está prohibido enviar comprobantes bancarios o hashes de criptomonedas alterados, duplicados o falsos, así como automatizar cuentas o manipular seguidores.</p>
+
+        <h3>4. Seguridad de Menores y Reportes</h3>
+        <p>Protegemos activamente a la comunidad con controles anti-spam y verificación automática. Las cuentas que infrinjan estas normas serán restringidas o eliminadas sin previo aviso.</p>
+      </section>
+    </div>
+
+    <div class="legal-modal-foot">
+      <a href="/terminos" target="_blank" rel="noopener" class="btn-glass-outline btn-sm">Ver documento completo ↗</a>
+      <button type="button" class="btn-rose btn-sm" data-close-dialog="dialog-legal">Entendido</button>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 8: CAMBIAR CONTRASEÑA -->
+  <dialog id="dialog-change-password" class="modal-dialog" closedby="any" aria-labelledby="chg-pw-title">
+    <div class="dialog-header">
+      <h1 id="chg-pw-title">Cambiar contraseña</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-change-password" aria-label="Cerrar">×</button>
+    </div>
+    <form id="form-change-password" class="dialog-form" novalidate>
+      <div class="field">
+        <label for="chg-current-pw">Contraseña actual</label>
+        <input type="password" id="chg-current-pw" name="currentPassword" autocomplete="current-password" required placeholder="Tu contraseña actual">
+      </div>
+      <div class="field">
+        <label for="chg-new-pw">Nueva contraseña (mín. 6 caracteres)</label>
+        <input type="password" id="chg-new-pw" name="newPassword" autocomplete="new-password" minlength="6" required placeholder="Crea una contraseña segura">
+      </div>
+      <div class="field">
+        <label for="chg-confirm-pw">Confirmar nueva contraseña</label>
+        <input type="password" id="chg-confirm-pw" name="confirmPassword" autocomplete="new-password" minlength="6" required placeholder="Repite la nueva contraseña">
+      </div>
+      <p class="form-feedback" id="chg-pw-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full">Guardar nueva contraseña</button>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 9: ELIMINAR CUENTA PERMANENTEMENTE -->
+  <dialog id="dialog-delete-account" class="modal-dialog" closedby="any" aria-labelledby="del-acct-title">
+    <div class="dialog-header">
+      <h1 id="del-acct-title">Eliminar cuenta</h1>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-delete-account" aria-label="Cerrar">×</button>
+    </div>
+    <form id="form-delete-account" class="dialog-form" novalidate>
+      <div class="del-acct-warn">
+        <strong>Esta acción es irreversible.</strong> Se borrarán tu perfil, fotos, seguidores, historial de regalos e inventario de forma permanente.
+      </div>
+      <div class="field">
+        <label for="del-acct-pw">Tu contraseña actual</label>
+        <input type="password" id="del-acct-pw" name="password" autocomplete="current-password" required placeholder="Confirma con tu contraseña">
+      </div>
+      <div class="field">
+        <label for="del-acct-word">Escribe <strong>ELIMINAR</strong> para confirmar</label>
+        <input type="text" id="del-acct-word" name="confirmWord" autocomplete="off" spellcheck="false" required placeholder="ELIMINAR">
+      </div>
+      <p class="form-feedback" id="del-acct-feedback" role="alert"></p>
+      <button type="submit" class="btn-danger-solid btn-full">Eliminar mi cuenta permanentemente</button>
+    </form>
+  </dialog>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=17" defer></script>
   <script src="/sounds.js?v=17" defer></script>
-  <script src="/app.js?v=19" defer></script>
+  <script src="/app.js?v=20" defer></script>
   <script src="/descargar.js?v=17" defer></script>
 </body>
 </html>

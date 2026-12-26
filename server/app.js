@@ -973,6 +973,77 @@ app.get('/api/auth/me', (req, res) => {
   res.json({ user: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null });
 });
 
+app.post('/api/account/password', requireAuth, (req, res) => {
+  try {
+    const currentPassword = String(req.body.currentPassword || '');
+    const newPassword = String(req.body.newPassword || '');
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'Ingresa tu contraseña actual.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'La nueva contraseña debe ser diferente a la actual.' });
+    }
+    const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!freshUser || !verifyPassword(currentPassword, freshUser.password_hash)) {
+      return res.status(401).json({ error: 'La contraseña actual no es correcta.' });
+    }
+    db.prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL WHERE id = ?').run(
+      hashPassword(newPassword),
+      req.user.id
+    );
+    res.json({ ok: true, message: 'Contraseña actualizada correctamente.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo cambiar la contraseña.' });
+  }
+});
+
+app.delete('/api/account', requireAuth, (req, res) => {
+  try {
+    const password = String(req.body?.password || '');
+    const confirmWord = String(req.body?.confirmWord || '').trim().toUpperCase();
+    if (!password) {
+      return res.status(400).json({ error: 'Ingresa tu contraseña actual para confirmar la eliminación.' });
+    }
+    if (confirmWord !== 'ELIMINAR') {
+      return res.status(400).json({ error: 'Escribe la palabra ELIMINAR para confirmar el borrado permanente.' });
+    }
+    const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!freshUser || !verifyPassword(password, freshUser.password_hash)) {
+      return res.status(401).json({ error: 'Contraseña incorrecta. No se eliminó tu cuenta.' });
+    }
+    if (freshUser.is_admin) {
+      return res.status(403).json({ error: 'La cuenta de administración principal no puede eliminarse desde la app.' });
+    }
+    const uid = freshUser.id;
+    const alias = freshUser.alias;
+    const cleanupTables = [
+      ['DELETE FROM sessions WHERE user_id = ?', [uid]],
+      ['DELETE FROM password_recovery_codes WHERE user_id = ?', [uid]],
+      ['DELETE FROM notifications WHERE user_id = ?', [uid]],
+      ['DELETE FROM user_gift_inventory WHERE user_id = ?', [uid]],
+      ['DELETE FROM photo_likes WHERE user_id = ? OR owner_user_id = ?', [uid, uid]],
+      ['DELETE FROM photo_comments WHERE author_user_id = ? OR owner_user_id = ?', [uid, uid]],
+      ['DELETE FROM follows WHERE follower_id = ? OR following_id = ?', [uid, uid]],
+      ['DELETE FROM users WHERE id = ?', [uid]],
+    ];
+    for (const [sql, params] of cleanupTables) {
+      try {
+        db.prepare(sql).run(...params);
+      } catch {
+        // Ignore if optional table absent
+      }
+    }
+    res.clearCookie('latido_session');
+    broadcastLiveEvent('profile_updated', { alias, deleted: true });
+    res.json({ ok: true, message: 'Tu cuenta y todos tus datos han sido eliminados permanentemente.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo eliminar la cuenta.' });
+  }
+});
+
 // ---------- PROFILES, AVATAR & 4-PHOTO GALLERY ----------
 app.get('/api/profiles/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);
@@ -1451,6 +1522,103 @@ app.get('/api/ranking', (req, res) => {
     total,
     totalPages: Math.max(1, Math.ceil(total / limit)),
     items: rows.map((r) => sanitizeUser(r)),
+  });
+});
+
+// ---------- INSTAGRAM-STYLE PARTICIPANT FEED (ALL HEARTS + 1-2 PHOTOS + LIVE PROGRESS) ----------
+app.get('/api/feed', (req, res) => {
+  const filter = ['all', 'closest', 'top', 'new'].includes(req.query.filter) ? req.query.filter : 'all';
+  const q = String(req.query.q || '').trim().toLowerCase().replace(/^@+/, '');
+  const page = Math.max(1, Number(req.query.page || 1));
+  const limit = Math.min(30, Math.max(6, Number(req.query.limit || 12)));
+  const offset = (page - 1) * limit;
+
+  const whereParts = [];
+  const params = [];
+
+  if (filter === 'closest') {
+    whereParts.push('is_ranked = 0');
+  } else if (filter === 'top') {
+    whereParts.push('is_ranked = 1');
+  }
+
+  if (q) {
+    const like = `%${q}%`;
+    whereParts.push('(lower(alias) LIKE ? OR lower(display_name) LIKE ? OR lower(city) LIKE ?)');
+    params.push(like, like, like);
+  }
+
+  const whereSql = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : '';
+  let orderSql = 'ORDER BY gifts_received DESC, followers_count DESC, id DESC';
+  if (filter === 'closest') {
+    orderSql = 'ORDER BY gifts_received DESC, followers_count DESC, id DESC';
+  } else if (filter === 'new') {
+    orderSql = 'ORDER BY id DESC';
+  }
+
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM users ${whereSql}`).get(...params).c;
+  const rows = db
+    .prepare(`SELECT * FROM users ${whereSql} ${orderSql} LIMIT ? OFFSET ?`)
+    .all(...params, limit, offset);
+
+  const storyRows =
+    page === 1
+      ? db
+          .prepare('SELECT * FROM users ORDER BY is_ranked DESC, gifts_received DESC, id DESC LIMIT 14')
+          .all()
+      : [];
+
+  const myFollows = new Set();
+  if (req.user) {
+    db.prepare('SELECT followed_user_id FROM follows WHERE follower_user_id = ?')
+      .all(req.user.id)
+      .forEach((f) => myFollows.add(f.followed_user_id));
+  }
+
+  const mapFeedUser = (row) => {
+    const u = sanitizeUser(row);
+    const meta = buildPhotosMeta(row, req.user);
+    const rawPhotos = Array.isArray(u.gallery) ? u.gallery.filter(Boolean) : [];
+    const chosen = rawPhotos.slice(0, 2);
+    if (chosen.length === 0 && u.avatarUrl) {
+      chosen.push(u.avatarUrl);
+    }
+    const feedPhotos = chosen.map((url) => ({
+      url,
+      likeCount: meta[url]?.likeCount || 0,
+      commentCount: meta[url]?.commentCount || 0,
+      likedByMe: Boolean(meta[url]?.likedByMe),
+    }));
+    return {
+      ...u,
+      feedPhotos,
+      totalGalleryCount: rawPhotos.length,
+      isFollowing: req.user ? myFollows.has(row.id) : false,
+      isMe: req.user ? req.user.id === row.id : false,
+    };
+  };
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    filter,
+    page,
+    limit,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+    hasMore: offset + rows.length < total,
+    stories: storyRows.map((r) => {
+      const s = sanitizeUser(r);
+      return {
+        alias: s.alias,
+        displayName: s.displayName,
+        avatarUrl: s.avatarUrl,
+        giftsReceived: s.giftsReceived,
+        heartPercent: s.heartPercent,
+        isRanked: s.isRanked,
+        rankPosition: s.rankPosition,
+      };
+    }),
+    items: rows.map(mapFeedUser),
   });
 });
 
@@ -2410,6 +2578,11 @@ app.get('/descargar', (_req, res) => {
       '<meta property="og:description" content="Prueba el corazón líquido interactivo, recibe tu 1er regalo gratis e instala Lati2 en iPhone o Android.">'
     );
   res.send(html);
+});
+
+app.get(['/terminos', '/privacidad', '/normas'], (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(PUBLIC_DIR, 'terminos.html'));
 });
 
 app.get('/u/:alias', (req, res) => {

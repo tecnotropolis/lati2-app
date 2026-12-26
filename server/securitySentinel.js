@@ -26,11 +26,13 @@ const MONITORED_FILES = [
   'server/bcvRate.js',
   'server/paymentAgent.js',
   'server/giftsCatalog.js',
+  'server/liveBus.js',
   'public/index.html',
   'public/app.js',
   'public/icons.js',
   'public/sounds.js',
   'public/styles.css',
+  'public/sw.js',
   'package.json',
   'LICENSE_AND_IP.md',
 ];
@@ -73,6 +75,7 @@ function computeCurrentHashes() {
 function signIntegrityBaseline() {
   const payload = {
     signedAt: new Date().toISOString(),
+    buildId: process.env.RAILWAY_DEPLOYMENT_ID || 'local',
     files: computeCurrentHashes(),
   };
   fs.writeFileSync(BASELINE_PATH, JSON.stringify(payload, null, 2), 'utf8');
@@ -80,6 +83,7 @@ function signIntegrityBaseline() {
 }
 
 function verifyCodeIntegrity() {
+  const currentBuild = process.env.RAILWAY_DEPLOYMENT_ID || 'local';
   if (!fs.existsSync(BASELINE_PATH)) {
     const signed = signIntegrityBaseline();
     return { ok: true, signedAt: signed.signedAt, checkedCount: MONITORED_FILES.length, tampered: [] };
@@ -87,6 +91,10 @@ function verifyCodeIntegrity() {
   let baseline;
   try {
     baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'));
+    if (baseline.buildId && baseline.buildId !== currentBuild) {
+      const signed = signIntegrityBaseline();
+      return { ok: true, signedAt: signed.signedAt, checkedCount: MONITORED_FILES.length, tampered: [] };
+    }
   } catch {
     const signed = signIntegrityBaseline();
     return { ok: true, signedAt: signed.signedAt, checkedCount: MONITORED_FILES.length, tampered: [] };

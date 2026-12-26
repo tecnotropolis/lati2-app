@@ -49,6 +49,14 @@
     checkoutMethod: 'pago_movil',
     followersDialogAlias: '',
     followersItems: [],
+    feedFilter: 'all',
+    feedQuery: '',
+    feedPage: 1,
+    feedItems: [],
+    feedStories: [],
+    feedTotal: 0,
+    feedHasMore: false,
+    feedLoading: false,
     activeView: 'heart',
   };
 
@@ -303,6 +311,7 @@
         btn.dataset.view === resolved || (resolved === 'landing' && btn.dataset.view === 'heart');
       btn.classList.toggle('is-active', isDockMatch);
     });
+    if (resolved === 'feed') loadFeed(true);
     if (resolved === 'ranking') loadRanking();
     if (resolved === 'store') {
       renderPackagesAndStore();
@@ -733,13 +742,19 @@
 
     const guestCard = $('#profile-guest-card');
     const authedGrid = $('#profile-authed-grid');
+    const sessionCard = $('#acct-session-card');
     const logoutBtn = $('#btn-logout');
+    const chgPwBtn = $('#btn-opt-change-pw');
+    const delAcctBtn = $('#btn-opt-delete-account');
     const adminPanel = $('#admin-panel');
 
     if (state.me) {
       guestCard.hidden = true;
       authedGrid.hidden = false;
+      if (sessionCard) sessionCard.hidden = false;
       logoutBtn.hidden = false;
+      if (chgPwBtn) chgPwBtn.hidden = false;
+      if (delAcctBtn) delAcctBtn.hidden = Boolean(state.me.isAdmin);
 
       const heroAvatar = $('#acct-hero-avatar');
       const heroName = $('#acct-hero-name');
@@ -765,10 +780,14 @@
     } else {
       guestCard.hidden = false;
       authedGrid.hidden = true;
+      if (sessionCard) sessionCard.hidden = true;
       logoutBtn.hidden = true;
+      if (chgPwBtn) chgPwBtn.hidden = true;
+      if (delAcctBtn) delAcctBtn.hidden = true;
       adminPanel.hidden = true;
       $('#store-wallet-badge').textContent = 'Saldo: 0';
     }
+    if (typeof syncOptionsControls === 'function') syncOptionsControls();
   }
 
   function renderPackagesHtml() {
@@ -1001,13 +1020,14 @@
       ];
       const bySlug = new Map(allGifts.map((g) => [g.slug, g]));
       let vipItems = prioritySlugs.map((s) => bySlug.get(s)).filter(Boolean);
-      if (vipItems.length < 6) {
+      if (vipItems.length < 3) {
         vipItems = [...allGifts]
           .filter((g) => Number(g.price_usd || 0) >= 3.0)
           .sort((a, b) => Number(b.price_usd || 0) - Number(a.price_usd || 0))
-          .slice(0, 8);
+          .slice(0, 3);
       }
       vipRail.innerHTML = vipItems
+        .slice(0, 3)
         .map(
           (g) => `
           <button type="button" class="vip-mini-card" data-buy-gift="${escapeHtml(g.slug)}" aria-label="${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
@@ -1072,6 +1092,193 @@
     }
 
     renderInventoryPane();
+  }
+
+  function renderMiniFeedHeartSvg(percent, uid) {
+    const pct = Math.max(0, Math.min(100, Number(percent || 0)));
+    // Heart path spans y: 4..21 (height 17); map pct to fill y
+    const fillY = 21.5 - (pct / 100) * 18;
+    const clipId = `ig-hc-${uid}`;
+    const gradId = `ig-hg-${uid}`;
+    return `
+      <svg class="ig-mini-heart-svg" viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <clipPath id="${clipId}">
+            <path d="M12 21.2s-7.9-4.9-9.9-9.6C.6 8.1 2.9 4.3 6.7 4.3c2.2 0 4.1 1.2 5.3 3 1.2-1.8 3.1-3 5.3-3 3.8 0 6.1 3.8 4.6 7.3-2 4.7-9.9 9.6-9.9 9.6Z"/>
+          </clipPath>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--rose)"/>
+            <stop offset="100%" stop-color="var(--rose-deep)"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 21.2s-7.9-4.9-9.9-9.6C.6 8.1 2.9 4.3 6.7 4.3c2.2 0 4.1 1.2 5.3 3 1.2-1.8 3.1-3 5.3-3 3.8 0 6.1 3.8 4.6 7.3-2 4.7-9.9 9.6-9.9 9.6Z" fill="rgba(15,23,42,0.08)"/>
+        <g clip-path="url(#${clipId})">
+          <rect x="0" y="${fillY.toFixed(2)}" width="24" height="24" fill="url(#${gradId})"/>
+        </g>
+        <path d="M12 21.2s-7.9-4.9-9.9-9.6C.6 8.1 2.9 4.3 6.7 4.3c2.2 0 4.1 1.2 5.3 3 1.2-1.8 3.1-3 5.3-3 3.8 0 6.1 3.8 4.6 7.3-2 4.7-9.9 9.6-9.9 9.6Z" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="1"/>
+      </svg>`;
+  }
+
+  function renderFeedStories() {
+    const rail = $('#feed-stories-rail');
+    if (!rail) return;
+    if (!state.feedStories.length) {
+      rail.innerHTML = '';
+      return;
+    }
+    rail.innerHTML = state.feedStories
+      .map(
+        (s) => `
+        <button type="button" class="ig-story-item" data-visit-heart="${escapeHtml(s.alias)}" aria-label="Ver perfil de ${escapeHtml(s.displayName)}">
+          <span class="ig-story-ring">
+            <img src="${escapeHtml(s.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(s.displayName)}" loading="lazy">
+            <span class="ig-story-badge ${s.isRanked ? 'is-top' : ''}">${s.isRanked && s.rankPosition ? `#${s.rankPosition}` : `${Math.min(100, Number(s.heartPercent || 0))}%`}</span>
+          </span>
+          <span class="ig-story-name">${escapeHtml(s.displayName.split(' ')[0])}</span>
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderFeedCards() {
+    const list = $('#feed-cards-list');
+    const countLbl = $('#feed-count-label');
+    const moreWrap = $('#feed-load-more-wrap');
+    if (!list) return;
+
+    if (countLbl) {
+      countLbl.textContent = `${Number(state.feedTotal || state.feedItems.length).toLocaleString('es-VE')} corazones participando · Desliza para ver cómo van`;
+    }
+    if (moreWrap) {
+      moreWrap.hidden = !state.feedHasMore;
+    }
+
+    if (!state.feedItems.length) {
+      list.innerHTML =
+        '<div class="boutique-empty">No encontramos participantes con ese filtro. Prueba otra búsqueda o mira Todos.</div>';
+      return;
+    }
+
+    list.innerHTML = state.feedItems
+      .map((u, idx) => {
+        const photos = Array.isArray(u.feedPhotos) ? u.feedPhotos.slice(0, 2) : [];
+        const stageClass = photos.length >= 2 ? 'is-double' : 'is-single';
+        const extraPhotos = Math.max(0, Number(u.totalGalleryCount || photos.length) - photos.length);
+        const pct = Math.max(0, Math.min(100, Number(u.heartPercent || 0)));
+        const goal = Number(u.heartGoal || 200);
+        const gifts = Number(u.giftsReceived || 0);
+        const rem = Math.max(0, goal - gifts);
+        const statusText = u.isRanked
+          ? `★ En Top Latidos${u.rankPosition ? ` #${u.rankPosition}` : ''}`
+          : rem > 0
+          ? `Faltan ${rem} regalos para el Top Latidos`
+          : '¡Corazón lleno!';
+
+        const photosHtml = photos
+          .map(
+            (p, pIdx) => `
+            <button type="button" class="ig-photo-tile" data-photo-viewer-alias="${escapeHtml(u.alias)}" data-photo-viewer-src="${escapeHtml(p.url)}" data-photo-viewer-name="${escapeHtml(u.displayName)}" aria-label="Ver foto ${pIdx + 1} de ${escapeHtml(u.displayName)}">
+              <img src="${escapeHtml(p.url)}" alt="Foto de ${escapeHtml(u.displayName)}" loading="lazy">
+              <span class="ig-photo-overlay">♥ ${Number(p.likeCount || 0)} · 💬 ${Number(p.commentCount || 0)}</span>
+              ${pIdx === photos.length - 1 && extraPhotos > 0 ? `<span class="ig-photo-more-tag">+${extraPhotos} fotos</span>` : ''}
+            </button>`
+          )
+          .join('');
+
+        return `
+        <article class="ig-feed-card" data-feed-alias="${escapeHtml(u.alias)}">
+          <div class="ig-card-head">
+            <button type="button" class="ig-card-user" data-visit-heart="${escapeHtml(u.alias)}">
+              <span class="ig-card-avatar-ring">
+                <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}" loading="lazy">
+              </span>
+              <span class="ig-card-meta">
+                <span class="ig-card-name-row">
+                  <span class="ig-card-name">${escapeHtml(u.displayName)}</span>
+                  ${u.isRanked ? `<span class="ig-card-rank-pill">Top #${u.rankPosition || '★'}</span>` : ''}
+                </span>
+                <span class="ig-card-sub">@${escapeHtml(u.alias)}${u.city ? ` · ${escapeHtml(u.city)}` : ''}</span>
+              </span>
+            </button>
+            ${
+              u.isMe
+                ? '<span class="store-pill-chip" style="font-size:11px;">Tú</span>'
+                : `<button type="button" class="ig-card-follow ${u.isFollowing ? 'is-following' : ''}" data-feed-follow="${escapeHtml(u.alias)}">${u.isFollowing ? 'Siguiendo' : 'Seguir'}</button>`
+            }
+          </div>
+
+          ${photos.length ? `<div class="ig-photo-stage ${stageClass}">${photosHtml}</div>` : ''}
+
+          <div class="ig-heart-strip" data-visit-heart="${escapeHtml(u.alias)}" role="button" tabindex="0" aria-label="Ver corazón de ${escapeHtml(u.displayName)}">
+            ${renderMiniFeedHeartSvg(pct, `${idx}-${escapeHtml(u.alias)}`)}
+            <div class="ig-heart-info">
+              <div class="ig-heart-top">
+                <strong>Corazón Lati2 · ${gifts.toLocaleString('es-VE')} / ${goal}</strong>
+                <span>${pct}%</span>
+              </div>
+              <div class="ig-heart-bar"><i style="width:${pct}%"></i></div>
+              <div class="ig-heart-foot">
+                <span>${escapeHtml(statusText)}</span>
+                <span>Toca para ver perfil →</span>
+              </div>
+            </div>
+          </div>
+
+          ${u.bio ? `<p class="ig-card-bio">${escapeHtml(u.bio)}</p>` : ''}
+
+          <div class="ig-card-actions">
+            <div class="ig-card-btns">
+              <button type="button" class="ig-btn-gift" data-quick-gift="${escapeHtml(u.alias)}">
+                <span class="svg-ico">${ICONS.ui('gift')}</span>
+                <span>Regalar</span>
+              </button>
+              <button type="button" class="ig-btn-profile" data-visit-heart="${escapeHtml(u.alias)}">Ver perfil</button>
+              <button type="button" class="ig-btn-share" data-feed-share="${escapeHtml(u.alias)}" aria-label="Compartir perfil de @${escapeHtml(u.alias)}">
+                <span class="svg-ico">${ICONS.ui('share')}</span>
+              </button>
+            </div>
+            <span class="ig-card-fol-count">${Number(u.followersCount || 0).toLocaleString('es-VE')} seg.</span>
+          </div>
+        </article>`;
+      })
+      .join('');
+  }
+
+  async function loadFeed(reset = true) {
+    if (state.feedLoading) return;
+    state.feedLoading = true;
+    const list = $('#feed-cards-list');
+    if (reset) {
+      state.feedPage = 1;
+      if (list && !state.feedItems.length) {
+        list.innerHTML = '<div class="boutique-empty">Cargando corazones en vivo...</div>';
+      }
+    }
+    try {
+      const params = new URLSearchParams({
+        filter: state.feedFilter,
+        page: String(state.feedPage),
+        limit: '12',
+      });
+      if (state.feedQuery) params.set('q', state.feedQuery);
+      const data = await api(`/api/feed?${params}`);
+      state.feedTotal = Number(data.total || 0);
+      state.feedHasMore = Boolean(data.hasMore);
+      if (reset) {
+        state.feedItems = data.items || [];
+        if (Array.isArray(data.stories)) state.feedStories = data.stories;
+        renderFeedStories();
+      } else {
+        state.feedItems = [...state.feedItems, ...(data.items || [])];
+      }
+      renderFeedCards();
+    } catch (err) {
+      if (list && !state.feedItems.length) {
+        list.innerHTML = `<div class="boutique-empty">${escapeHtml(err.message || 'No se pudo cargar el feed.')}</div>`;
+      }
+    } finally {
+      state.feedLoading = false;
+    }
   }
 
   async function loadRanking() {
@@ -3973,14 +4180,340 @@
   }
 
   function scheduleRankingRefresh() {
-    if (state.activeView !== 'ranking') return;
+    if (state.activeView !== 'ranking' && state.activeView !== 'feed') return;
     clearTimeout(liveRefreshTimer);
     liveRefreshTimer = setTimeout(() => {
       if (state.activeView === 'ranking' && typeof loadRanking === 'function') {
         loadRanking().catch(() => {});
+      } else if (state.activeView === 'feed' && typeof loadFeed === 'function') {
+        loadFeed(true).catch(() => {});
       }
       window.dispatchEvent(new CustomEvent('lati2:live-refresh'));
     }, 500);
+  }
+
+  function syncOptionsControls() {
+    const soundBtn = $('#btn-opt-sound');
+    const soundHint = $('#opt-sound-hint');
+    if (soundBtn) {
+      const on = window.Lati2Sound ? window.Lati2Sound.isEnabled() : true;
+      soundBtn.classList.toggle('is-on', on);
+      soundBtn.setAttribute('aria-checked', String(on));
+      if (soundHint) {
+        soundHint.textContent = on
+          ? 'Latidos, olas del corazón y celebraciones activos'
+          : 'Sonidos silenciados en este dispositivo';
+      }
+    }
+
+    const pushBtn = $('#btn-opt-push');
+    const pushHint = $('#opt-push-hint');
+    if (pushBtn) {
+      if (typeof Notification === 'undefined') {
+        pushBtn.textContent = 'Info';
+        if (pushHint) pushHint.textContent = 'Instala la app en tu inicio para alertas del celular';
+      } else if (Notification.permission === 'granted') {
+        pushBtn.textContent = 'Activas';
+        pushBtn.disabled = true;
+        if (pushHint) pushHint.textContent = 'Recibirás alertas al instante en este dispositivo';
+      } else if (Notification.permission === 'denied') {
+        pushBtn.textContent = 'Bloqueadas';
+        pushBtn.disabled = false;
+        if (pushHint) pushHint.textContent = 'Habilita el permiso desde ajustes de tu navegador';
+      } else {
+        pushBtn.textContent = 'Activar';
+        pushBtn.disabled = false;
+        if (pushHint) pushHint.textContent = 'Seguidores, comentarios y regalos en vivo';
+      }
+    }
+  }
+
+  function openLegalDialog(tab = 'terminos') {
+    const valid = ['terminos', 'privacidad', 'normas'].includes(tab) ? tab : 'terminos';
+    $$('[data-legal-tab]').forEach((b) => {
+      const active = b.dataset.legalTab === valid;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    ['terminos', 'privacidad', 'normas'].forEach((id) => {
+      const pane = $(`#legal-pane-${id}`);
+      if (pane) pane.hidden = id !== valid;
+    });
+    const scrollBox = $('.legal-scroll-body');
+    if (scrollBox) scrollBox.scrollTop = 0;
+    openDialog('dialog-legal');
+  }
+
+  function bindV20FeedAndOptions() {
+    // 1. Feed filter pills
+    let feedSearchTimer = null;
+    document.addEventListener('click', async (e) => {
+      const filterBtn = e.target.closest('[data-feed-filter]');
+      if (filterBtn) {
+        window.Lati2Sound?.tap();
+        state.feedFilter = filterBtn.dataset.feedFilter || 'all';
+        $$('[data-feed-filter]').forEach((b) => {
+          const active = b.dataset.feedFilter === state.feedFilter;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        loadFeed(true);
+        return;
+      }
+
+      // Feed photo tap -> open interactive Photo Viewer with likes & comments
+      const photoTile = e.target.closest('[data-photo-viewer-alias]');
+      if (photoTile) {
+        window.Lati2Sound?.tap();
+        const alias = photoTile.dataset.photoViewerAlias;
+        const src = photoTile.dataset.photoViewerSrc;
+        const name = photoTile.dataset.photoViewerName || alias;
+        if (alias && src && typeof openPhotoViewer === 'function') {
+          openPhotoViewer(alias, src, name);
+        }
+        return;
+      }
+
+      // Feed follow toggle
+      const feedFollowBtn = e.target.closest('[data-feed-follow]');
+      if (feedFollowBtn) {
+        window.Lati2Sound?.tap();
+        const alias = feedFollowBtn.dataset.feedFollow;
+        if (!state.me) {
+          showToast('Crea tu cuenta gratis o inicia sesión para seguir participantes.');
+          openAuthDialog('register');
+          return;
+        }
+        feedFollowBtn.disabled = true;
+        try {
+          const res = await api(`/api/profiles/${encodeURIComponent(alias)}/follow`, { method: 'POST' });
+          const item = state.feedItems.find((x) => x.alias === alias);
+          if (item) {
+            item.isFollowing = Boolean(res.following);
+            item.followersCount = Number(res.followersCount ?? item.followersCount);
+          }
+          feedFollowBtn.classList.toggle('is-following', Boolean(res.following));
+          feedFollowBtn.textContent = res.following ? 'Siguiendo' : 'Seguir';
+          const card = feedFollowBtn.closest('.ig-feed-card');
+          const folEl = card?.querySelector('.ig-card-fol-count');
+          if (folEl && res.followersCount != null) {
+            folEl.textContent = `${Number(res.followersCount).toLocaleString('es-VE')} seg.`;
+          }
+          if (res.following) window.Lati2Sound?.success();
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          feedFollowBtn.disabled = false;
+        }
+        return;
+      }
+
+      // Feed share profile link
+      const feedShareBtn = e.target.closest('[data-feed-share]');
+      if (feedShareBtn) {
+        window.Lati2Sound?.tap();
+        const alias = feedShareBtn.dataset.feedShare;
+        const url = `${window.location.origin}/u/${encodeURIComponent(alias)}?regalar=1`;
+        const text = `❤️ Mira el corazón de @${alias} en Lati2 y ayúdalo a llegar al Top Latidos:`;
+        if (navigator.share) {
+          navigator.share({ title: `Corazón de @${alias} — Lati2`, text, url }).catch(() => {});
+        } else if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(url).then(() => showToast(`Enlace de @${alias} copiado`)).catch(() => showToast(url));
+        } else {
+          showToast(url);
+        }
+        return;
+      }
+
+      // In-app Legal Center triggers & tabs
+      const legalOpenBtn = e.target.closest('[data-open-legal]');
+      if (legalOpenBtn) {
+        e.preventDefault();
+        window.Lati2Sound?.tap();
+        openLegalDialog(legalOpenBtn.dataset.openLegal || 'terminos');
+        return;
+      }
+
+      const legalTabBtn = e.target.closest('[data-legal-tab]');
+      if (legalTabBtn) {
+        window.Lati2Sound?.tap();
+        openLegalDialog(legalTabBtn.dataset.legalTab || 'terminos');
+        return;
+      }
+    });
+
+    // Feed search & pagination
+    $('#feed-search-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.feedQuery = ($('#feed-search-input')?.value || '').trim();
+      loadFeed(true);
+    });
+    $('#feed-search-input')?.addEventListener('input', (e) => {
+      clearTimeout(feedSearchTimer);
+      feedSearchTimer = setTimeout(() => {
+        state.feedQuery = (e.target.value || '').trim();
+        loadFeed(true);
+      }, 280);
+    });
+    $('#btn-refresh-feed')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      loadFeed(true);
+    });
+    $('#btn-feed-load-more')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (state.feedHasMore && !state.feedLoading) {
+        state.feedPage += 1;
+        loadFeed(false);
+      }
+    });
+
+    // 2. Complete Options Controls
+    $('#btn-opt-sound')?.addEventListener('click', () => {
+      if (window.Lati2Sound) {
+        const next = window.Lati2Sound.toggle();
+        const headerBtn = $('#btn-toggle-sound');
+        if (headerBtn) {
+          headerBtn.setAttribute('aria-pressed', String(next));
+          headerBtn.title = next ? 'Sonidos activados' : 'Sonidos silenciados';
+          headerBtn.innerHTML = `<span class="svg-ico">${ICONS.ui(next ? 'volumeOn' : 'volumeOff')}</span>`;
+        }
+        syncOptionsControls();
+        showToast(next ? '🔊 Sonidos activados' : '🔇 Sonidos silenciados');
+      }
+    });
+
+    $('#btn-opt-push')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (typeof Notification === 'undefined') {
+        showToast('Instala Lati2 en tu pantalla de inicio para recibir alertas.');
+        return;
+      }
+      if (Notification.permission === 'denied') {
+        showToast('Las alertas están bloqueadas en el navegador. Actívalas en Configuración del sitio.');
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        syncPushCardStatus();
+        syncOptionsControls();
+        if (perm === 'granted') {
+          window.Lati2Sound?.success();
+          showToast('¡Alertas activadas en tu celular!');
+          fireDeviceNotification('Lati2 · Alertas activas', 'Te avisaremos cuando recibas seguidores, comentarios o regalos.');
+        }
+      } catch {
+        showToast('Activa las notificaciones desde los ajustes de tu navegador.');
+      }
+    });
+
+    $('#btn-opt-force-update')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      applyLiveAppUpdate();
+    });
+
+    $('#btn-opt-share-qr')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (!state.me) {
+        openAuthDialog('register');
+        return;
+      }
+      if (state.featured?.alias !== state.me.alias) {
+        loadProfileByAlias(state.me.alias, false).then(() => generateStoryCard()).catch(() => {});
+      } else {
+        generateStoryCard();
+      }
+    });
+
+    $('#btn-opt-change-pw')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const form = $('#form-change-password');
+      if (form) form.reset();
+      const fb = $('#chg-pw-feedback');
+      if (fb) fb.textContent = '';
+      openDialog('dialog-change-password');
+    });
+
+    $('#form-change-password')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = $('#chg-pw-feedback');
+      const currentPassword = $('#chg-current-pw')?.value || '';
+      const newPassword = $('#chg-new-pw')?.value || '';
+      const confirmPassword = $('#chg-confirm-pw')?.value || '';
+      if (fb) fb.textContent = '';
+
+      if (!currentPassword) {
+        if (fb) fb.textContent = 'Ingresa tu contraseña actual.';
+        return;
+      }
+      if (newPassword.length < 6) {
+        if (fb) fb.textContent = 'La nueva contraseña debe tener mínimo 6 caracteres.';
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        if (fb) fb.textContent = 'Las contraseñas nuevas no coinciden.';
+        return;
+      }
+      try {
+        const res = await api('/api/account/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword, newPassword }),
+        });
+        window.Lati2Sound?.success();
+        closeDialog('dialog-change-password');
+        showToast(res.message || 'Contraseña actualizada correctamente.');
+      } catch (err) {
+        window.Lati2Sound?.error();
+        if (fb) fb.textContent = err.message;
+      }
+    });
+
+    $('#btn-opt-delete-account')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const form = $('#form-delete-account');
+      if (form) form.reset();
+      const fb = $('#del-acct-feedback');
+      if (fb) fb.textContent = '';
+      openDialog('dialog-delete-account');
+    });
+
+    $('#form-delete-account')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = $('#del-acct-feedback');
+      const password = $('#del-acct-pw')?.value || '';
+      const confirmWord = ($('#del-acct-word')?.value || '').trim().toUpperCase();
+      if (fb) fb.textContent = '';
+
+      if (!password) {
+        if (fb) fb.textContent = 'Ingresa tu contraseña actual.';
+        return;
+      }
+      if (confirmWord !== 'ELIMINAR') {
+        if (fb) fb.textContent = 'Escribe exactamente la palabra ELIMINAR para confirmar.';
+        return;
+      }
+      try {
+        const res = await api('/api/account', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password, confirmWord }),
+        });
+        state.me = null;
+        try {
+          localStorage.removeItem('latido_session_token');
+          localStorage.removeItem(BOOT_CACHE_KEY);
+        } catch { /* ok */ }
+        closeDialog('dialog-delete-account');
+        renderAuthState();
+        setActiveView('landing');
+        showToast(res.message || 'Tu cuenta fue eliminada permanentemente.');
+      } catch (err) {
+        window.Lati2Sound?.error();
+        if (fb) fb.textContent = err.message;
+      }
+    });
+
+    syncOptionsControls();
   }
 
   function connectLiveEventSource() {
@@ -4128,11 +4661,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v17-boost').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v20-feed-boutique').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=17')
+        .register('/sw.js?v=20')
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -4152,6 +4685,7 @@
   initModernWebProgressiveEnhancements();
   bindEvents();
   bindV6Controls();
+  bindV20FeedAndOptions();
   bootstrap()
     .then(() => {
       checkStripeReturn();
