@@ -33,12 +33,20 @@
     rankingPage: 1,
     rankingQuery: '',
     storeCategory: 'Todos',
+    storePriceRange: 'all',
+    storeSearch: '',
+    storeSortAsc: true,
     storeTab: 'gifts',
     checkoutMode: 'gift',
     checkoutDeliveryMode: 'send_other',
     checkoutGift: null,
     checkoutPackage: null,
+    checkoutCustomUsd: null,
+    chkPickerRange: 'all',
+    chkPickerSearch: '',
     checkoutMethod: 'pago_movil',
+    followersDialogAlias: '',
+    followersItems: [],
     activeView: 'heart',
   };
 
@@ -57,6 +65,24 @@
 
   function formatUsd(value) {
     return Number(value || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function getGiftBySlug(slug) {
+    if (!slug) return null;
+    if (typeof slug === 'object') return slug;
+    return (state.gifts || []).find((g) => g.slug === slug) || null;
+  }
+
+  function renderGiftMedallion(giftOrSlug, size = 'md') {
+    const g = getGiftBySlug(giftOrSlug);
+    const emoji = g?.emoji || '🎁';
+    const accent = g?.accent || '#E11D48';
+    const isVip = Number(g?.price_usd || 0) >= 3.0;
+    const dim = size === 'sm' ? 'width:40px;height:40px;font-size:20px;border-radius:12px;' : 'width:44px;height:44px;font-size:22px;border-radius:14px;';
+    const vipStyle = isVip
+      ? 'background:radial-gradient(circle at 30% 25%,rgba(253,230,138,0.45),rgba(245,158,11,0.16) 70%,#1E1B2B);border:1.5px solid rgba(245,198,102,0.7);'
+      : '';
+    return `<span class="bgift-medallion" style="--g-accent:${escapeHtml(accent)};${dim}${vipStyle}" aria-hidden="true">${escapeHtml(emoji)}</span>`;
   }
 
   function initModernWebProgressiveEnhancements() {
@@ -380,7 +406,7 @@
           .map(
             (g) => `
             <li class="gift-feed-item">
-              <div class="gift-feed-svg">${ICONS.gift(g.gift_slug)}</div>
+              <div class="gift-feed-svg">${renderGiftMedallion(g.gift_slug, 'sm')}</div>
               <div>
                 <strong>${escapeHtml(g.sender_name)}</strong> te envió <strong>${escapeHtml(g.gift_name)}</strong>
                 ${g.message ? `<span class="gift-feed-msg">“${escapeHtml(g.message)}”</span>` : ''}
@@ -564,8 +590,9 @@
       if (greetingSub) greetingSub.textContent = `@${state.me.alias}`;
       creditsPill.hidden = false;
       $('#header-credits-count').textContent = String(state.me.giftCredits || 0);
-      $('#store-wallet-badge').textContent = `Tu saldo: ${state.me.giftCredits || 0} obsequios`;
-      $('#profile-credits-val').textContent = `${state.me.giftCredits || 0} obsequios`;
+      $('#store-wallet-badge').textContent = `Saldo: ${state.me.giftCredits || 0}`;
+      const profCred = $('#profile-credits-val');
+      if (profCred) profCred.textContent = String(state.me.giftCredits || 0);
 
       if (!state.me.verified) {
         ribbon.hidden = false;
@@ -607,6 +634,18 @@
       guestCard.hidden = true;
       authedGrid.hidden = false;
       logoutBtn.hidden = false;
+
+      const heroAvatar = $('#acct-hero-avatar');
+      const heroName = $('#acct-hero-name');
+      const heroSub = $('#acct-hero-sub');
+      const acctInv = $('#acct-inv-count');
+      const acctRec = $('#acct-gifts-rec');
+      if (heroAvatar) heroAvatar.src = state.me.avatarUrl || '/assets/demo/camila.jpg';
+      if (heroName) heroName.textContent = state.me.displayName || state.me.alias;
+      if (heroSub) heroSub.textContent = `@${state.me.alias}${state.me.city ? ` · ${state.me.city}` : ''}`;
+      if (acctInv) acctInv.textContent = String(state.inventoryTotal || 0);
+      if (acctRec) acctRec.textContent = Number(state.me.giftsReceived || 0).toLocaleString('es-VE');
+
       $('#edit-name').value = state.me.displayName || '';
       $('#edit-alias').value = state.me.alias || '';
       $('#edit-city').value = state.me.city || '';
@@ -652,10 +691,12 @@
   function renderInventoryPane() {
     const badge = $('#store-inv-tab-badge');
     const totalPill = $('#inv-total-pill');
+    const acctInv = $('#acct-inv-count');
     const grid = $('#inventory-grid');
     const total = Number(state.inventoryTotal || 0);
     if (badge) badge.textContent = String(total);
     if (totalPill) totalPill.textContent = `${total} disponible${total === 1 ? '' : 's'}`;
+    if (acctInv) acctInv.textContent = String(total);
     if (!grid) return;
 
     if (!state.me) {
@@ -686,7 +727,7 @@
         (it) => `
         <article class="inv-card">
           <div class="inv-card-top">
-            <div class="sgc-icon">${ICONS.gift(it.slug)}</div>
+            <div class="sgc-icon">${renderGiftMedallion(it, 'sm')}</div>
             <div class="inv-card-meta">
               <strong>${escapeHtml(it.name)}</strong>
               <span>${escapeHtml(it.category)} · $${formatUsd(it.price_usd)} USD</span>
@@ -754,52 +795,126 @@
     }
   }
 
+  function normalizeSearchText(str) {
+    return String(str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function matchesPriceRange(priceUsd, rangeKey) {
+    const p = Number(priceUsd || 0);
+    if (rangeKey === '0.20-0.50') return p >= 0.19 && p <= 0.505;
+    if (rangeKey === '0.60-1.00') return p >= 0.59 && p <= 1.005;
+    if (rangeKey === '1.20-2.50') return p >= 1.19 && p <= 2.505;
+    if (rangeKey === '3.00-5.00') return p >= 2.99 && p <= 5.05;
+    return true;
+  }
+
   function renderPackagesAndStore() {
     const rate = state.bcvInfo?.rate || state.settings?.bcvRate || 948.9664;
     const bcvLbl = $('#header-bcv-label');
     if (bcvLbl) bcvLbl.textContent = `BCV ${formatBs(rate)}`;
 
-    const prices = (state.gifts || []).map((g) => Number(g.price_usd || 0.2));
+    const allGifts = state.gifts || [];
+    const prices = allGifts.map((g) => Number(g.price_usd || 0.2));
     const minPrice = prices.length ? Math.min(...prices) : 0.2;
-    const maxPrice = prices.length ? Math.max(...prices) : 2.0;
-    $('#store-rate-badge').textContent = `Desde $${formatUsd(minPrice)} hasta $${formatUsd(maxPrice)} · BCV ${formatBs(rate)}`;
+    const maxPrice = prices.length ? Math.max(...prices) : 5.0;
+    const storeRateBadge = $('#store-rate-badge');
+    if (storeRateBadge) {
+      storeRateBadge.textContent = `${allGifts.length} obsequios · $${formatUsd(minPrice)} a $${formatUsd(maxPrice)} · BCV ${formatBs(rate)}`;
+    }
 
     const packsHtml = renderPackagesHtml();
     const landingPacks = $('#landing-packages-grid');
     if (landingPacks) landingPacks.innerHTML = packsHtml;
-    $('#packages-grid').innerHTML = packsHtml;
+    const storePacks = $('#packages-grid');
+    if (storePacks) storePacks.innerHTML = packsHtml;
 
-    const categories = ['Todos', ...new Set(state.gifts.map((g) => g.category))];
-    $('#store-category-pills').innerHTML = categories
-      .map(
-        (cat) => `
-        <button type="button" role="tab" aria-selected="${state.storeCategory === cat}" class="cat-pill ${
-          state.storeCategory === cat ? 'is-active' : ''
-        }" data-gift-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
-      )
-      .join('');
+    // 1. Render Dark Obsidian & 24K Gold VIP Spotlight Rail (top 8 prestige $3.50–$5.00 gifts)
+    const vipRail = $('#vip-showcase-rail');
+    if (vipRail) {
+      const prioritySlugs = [
+        'corona-suprema',
+        'yate-caribe',
+        'jet-privado',
+        'galaxia-latidos',
+        'isla-privada',
+        'corona-imperial',
+        'anillo-solitario',
+        'castillo-rosas',
+      ];
+      const bySlug = new Map(allGifts.map((g) => [g.slug, g]));
+      let vipItems = prioritySlugs.map((s) => bySlug.get(s)).filter(Boolean);
+      if (vipItems.length < 6) {
+        vipItems = [...allGifts]
+          .filter((g) => Number(g.price_usd || 0) >= 3.0)
+          .sort((a, b) => Number(b.price_usd || 0) - Number(a.price_usd || 0))
+          .slice(0, 8);
+      }
+      vipRail.innerHTML = vipItems
+        .map(
+          (g) => `
+          <button type="button" class="vip-mini-card" data-buy-gift="${escapeHtml(g.slug)}" aria-label="${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
+            <span class="vip-mini-orb" aria-hidden="true">${escapeHtml(g.emoji || '👑')}</span>
+            <span class="vip-mini-name">${escapeHtml(g.name)}</span>
+            <span class="vip-mini-price">$${formatUsd(g.price_usd)}</span>
+          </button>`
+        )
+        .join('');
+    }
 
-    const filtered =
-      state.storeCategory === 'Todos' ? state.gifts : state.gifts.filter((g) => g.category === state.storeCategory);
+    // 2. Sync Price Range Filter Pills & Sort Label
+    const allPillCount = $('#store-price-pills [data-price-range="all"] span');
+    if (allPillCount) allPillCount.textContent = String(allGifts.length);
 
-    $('#gifts-catalog-grid').innerHTML = filtered
-      .map((g) => {
-        const bsPrice = formatBs(Number(g.price_usd || 0) * rate);
-        const isLujo = g.category === 'Lujo';
-        return `
-        <button type="button" class="store-gift-card" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Comprar ${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
-          <div class="sgc-top">
-            <span class="sgc-icon" aria-hidden="true">${ICONS.gift(g.slug)}</span>
-            <span class="sgc-tier ${isLujo ? 'is-lujo' : ''}">${escapeHtml(g.category)}</span>
-          </div>
-          <strong class="sgc-name">${escapeHtml(g.name)}</strong>
-          <div class="sgc-foot">
-            <span class="sgc-usd">$${formatUsd(g.price_usd)}</span>
-            <span class="sgc-bs">Bs. ${bsPrice}</span>
-          </div>
-        </button>`;
+    $$('#store-price-pills [data-price-range]').forEach((btn) => {
+      const active = btn.dataset.priceRange === state.storePriceRange;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    const sortLbl = $('#store-sort-label');
+    if (sortLbl) sortLbl.textContent = state.storeSortAsc ? '$ ↑' : '$ ↓';
+
+    // 3. Filter by Price Range + Search + Sort
+    const q = normalizeSearchText(state.storeSearch).trim();
+    const filtered = allGifts
+      .filter((g) => matchesPriceRange(g.price_usd, state.storePriceRange))
+      .filter((g) => {
+        if (!q) return true;
+        const hay = normalizeSearchText(`${g.name} ${g.category} ${g.description || ''} ${formatUsd(g.price_usd)} ${g.price_usd}`);
+        return hay.includes(q);
       })
-      .join('');
+      .sort((a, b) => {
+        const diff = Number(a.price_usd || 0) - Number(b.price_usd || 0);
+        return state.storeSortAsc ? diff : -diff;
+      });
+
+    // 4. Render Dense 3-Column Glossy Boutique Grid
+    const grid = $('#gifts-catalog-grid');
+    if (grid) {
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="boutique-empty">No encontramos obsequios con ese filtro. Prueba otra búsqueda o rango de precio.</div>';
+      } else {
+        grid.innerHTML = filtered
+          .map((g) => {
+            const p = Number(g.price_usd || 0);
+            const bsPrice = formatBs(p * rate);
+            const tierClass = p >= 3.0 ? 'tier-vip' : p >= 1.2 ? 'tier-esp' : p >= 0.6 ? 'tier-rom' : '';
+            return `
+            <button type="button" class="bgift-tile ${tierClass}" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Comprar ${escapeHtml(g.name)} por $${formatUsd(p)}">
+              <span class="bgift-medallion" style="--g-accent:${escapeHtml(g.accent || '#E11D48')};" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+              <span class="bgift-name">${escapeHtml(g.name)}</span>
+              <div class="bgift-price-row">
+                <span class="bgift-usd">$${formatUsd(p)}</span>
+                <span class="bgift-bs">Bs. ${bsPrice}</span>
+              </div>
+            </button>`;
+          })
+          .join('');
+      }
+    }
 
     renderInventoryPane();
   }
@@ -893,25 +1008,61 @@
     updateCheckoutSummaryAndPayments();
   }
 
+  function renderCheckoutGiftPicker() {
+    const grid = $('#chk-picker-grid');
+    if (!grid) return;
+    $$('#chk-picker-ranges [data-chk-range]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.chkRange === state.chkPickerRange);
+    });
+    const q = normalizeSearchText(state.chkPickerSearch).trim();
+    const list = (state.gifts || [])
+      .filter((g) => matchesPriceRange(g.price_usd, state.chkPickerRange))
+      .filter((g) => {
+        if (!q) return true;
+        return normalizeSearchText(`${g.name} ${g.category} ${g.price_usd} ${formatUsd(g.price_usd)}`).includes(q);
+      });
+    const currentSlug = state.checkoutGift?.slug;
+    if (!list.length) {
+      grid.innerHTML = '<div class="boutique-empty" style="padding:14px;">Sin coincidencias.</div>';
+      return;
+    }
+    grid.innerHTML = list
+      .map((g) => {
+        const p = Number(g.price_usd || 0);
+        const isVip = p >= 3.0;
+        const isSel = g.slug === currentSlug;
+        return `
+        <button type="button" class="chk-mini-tile ${isVip ? 'is-vip' : ''} ${isSel ? 'is-selected' : ''}" data-pick-chk-gift="${escapeHtml(g.slug)}">
+          <span class="chk-mini-emo" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+          <span class="chk-mini-name">${escapeHtml(g.name)}</span>
+          <span class="chk-mini-price">$${formatUsd(p)}</span>
+        </button>`;
+      })
+      .join('');
+  }
+
   function openCheckoutForGift(gift, explicitAlias) {
     state.checkoutMode = 'gift';
     state.checkoutGift = gift || state.gifts[0];
     state.checkoutPackage = null;
+    state.checkoutCustomUsd = null;
+    state.chkPickerRange = 'all';
+    state.chkPickerSearch = '';
     $('#checkout-dialog-title').textContent = 'Comprar Obsequio';
     $('#checkout-gift-fields').hidden = false;
+    const picker = $('#chk-gift-picker');
+    if (picker) picker.hidden = true;
+    const pickerSearch = $('#chk-picker-search');
+    if (pickerSearch) pickerSearch.value = '';
 
     const targetAlias = explicitAlias || (state.featured && state.featured.alias !== state.me?.alias ? state.featured.alias : 'sofia_bqto');
     $('#chk-recipient').value = targetAlias;
 
-    // Populate quantity options with this gift's exact tiered price
     const unitPrice = Number(state.checkoutGift?.price_usd || 0.2);
-    const qtySel = $('#chk-qty');
-    if (qtySel) {
-      qtySel.innerHTML = [1, 3, 5, 10, 25]
-        .map((n) => `<option value="${n}">${n} ${n === 1 ? 'unidad' : 'unidades'} — $${formatUsd(unitPrice * n)}</option>`)
-        .join('');
-      qtySel.value = '1';
-    }
+    const qtyInput = $('#chk-qty');
+    if (qtyInput) qtyInput.value = '1';
+    const usdInput = $('#chk-custom-usd');
+    if (usdInput) usdInput.value = unitPrice.toFixed(2);
 
     $('#chk-sender-name').value = state.me?.displayName || '';
     $('#chk-email').value = state.me?.email || '';
@@ -920,7 +1071,6 @@
     $('#checkout-feedback').textContent = '';
     clearSensitiveCardInputs();
 
-    // Default to 'send_other' when gifting a specific user, or let user switch easily to inventory / self
     const defaultDelivery =
       !explicitAlias && state.me && state.featured?.alias === state.me.alias ? 'keep_inventory' : 'send_other';
     setCheckoutDeliveryMode(defaultDelivery);
@@ -938,8 +1088,11 @@
     state.checkoutMode = 'package';
     state.checkoutPackage = pkg;
     state.checkoutGift = null;
+    state.checkoutCustomUsd = null;
     $('#checkout-dialog-title').textContent = `Comprar ${pkg.name} (-${pkg.discountPct}%)`;
     $('#checkout-gift-fields').hidden = true;
+    const picker = $('#chk-gift-picker');
+    if (picker) picker.hidden = true;
     $('#checkout-feedback').textContent = '';
     clearSensitiveCardInputs();
     updateCheckoutSummaryAndPayments();
@@ -969,8 +1122,19 @@
     } else {
       const gift = state.checkoutGift || state.gifts[0];
       if (!gift) return;
-      const qty = Number($('#chk-qty').value || 1);
-      totalUsd = Math.round(gift.price_usd * qty * 100) / 100;
+      const unitPrice = Number(gift.price_usd || 0.2);
+      const qtyInput = $('#chk-qty');
+      const usdInput = $('#chk-custom-usd');
+      let qty = Math.max(1, Math.min(5000, Math.floor(Number(qtyInput?.value || 1))));
+      if (state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 0.2) {
+        totalUsd = Math.round(state.checkoutCustomUsd * 100) / 100;
+        qty = Math.max(1, Math.min(5000, Math.round(totalUsd / Math.max(0.2, unitPrice))));
+        if (qtyInput && document.activeElement !== qtyInput) qtyInput.value = String(qty);
+      } else {
+        totalUsd = Math.round(unitPrice * qty * 100) / 100;
+        if (usdInput && document.activeElement !== usdInput) usdInput.value = totalUsd.toFixed(2);
+      }
+
       const totalBs = formatBs(totalUsd * rate);
       const recipient = $('#chk-recipient').value.trim().replace(/^@+/, '');
 
@@ -981,11 +1145,13 @@
           ? 'Directo a tu propio corazón'
           : `Para @${escapeHtml(recipient)}`;
 
+      const pickerOpen = !$('#chk-gift-picker')?.hidden;
       $('#checkout-summary-card').innerHTML = `
-        <div class="gift-svg-box">${ICONS.gift(gift.slug)}</div>
-        <div style="flex:1;">
+        <div class="gift-svg-box">${renderGiftMedallion(gift, 'md')}</div>
+        <div style="flex:1;min-width:0;">
           <strong>${qty} × ${escapeHtml(gift.name)}</strong>
-          <div style="font-size:12px;color:var(--ink-muted);">${destText}</div>
+          <div style="font-size:12px;color:var(--ink-muted);">${destText} · $${formatUsd(unitPrice)} c/u</div>
+          <button type="button" class="chk-change-gift-btn" id="btn-toggle-chk-picker">${pickerOpen ? 'Ocultar regalos ▴' : 'Cambiar regalo ▾'}</button>
         </div>
         <div style="text-align:right;font-variant-numeric:tabular-nums;">
           <strong style="font-size:18px;">$${formatUsd(totalUsd)}</strong>
@@ -1054,6 +1220,61 @@
         : stripeLive
         ? `Pagar con Tarjeta · $${formatUsd(totalUsd)}`
         : `Confirmar Tarjeta · $${formatUsd(totalUsd)}`;
+  }
+
+  function renderFollowersList() {
+    const listEl = $('#followers-list');
+    if (!listEl) return;
+    const q = normalizeSearchText($('#followers-search-input')?.value || '').trim();
+    const filtered = (state.followersItems || []).filter((u) => {
+      if (!q) return true;
+      return normalizeSearchText(`${u.displayName} ${u.alias} ${u.city}`).includes(q);
+    });
+    if (!filtered.length) {
+      listEl.innerHTML = q
+        ? '<p class="muted-copy" style="text-align:center;padding:22px 10px;">No hay seguidores que coincidan con tu búsqueda.</p>'
+        : '<p class="muted-copy" style="text-align:center;padding:22px 10px;">Aún no hay seguidores registrados en esta lista. Comparte tu corazón para sumar seguidores.</p>';
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map(
+        (u) => `
+        <div class="follower-row">
+          <button type="button" class="follower-row-btn" data-follower-goto="${escapeHtml(u.alias)}">
+            <img src="${escapeHtml(u.avatarUrl || '/assets/demo/camila.jpg')}" alt="${escapeHtml(u.displayName)}" class="follower-avatar">
+            <div class="follower-meta">
+              <strong>${escapeHtml(u.displayName)}</strong>
+              <span>@${escapeHtml(u.alias)} · ${escapeHtml(u.city)} · ${Number(u.giftsReceived || 0)} regalos</span>
+            </div>
+          </button>
+          ${
+            u.isMe
+              ? '<span class="store-pill-chip" style="font-size:11px;">Tú</span>'
+              : `<button type="button" class="follower-follow-btn ${u.isFollowing ? 'is-following' : ''}" data-follower-toggle="${escapeHtml(u.alias)}">${u.isFollowing ? 'Siguiendo' : 'Seguir'}</button>`
+          }
+        </div>`
+      )
+      .join('');
+  }
+
+  async function openFollowersDialog(alias) {
+    const targetAlias = alias || state.featured?.alias;
+    if (!targetAlias) return;
+    state.followersDialogAlias = targetAlias;
+    const searchInput = $('#followers-search-input');
+    if (searchInput) searchInput.value = '';
+    $('#followers-dialog-title').textContent = 'Seguidores';
+    $('#followers-dialog-sub').textContent = `@${targetAlias} · Cargando...`;
+    $('#followers-list').innerHTML = '<p class="muted-copy" style="text-align:center;padding:18px;">Cargando seguidores...</p>';
+    openDialog('dialog-followers');
+    try {
+      const res = await api(`/api/profiles/${encodeURIComponent(targetAlias)}/followers`);
+      state.followersItems = res.items || [];
+      $('#followers-dialog-sub').textContent = `@${res.alias} · ${Number(res.totalCount || 0).toLocaleString('es-VE')} seguidores (${res.listedCount} activos)`;
+      renderFollowersList();
+    } catch (err) {
+      $('#followers-list').innerHTML = `<p class="muted-copy" style="text-align:center;padding:18px;">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   function openAuthDialog(mode = 'register', demoCode = '') {
@@ -1361,14 +1582,28 @@
     } catch (err) { showToast(err.message); }
   }
 
+  const BOOT_CACHE_KEY = 'lati2_boot_v12';
+
   async function loadProfileByAlias(alias, switchToHeart = true) {
     try {
-      const { profile } = await api(`/api/profiles/${encodeURIComponent(alias)}`);
-      state.featured = profile;
-      state.photoMeta = {};
+      const clean = String(alias || '').trim().toLowerCase();
+      // Zero-lag optimistic switch when returning to your own profile
+      if (state.me && clean === String(state.me.alias || '').toLowerCase() && switchToHeart) {
+        if (!state.featured || state.featured.alias !== state.me.alias) {
+          state.featured = { ...state.me, canSeeGiftSenders: true, recentGifts: state.featured?.recentGifts || [] };
+        }
+        renderHeartProfile();
+        renderSpotlightChips();
+        state.viewingExplicitProfile = true;
+        setActiveView('heart', { forceHeart: true });
+      }
+
+      const res = await api(`/api/profiles/${encodeURIComponent(alias)}`);
+      state.featured = res.profile;
+      state.photoMeta = res.photoMeta || {};
       renderHeartProfile();
       renderSpotlightChips();
-      fetchPhotoMetaForFeatured();
+      if (!res.photoMeta) fetchPhotoMetaForFeatured();
       if (switchToHeart) {
         state.viewingExplicitProfile = true;
         setActiveView('heart', { forceHeart: true });
@@ -1387,22 +1622,15 @@
     } catch (err) { showToast(err.message); }
   }
 
-  async function bootstrap({ forceOwnProfile = false } = {}) {
-    const pathMatch = !forceOwnProfile ? window.location.pathname.match(/^\/u\/([^/]+)/i) : null;
-    const aliasParam = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
-    const isDescargarPath = !forceOwnProfile && /^\/descargar\/?$/i.test(window.location.pathname);
-    const urlParams = new URLSearchParams(window.location.search);
-    const autoGift = urlParams.get('regalar') === '1';
-    const qs = aliasParam ? `?alias=${encodeURIComponent(aliasParam)}` : '';
-
-    const data = await api(`/api/bootstrap${qs}`);
+  function applyBootstrapPayload(data, { aliasParam, isDescargarPath, autoGift, fromCache = false }) {
+    if (!data || !data.brand) return;
     state.brand = data.brand;
     state.packages = data.packages || [];
     state.settings = data.settings;
-    state.bcvInfo = data.settings.bcvInfo || { rate: data.settings.bcvRate };
-    state.stats = data.stats;
-    state.gifts = data.gifts;
-    state.me = data.me;
+    state.bcvInfo = data.settings?.bcvInfo || { rate: data.settings?.bcvRate || 948.9664 };
+    state.stats = data.stats || state.stats;
+    state.gifts = data.gifts || [];
+    state.me = data.me || null;
     state.inventory = data.inventory || [];
     state.inventoryTotal = Number(data.inventoryTotal || 0);
     updateNotificationBadge(data.unreadNotifications || 0);
@@ -1413,21 +1641,21 @@
     } else {
       state.featured = data.featuredProfile;
     }
+    state.photoMeta = data.featuredPhotoMeta || {};
+    if (Array.isArray(data.spotlightUsers) && data.spotlightUsers.length) {
+      state.spotlightUsers = data.spotlightUsers;
+    }
 
     const brandEl = $('#brand-name-text');
     if (brandEl) brandEl.textContent = 'Top Latidos';
     document.title = `${state.brand.name} — Llena tu Corazón y Conquista el Top Latidos`;
-    $('#ranking-capacity-pill').textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
-
-    const [r1, r2] = await Promise.all([
-      api('/api/ranking?tab=ranked&limit=3'),
-      api('/api/ranking?tab=rising&limit=3'),
-    ]);
-    state.spotlightUsers = [...r2.items.slice(0, 2), ...r1.items.slice(0, 3)];
+    const capPill = $('#ranking-capacity-pill');
+    if (capPill && state.stats?.totalUsers != null) {
+      capPill.textContent = `● En vivo · ${state.stats.totalUsers.toLocaleString('es-VE')} corazones`;
+    }
 
     renderAuthChrome();
     renderHeartProfile();
-    fetchPhotoMetaForFeatured();
     renderSpotlightChips();
     renderPackagesAndStore();
 
@@ -1442,10 +1670,43 @@
       setActiveView('heart', { forceHeart: true });
     }
 
-    if (autoGift && state.featured) {
+    if (!fromCache && autoGift && state.featured) {
       setTimeout(() => {
         openCheckoutForGift(state.gifts[0], state.featured.alias);
-      }, 320);
+      }, 280);
+    }
+  }
+
+  async function bootstrap({ forceOwnProfile = false } = {}) {
+    const pathMatch = !forceOwnProfile ? window.location.pathname.match(/^\/u\/([^/]+)/i) : null;
+    const aliasParam = pathMatch ? decodeURIComponent(pathMatch[1]) : '';
+    const isDescargarPath = !forceOwnProfile && /^\/descargar\/?$/i.test(window.location.pathname);
+    const urlParams = new URLSearchParams(window.location.search);
+    const autoGift = urlParams.get('regalar') === '1';
+    const qs = aliasParam ? `?alias=${encodeURIComponent(aliasParam)}` : '';
+
+    // 1. Instant <20ms hydration from local cache while fresh server payload loads
+    if (!aliasParam && !isDescargarPath && !forceOwnProfile) {
+      try {
+        const raw = localStorage.getItem(BOOT_CACHE_KEY);
+        if (raw) {
+          const cached = JSON.parse(raw);
+          if (cached?.brand && Array.isArray(cached.gifts) && cached.gifts.length) {
+            applyBootstrapPayload(cached, { aliasParam, isDescargarPath, autoGift: false, fromCache: true });
+          }
+        }
+      } catch { /* ignore stale cache */ }
+    }
+
+    // 2. Single-roundtrip live fetch (includes spotlightUsers + featuredPhotoMeta — zero waterfall!)
+    const data = await api(`/api/bootstrap${qs}`);
+    applyBootstrapPayload(data, { aliasParam, isDescargarPath, autoGift, fromCache: false });
+
+    // 3. Persist snapshot for instant next startup
+    if (!aliasParam && !isDescargarPath) {
+      try {
+        localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(data));
+      } catch { /* quota ok */ }
     }
   }
 
@@ -1630,6 +1891,14 @@
       const packBtn = e.target.closest('[data-buy-package]');
       if (packBtn) { openCheckoutForPackage(packBtn.dataset.buyPackage); return; }
 
+      const priceRangeBtn = e.target.closest('[data-price-range]');
+      if (priceRangeBtn) {
+        window.Lati2Sound?.tap();
+        state.storePriceRange = priceRangeBtn.dataset.priceRange || 'all';
+        renderPackagesAndStore();
+        return;
+      }
+
       const catBtn = e.target.closest('[data-gift-cat]');
       if (catBtn) { state.storeCategory = catBtn.dataset.giftCat; renderPackagesAndStore(); return; }
 
@@ -1637,6 +1906,104 @@
       if (buyBtn) {
         const g = state.gifts.find((item) => item.slug === buyBtn.dataset.buyGift);
         openCheckoutForGift(g);
+        return;
+      }
+
+      if (e.target.closest('#btn-toggle-chk-picker')) {
+        window.Lati2Sound?.tap();
+        const picker = $('#chk-gift-picker');
+        if (picker) {
+          picker.hidden = !picker.hidden;
+          if (!picker.hidden) renderCheckoutGiftPicker();
+          updateCheckoutSummaryAndPayments();
+        }
+        return;
+      }
+
+      if (e.target.closest('#btn-close-chk-picker')) {
+        window.Lati2Sound?.tap();
+        const picker = $('#chk-gift-picker');
+        if (picker) picker.hidden = true;
+        updateCheckoutSummaryAndPayments();
+        return;
+      }
+
+      const chkRangeBtn = e.target.closest('[data-chk-range]');
+      if (chkRangeBtn) {
+        window.Lati2Sound?.tap();
+        state.chkPickerRange = chkRangeBtn.dataset.chkRange || 'all';
+        renderCheckoutGiftPicker();
+        return;
+      }
+
+      const pickGiftBtn = e.target.closest('[data-pick-chk-gift]');
+      if (pickGiftBtn) {
+        window.Lati2Sound?.tap();
+        const g = state.gifts.find((item) => item.slug === pickGiftBtn.dataset.pickChkGift);
+        if (g) {
+          state.checkoutGift = g;
+          if (state.checkoutCustomUsd === null) {
+            const qty = Math.max(1, Math.min(5000, Math.floor(Number($('#chk-qty')?.value || 1))));
+            const usdIn = $('#chk-custom-usd');
+            if (usdIn) usdIn.value = (Number(g.price_usd || 0.2) * qty).toFixed(2);
+          }
+          const picker = $('#chk-gift-picker');
+          if (picker) picker.hidden = true;
+          updateCheckoutSummaryAndPayments();
+        }
+        return;
+      }
+
+      const presetUsdBtn = e.target.closest('[data-chk-preset-usd]');
+      if (presetUsdBtn) {
+        window.Lati2Sound?.tap();
+        const val = Number(presetUsdBtn.dataset.chkPresetUsd || 1);
+        if (Number.isFinite(val) && val >= 0.2) {
+          state.checkoutCustomUsd = val;
+          const usdIn = $('#chk-custom-usd');
+          if (usdIn) usdIn.value = val.toFixed(2);
+          updateCheckoutSummaryAndPayments();
+        }
+        return;
+      }
+
+      const presetQtyBtn = e.target.closest('[data-chk-preset-qty]');
+      if (presetQtyBtn) {
+        window.Lati2Sound?.tap();
+        const q = Math.max(1, Math.min(5000, Math.floor(Number(presetQtyBtn.dataset.chkPresetQty || 1))));
+        state.checkoutCustomUsd = null;
+        const qtyIn = $('#chk-qty');
+        if (qtyIn) qtyIn.value = String(q);
+        updateCheckoutSummaryAndPayments();
+        return;
+      }
+
+      const folGotoBtn = e.target.closest('[data-follower-goto]');
+      if (folGotoBtn) {
+        window.Lati2Sound?.tap();
+        closeDialog('dialog-followers');
+        loadProfileByAlias(folGotoBtn.dataset.followerGoto, true);
+        return;
+      }
+
+      const folToggleBtn = e.target.closest('[data-follower-toggle]');
+      if (folToggleBtn) {
+        window.Lati2Sound?.tap();
+        if (!state.me) {
+          closeDialog('dialog-followers');
+          openAuthDialog('register');
+          return;
+        }
+        const targetAlias = folToggleBtn.dataset.followerToggle;
+        api(`/api/profiles/${encodeURIComponent(targetAlias)}/follow`, { method: 'POST' })
+          .then((res) => {
+            const item = (state.followersItems || []).find((u) => u.alias === targetAlias);
+            if (item) item.isFollowing = Boolean(res.following);
+            renderFollowersList();
+            window.Lati2Sound?.success();
+            showToast(res.following ? `Siguiendo a @${targetAlias}` : `Dejaste de seguir a @${targetAlias}`);
+          })
+          .catch((err) => showToast(err.message));
         return;
       }
 
@@ -1865,6 +2232,17 @@
 
     $('#btn-change-recipient').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('ranking'); });
 
+    $('#store-search-input')?.addEventListener('input', (e) => {
+      state.storeSearch = e.target.value || '';
+      renderPackagesAndStore();
+    });
+
+    $('#btn-store-sort')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      state.storeSortAsc = !state.storeSortAsc;
+      renderPackagesAndStore();
+    });
+
     $('#ranking-search-form').addEventListener('submit', (e) => {
       e.preventDefault();
       state.rankingQuery = $('#ranking-search-input').value.trim();
@@ -1877,6 +2255,7 @@
     $('#btn-view-my-heart').addEventListener('click', () => { if (state.me) loadProfileByAlias(state.me.alias, true); });
     $('#btn-logout').addEventListener('click', async () => {
       await api('/api/auth/logout', { method: 'POST' });
+      try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
       state.me = null;
       state.inventory = [];
       state.inventoryTotal = 0;
@@ -1950,7 +2329,60 @@
       } catch (err) { showToast(err.message); }
     });
 
-    $('#chk-qty').addEventListener('change', updateCheckoutSummaryAndPayments);
+    $('#btn-open-followers')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openFollowersDialog(state.featured?.alias);
+    });
+
+    $('#followers-search-input')?.addEventListener('input', () => {
+      renderFollowersList();
+    });
+
+    $('#chk-picker-search')?.addEventListener('input', (e) => {
+      state.chkPickerSearch = e.target.value || '';
+      renderCheckoutGiftPicker();
+    });
+
+    const syncFromQtyInput = () => {
+      const qtyIn = $('#chk-qty');
+      const raw = Math.floor(Number(qtyIn?.value || 1));
+      const safeQty = Math.max(1, Math.min(5000, Number.isFinite(raw) ? raw : 1));
+      state.checkoutCustomUsd = null;
+      if (qtyIn && document.activeElement !== qtyIn) qtyIn.value = String(safeQty);
+      updateCheckoutSummaryAndPayments();
+    };
+
+    $('#chk-qty')?.addEventListener('input', syncFromQtyInput);
+    $('#chk-qty')?.addEventListener('change', syncFromQtyInput);
+
+    $('#btn-qty-minus')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const qtyIn = $('#chk-qty');
+      const cur = Math.max(1, Math.floor(Number(qtyIn?.value || 1)));
+      const next = Math.max(1, cur - 1);
+      state.checkoutCustomUsd = null;
+      if (qtyIn) qtyIn.value = String(next);
+      updateCheckoutSummaryAndPayments();
+    });
+
+    $('#btn-qty-plus')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const qtyIn = $('#chk-qty');
+      const cur = Math.max(1, Math.floor(Number(qtyIn?.value || 1)));
+      const next = Math.min(5000, cur + 1);
+      state.checkoutCustomUsd = null;
+      if (qtyIn) qtyIn.value = String(next);
+      updateCheckoutSummaryAndPayments();
+    });
+
+    $('#chk-custom-usd')?.addEventListener('input', (e) => {
+      const val = Number(String(e.target.value || '').replace(',', '.'));
+      if (Number.isFinite(val) && val >= 0.2 && val <= 50000) {
+        state.checkoutCustomUsd = Math.round(val * 100) / 100;
+        updateCheckoutSummaryAndPayments();
+      }
+    });
+
     $('#chk-recipient').addEventListener('input', updateCheckoutSummaryAndPayments);
     $('#binance-network').addEventListener('change', updateCheckoutSummaryAndPayments);
 
@@ -2038,6 +2470,7 @@
                     recipientAlias: $('#chk-recipient').value.trim(),
                     giftSlug: state.checkoutGift?.slug || 'rosa-eterna',
                     quantity: Number($('#chk-qty').value || 1),
+                    customAmountUsd: state.checkoutCustomUsd || undefined,
                     senderName: $('#chk-sender-name').value.trim(),
                     payerEmail: $('#chk-email').value.trim(),
                     message: $('#chk-message').value.trim(),
@@ -2086,6 +2519,9 @@
           fd.append('recipientAlias', $('#chk-recipient').value.trim());
           fd.append('giftSlug', state.checkoutGift?.slug || 'rosa-eterna');
           fd.append('quantity', $('#chk-qty').value);
+          if (state.checkoutCustomUsd !== null && state.checkoutCustomUsd >= 0.2) {
+            fd.append('customAmountUsd', String(state.checkoutCustomUsd));
+          }
           fd.append('senderName', $('#chk-sender-name').value.trim());
           fd.append('payerEmail', $('#chk-email').value.trim());
           fd.append('message', $('#chk-message').value.trim());
@@ -2105,9 +2541,13 @@
             renderHeartProfile();
             setActiveView('store');
             setStoreTab('inventory');
-            api('/api/notifications')
-              .then((n) => updateNotificationBadge(n.unreadCount || 0))
-              .catch(() => {});
+            if (typeof res.unreadNotifications === 'number') {
+              updateNotificationBadge(res.unreadNotifications);
+            } else {
+              api('/api/notifications')
+                .then((n) => updateNotificationBadge(n.unreadCount || 0))
+                .catch(() => {});
+            }
             window.Lati2Sound?.success();
             showToast('¡Obsequio guardado en tu Inventario! Úsalo en ti o envíalo cuando quieras.');
           } else if (res.status === 'approved' && res.credited) {
@@ -2557,14 +2997,21 @@
   function initMascotSplashIntro() {
     const splash = $('#splash-intro');
     if (!splash) return;
+    try {
+      if (sessionStorage.getItem('lati2_intro_seen') === '1') {
+        splash.hidden = true;
+        return;
+      }
+      sessionStorage.setItem('lati2_intro_seen', '1');
+    } catch { /* ok */ }
     const dismiss = () => {
       if (splash.classList.contains('is-leaving')) return;
       splash.classList.add('is-leaving');
-      setTimeout(() => { splash.hidden = true; }, 380);
+      setTimeout(() => { splash.hidden = true; }, 260);
     };
     splash.addEventListener('click', () => { window.Lati2Sound?.splash(); dismiss(); }, { once: true });
-    // Exactly 2.0 seconds total (1640ms showcase + 360ms cross-fade)
-    setTimeout(dismiss, 1640);
+    // Fast, crisp 850ms intro on first visit only; zero wait on repeat loads
+    setTimeout(dismiss, 850);
   }
 
   // Handle return from Stripe Hosted Checkout (?stripe_session_id=cs_...)
@@ -2742,11 +3189,15 @@
     es.addEventListener('user_notification', (ev) => {
       try {
         const data = JSON.parse(ev.data);
-        if (state.me && Number(data.userId) === Number(state.me.id)) {
+        const targetId = data.targetUserId ?? data.userId;
+        const n = data.notification || data;
+        if (state.me && Number(targetId) === Number(state.me.id)) {
           updateNotificationBadge(data.unreadCount);
           window.Lati2Sound?.success?.();
-          showToast(data.body ? `${data.title}: ${data.body}` : data.title);
-          fireDeviceNotification(data.title || 'Lati2', data.body || '');
+          const title = n.title || 'Lati2';
+          const body = n.body || '';
+          showToast(body ? `${title}: ${body}` : title);
+          fireDeviceNotification(title, body);
         }
       } catch { /* ok */ }
     });

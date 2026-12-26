@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v11 Social Profile + Push Notifications + App Badge) */
-const CACHE_NAME = 'lati2-v11-social';
+/* Lati2 — Service Worker (v12 Zero-Lag Inicio + 100-Gift Boutique + iOS Account Center) */
+const CACHE_NAME = 'lati2-v12-boutique';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

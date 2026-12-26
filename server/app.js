@@ -339,6 +339,30 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+function buildPhotosMeta(ownerRow, viewerUser) {
+  if (!ownerRow) return {};
+  let gallery = [];
+  try { gallery = JSON.parse(ownerRow.gallery_json || '[]'); } catch { gallery = []; }
+  const meta = {};
+  for (const url of gallery) {
+    const likeCount = db
+      .prepare('SELECT COUNT(*) AS c FROM photo_likes WHERE owner_user_id = ? AND photo_url = ?')
+      .get(ownerRow.id, url).c;
+    const commentCount = db
+      .prepare('SELECT COUNT(*) AS c FROM photo_comments WHERE owner_user_id = ? AND photo_url = ?')
+      .get(ownerRow.id, url).c;
+    const likedByMe = viewerUser
+      ? Boolean(
+          db
+            .prepare('SELECT 1 FROM photo_likes WHERE owner_user_id = ? AND photo_url = ? AND liker_user_id = ?')
+            .get(ownerRow.id, url, viewerUser.id)
+        )
+      : false;
+    meta[url] = { likeCount, commentCount, likedByMe };
+  }
+  return meta;
+}
+
 app.get('/api/bootstrap', (req, res) => {
   const settings = getAllSettings();
   const gifts = db.prepare('SELECT * FROM gifts_catalog ORDER BY price_usd ASC, rowid ASC').all();
@@ -371,6 +395,16 @@ app.get('/api/bootstrap', (req, res) => {
     ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
     : 0;
 
+  const topRanked = db
+    .prepare('SELECT * FROM users WHERE is_ranked = 1 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 3')
+    .all()
+    .map((r) => sanitizeUser(r));
+  const topRising = db
+    .prepare('SELECT * FROM users WHERE is_ranked = 0 ORDER BY gifts_received DESC, followers_count DESC, id ASC LIMIT 2')
+    .all()
+    .map((r) => sanitizeUser(r));
+
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     brand: {
       ...config.BRAND,
@@ -406,6 +440,8 @@ app.get('/api/bootstrap', (req, res) => {
     inventory,
     inventoryTotal,
     unreadNotifications,
+    spotlightUsers: [...topRising, ...topRanked],
+    featuredPhotoMeta: featuredRow ? buildPhotosMeta(featuredRow, req.user) : {},
     featuredProfile: featuredRow ? buildProfilePayload(featuredRow, req.user) : null,
   });
 });
@@ -630,7 +666,10 @@ app.get('/api/profiles/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);
   const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
   if (!user) return res.status(404).json({ error: 'Participante no encontrado.' });
-  res.json({ profile: buildProfilePayload(user, req.user) });
+  res.json({
+    profile: buildProfilePayload(user, req.user),
+    photoMeta: buildPhotosMeta(user, req.user),
+  });
 });
 
 app.put('/api/profile/me', requireAuth, (req, res) => {
@@ -765,6 +804,64 @@ app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
     followersCount: refreshed.followers_count,
   });
   res.json({ following, followersCount: refreshed.followers_count });
+});
+
+app.get('/api/profiles/:alias/followers', (req, res) => {
+  const target = db.prepare('SELECT * FROM users WHERE alias = ?').get(normalizeAlias(req.params.alias));
+  if (!target) return res.status(404).json({ error: 'Participante no encontrado.' });
+
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const params = [target.id];
+  let whereSearch = '';
+  if (q) {
+    const like = `%${q.replace(/^@+/, '')}%`;
+    whereSearch = ' AND (lower(u.display_name) LIKE ? OR lower(u.alias) LIKE ? OR lower(u.city) LIKE ?)';
+    params.push(like, like, like);
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT u.*, f.created_at AS followed_at
+       FROM follows f
+       JOIN users u ON u.id = f.follower_id
+       WHERE f.following_id = ?${whereSearch}
+       ORDER BY f.created_at DESC
+       LIMIT 200`
+    )
+    .all(...params);
+
+  const myFollowingSet = new Set(
+    req.user
+      ? db
+          .prepare('SELECT following_id FROM follows WHERE follower_id = ?')
+          .all(req.user.id)
+          .map((r) => r.following_id)
+      : []
+  );
+
+  const items = rows.map((u) => {
+    const safe = sanitizeUser(u);
+    return {
+      id: safe.id,
+      alias: safe.alias,
+      displayName: safe.displayName,
+      city: safe.city || 'Sin fronteras',
+      avatarUrl: safe.avatarUrl || '/assets/demo/camila.jpg',
+      giftsReceived: Number(safe.giftsReceived || 0),
+      isRanked: Boolean(safe.isRanked),
+      rankPosition: safe.rankPosition,
+      isFollowing: myFollowingSet.has(u.id),
+      isMe: Boolean(req.user && req.user.id === u.id),
+    };
+  });
+
+  res.json({
+    alias: target.alias,
+    displayName: target.display_name,
+    totalCount: Number(target.followers_count || items.length),
+    listedCount: items.length,
+    items,
+  });
 });
 
 // ---------- USER GIFT INVENTORY (KEEP FOR SELF OR SEND LATER) ----------
@@ -1226,7 +1323,9 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       : 'send_other';
     const recipientAlias = normalizeAlias(req.body.recipientAlias);
     const giftSlug = String(req.body.giftSlug || '');
-    const quantity = Math.max(1, Math.min(200, Number(req.body.quantity || 1)));
+    let quantity = Math.max(1, Math.min(5000, Math.floor(Number(req.body.quantity || 1))));
+    const rawCustomUsd = Number(String(req.body.customAmountUsd || '').replace(',', '.'));
+    const hasCustomUsd = Number.isFinite(rawCustomUsd) && rawCustomUsd >= 0.2 && rawCustomUsd <= 50000;
     const method = String(req.body.method || '');
     const network = String(req.body.network || '').trim();
     const referenceCode = String(req.body.referenceCode || '').trim().slice(0, 120);
@@ -1254,7 +1353,11 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     const gift = db.prepare('SELECT * FROM gifts_catalog WHERE slug = ?').get(giftSlug);
     if (!gift) return res.status(400).json({ error: 'Regalo no encontrado.' });
 
-    const amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
+    let amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
+    if (hasCustomUsd) {
+      amountUsd = Math.round(rawCustomUsd * 100) / 100;
+      quantity = Math.max(1, Math.min(5000, Math.round(amountUsd / Math.max(0.2, Number(gift.price_usd || 0.2)))));
+    }
     const exchangeRate = getCurrentBcvInfo().rate;
     const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
 
@@ -1368,6 +1471,12 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       });
     }
 
+    const invList = Array.isArray(inventoryData) ? inventoryData : null;
+    const invTotal = invList ? invList.reduce((s, it) => s + Number(it.quantity || 0), 0) : null;
+    const unreadNotifications = req.user
+      ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
+      : null;
+
     res.status(201).json({
       ok: true,
       orderCode,
@@ -1380,8 +1489,9 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
       paymentStored: false,
       agentVerdict: agentResult,
       credited,
-      inventory: inventoryData?.items || null,
-      inventoryTotal: inventoryData?.total ?? null,
+      inventory: invList,
+      inventoryTotal: invTotal,
+      unreadNotifications,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Error procesando el pago.' });

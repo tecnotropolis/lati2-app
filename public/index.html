@@ -208,8 +208,8 @@
             <span>Regalos = Top Latidos</span>
           </div>
           <div class="lp-stat-tile">
-            <strong id="lp-stat-gifts">20</strong>
-            <span>Regalos desde $0,20</span>
+            <strong id="lp-stat-gifts">100</strong>
+            <span>Regalos $0,20–$5</span>
           </div>
           <div class="lp-stat-tile">
             <strong id="lp-stat-bcv">BCV</strong>
@@ -394,10 +394,10 @@
               <strong id="owner-stat-gifts">198</strong>
               <span>Regalos</span>
             </div>
-            <div class="sp-stat">
+            <button type="button" class="sp-stat sp-stat-btn" id="btn-open-followers" aria-label="Ver todos los seguidores">
               <strong id="owner-stat-followers">615</strong>
-              <span>Seguidores</span>
-            </div>
+              <span>Seguidores ▾</span>
+            </button>
             <div class="sp-stat">
               <strong id="owner-stat-rank">99%</strong>
               <span id="metric-gifts-sub">Meta</span>
@@ -577,41 +577,73 @@
       <div class="pagination-bar" id="ranking-pagination"></div>
     </section>
 
-    <!-- VIEW 3: PROFESSIONAL MARKETPLACE STORE (Regalos $0.20-$2.00 | Paquetes | Mi Inventario) -->
+    <!-- VIEW 3: FLAGSHIP BOUTIQUE STORE (100 Gifts $0.20-$5.00 | Price Ranges | VIP Showcase | Paquetes | Mi Inventario) -->
     <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
-      <div class="store-pro-header">
+      <div class="boutique-head">
         <div>
-          <h2 class="section-title" id="store-title">Tienda</h2>
-          <p class="store-sub-line" id="store-rate-badge">Desde $0,20 hasta $2,00 · BCV</p>
+          <h2 class="section-title" id="store-title">Boutique</h2>
+          <p class="store-sub-line" id="store-rate-badge">100 obsequios · $0,20 a $5,00 · BCV</p>
         </div>
-        <div class="store-balance-chips">
-          <span class="store-pill-chip" id="store-wallet-badge">Saldo: 0</span>
-        </div>
+        <div class="boutique-balance-pill" id="store-wallet-badge">Saldo: 0</div>
       </div>
 
       <div class="segmented-tabs store-3tabs" id="store-mode-tabs" role="tablist" aria-label="Sección de tienda">
-        <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-store-tab="gifts">Regalos</button>
+        <button type="button" role="tab" aria-selected="true" class="seg-tab is-active" data-store-tab="gifts">Obsequios</button>
         <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="packages">Paquetes</button>
         <button type="button" role="tab" aria-selected="false" class="seg-tab" data-store-tab="inventory">
           Inventario <span class="tab-count-chip" id="store-inv-tab-badge">0</span>
         </button>
       </div>
 
-      <div class="store-recipient-strip">
-        <div class="recipient-left">
-          <span class="muted-copy">Destino sugerido</span>
-          <strong id="store-recipient-label">@sofia_bqto</strong>
-        </div>
-        <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
-      </div>
-
       <div id="store-pane-gifts" class="store-pane">
-        <div class="category-pills" id="store-category-pills" role="tablist" aria-label="Categorías"></div>
-        <div class="store-pro-grid" id="gifts-catalog-grid"></div>
+        <!-- Obsidian & 24K Gold VIP Spotlight Carousel ($3.00 - $5.00 Prestige Gifts) -->
+        <div class="vip-showcase-wrap" aria-label="Colección VIP Lujo hasta $5">
+          <div class="vip-showcase-head">
+            <span class="vip-kicker">Colección VIP · Hasta $5,00</span>
+            <button type="button" class="vip-see-all" data-price-range="3.00-5.00">Ver los 25 →</button>
+          </div>
+          <div class="vip-showcase-rail" id="vip-showcase-rail"></div>
+        </div>
+
+        <!-- Search + Sort Toolbar -->
+        <div class="boutique-toolbar">
+          <div class="boutique-search">
+            <span class="svg-ico" data-ico="spark"></span>
+            <label for="store-search-input" class="visually-hidden">Buscar entre 100 obsequios</label>
+            <input type="search" id="store-search-input" placeholder="Buscar entre 100 obsequios..." autocomplete="off">
+          </div>
+          <button type="button" class="boutique-sort-btn" id="btn-store-sort" title="Cambiar orden de precio">
+            <span id="store-sort-label">$ ↑</span>
+          </button>
+        </div>
+
+        <!-- Price Range Filter Pills (All together OR by Price Range) -->
+        <div class="price-range-pills" id="store-price-pills" role="tablist" aria-label="Filtrar por rango de precio">
+          <button type="button" role="tab" aria-selected="true" class="pr-pill is-active" data-price-range="all">Todos <span>100</span></button>
+          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.20-0.50">$0,20–$0,50</button>
+          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.60-1.00">$0,60–$1,00</button>
+          <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.20-2.50">$1,20–$2,50</button>
+          <button type="button" role="tab" aria-selected="false" class="pr-pill is-vip" data-price-range="3.00-5.00">VIP $3–$5</button>
+        </div>
+
+        <!-- Compact Recipient Bar -->
+        <div class="boutique-recipient-row">
+          <div class="recipient-left">
+            <span class="muted-copy">Para</span>
+            <strong id="store-recipient-label">@sofia_bqto</strong>
+          </div>
+          <button type="button" class="link-btn" id="btn-change-recipient">Cambiar</button>
+        </div>
+
+        <!-- Hidden legacy category container for safe compatibility -->
+        <div id="store-category-pills" hidden></div>
+
+        <!-- Dense 3-Column Glossy Boutique Grid -->
+        <div class="boutique-grid-3" id="gifts-catalog-grid"></div>
       </div>
 
       <div id="store-pane-packages" class="store-pane" hidden>
-        <p class="store-pane-lead">Recarga créditos con hasta 20% de descuento y envía regalos en un toque.</p>
+        <p class="store-pane-lead">Recarga créditos con hasta 20% de descuento y envía regalos en un toque sin pagar cada vez.</p>
         <div class="packages-grid" id="packages-grid"></div>
       </div>
 
@@ -627,124 +659,167 @@
       </div>
     </section>
 
-    <!-- VIEW 4: ACCOUNT, THEME CUSTOMIZER, AI PAYMENT VERIFIER & SECURITY SENTINEL ADMIN -->
+    <!-- VIEW 4: MODERN iOS ACCOUNT CENTER (Clean, Grouped, Zero Clutter) -->
     <section id="view-profile" class="view-section" aria-labelledby="profile-title" hidden>
-      <div class="section-header">
-        <div>
-          <p class="section-eyebrow">Cuenta protegida · Lati2</p>
-          <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
-        </div>
-        <button type="button" class="btn-glass-outline btn-sm" id="btn-logout" hidden>Cerrar sesión</button>
+      <div class="acct-top-bar">
+        <h2 class="section-title" id="profile-title">Mi Cuenta</h2>
+        <span class="acct-shield-pill">
+          <span class="svg-ico" data-ico="shield"></span>
+          <span>Protegida</span>
+        </span>
       </div>
 
-      <!-- PERSONALIZADOR DE COLORES (Femenino / Masculino / Personalizado) -->
-      <div class="glass-card theme-customizer-card">
-        <div class="card-head-row">
-          <h3>Apariencia y Colores</h3>
-          <span class="glass-tag" id="active-theme-badge">Femenino</span>
+      <!-- Guest Card (shown when not signed in) -->
+      <div class="acct-card acct-guest-card" id="profile-guest-card">
+        <div class="acct-guest-icon">
+          <img src="/assets/brand/app-icon.jpg" alt="Lati2" width="52" height="52">
         </div>
-        <p class="muted-copy" style="margin-bottom:10px;">Elige el estilo visual de tu app en cualquier momento.</p>
-        <div class="theme-swatches-grid" id="theme-swatches-grid" role="radiogroup" aria-label="Paleta de colores">
-          <button type="button" class="theme-swatch-btn is-active" data-set-theme="femenino" data-theme-gender="mujer">
-            <span class="swatch-orb orb-femenino"></span>
-            <strong>Femenino</strong>
-            <small>Rosa Aurora</small>
-          </button>
-          <button type="button" class="theme-swatch-btn" data-set-theme="masculino" data-theme-gender="hombre">
-            <span class="swatch-orb orb-masculino"></span>
-            <strong>Masculino</strong>
-            <small>Azul Zafiro</small>
-          </button>
-          <button type="button" class="theme-swatch-btn" data-set-theme="lavanda">
-            <span class="swatch-orb orb-lavanda"></span>
-            <strong>Lavanda</strong>
-            <small>Violeta Seda</small>
-          </button>
-          <button type="button" class="theme-swatch-btn" data-set-theme="esmeralda">
-            <span class="swatch-orb orb-esmeralda"></span>
-            <strong>Esmeralda</strong>
-            <small>Menta Aura</small>
-          </button>
+        <h3>Tu cuenta Lati2 gratis</h3>
+        <p class="muted-copy">Recibe tu 1er regalo gratis al confirmar, guarda tus obsequios en inventario y controla quién ve tus remitentes.</p>
+        <div class="acct-guest-actions">
+          <button type="button" class="sp-btn-primary is-accent" id="btn-profile-register">Crear cuenta gratis</button>
+          <button type="button" class="sp-btn-secondary" id="btn-profile-login">Iniciar sesión</button>
         </div>
       </div>
 
-      <!-- INSTALAR APP EN ANDROID / IPHONE (PWA) -->
-      <div class="glass-card install-app-card" id="install-app-card">
-        <div class="install-app-row">
-          <img src="/assets/brand/app-icon.jpg" alt="Ícono Lati2" class="app-icon-sm" width="38" height="38">
-          <div style="flex:1;min-width:0;">
-            <strong style="display:block;font-size:13.5px;">Instalar App Lati2</strong>
-            <span class="muted-copy" id="install-app-hint">Acceso directo en Android e iPhone</span>
+      <!-- Authenticated Account Hub -->
+      <div class="acct-authed-stack" id="profile-authed-grid" hidden>
+        <!-- Hero Identity + Balance Summary Card -->
+        <article class="acct-card acct-hero-card">
+          <div class="acct-hero-row">
+            <div class="acct-avatar-wrap">
+              <img src="/assets/demo/camila.jpg" alt="Tu foto" class="acct-avatar-img" id="acct-hero-avatar">
+              <button type="button" class="acct-avatar-cam" id="btn-upload-avatar-profile" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
+                <span class="svg-ico" data-ico="camera"></span>
+              </button>
+            </div>
+            <div class="acct-hero-info">
+              <strong id="acct-hero-name">Tu Perfil</strong>
+              <span id="acct-hero-sub">@alias · Ciudad</span>
+            </div>
+            <button type="button" class="acct-view-btn" id="btn-view-my-heart">Ver perfil</button>
           </div>
-          <button type="button" class="btn-rose btn-xs" id="btn-install-pwa">Instalar</button>
-        </div>
-      </div>
 
-      <div class="glass-card" id="profile-guest-card">
-        <h3>Activa tu corazón gratis</h3>
-        <p class="muted-copy">Solo tú verás quién te envía regalos, tus pagos nunca se guardan y recibes tu 1er regalo gratis al confirmar.</p>
-        <div class="btn-row" style="margin-top:12px;">
-          <button type="button" class="btn-rose btn-sm" id="btn-profile-register">Crear cuenta gratis</button>
-          <button type="button" class="btn-glass-outline btn-sm" id="btn-profile-login">Iniciar sesión</button>
-        </div>
-      </div>
+          <div class="acct-wallet-strip">
+            <div class="acct-w-metric">
+              <strong id="profile-credits-val">0</strong>
+              <span>Créditos</span>
+            </div>
+            <div class="acct-w-metric">
+              <strong id="acct-inv-count">0</strong>
+              <span>Inventario</span>
+            </div>
+            <div class="acct-w-metric">
+              <strong id="acct-gifts-rec">0</strong>
+              <span>Recibidos</span>
+            </div>
+            <button type="button" class="acct-recharge-btn" id="btn-profile-buy-pack">Recargar</button>
+          </div>
+        </article>
 
-      <div class="profile-authed-grid" id="profile-authed-grid" hidden>
-        <div class="glass-card">
-          <h3>Editar perfil y alias</h3>
-          <form id="form-edit-profile" class="dialog-form" novalidate>
-            <div class="field">
-              <label for="edit-name">Nombre o apodo</label>
+        <!-- Compact 1-Row Color Theme Selector -->
+        <article class="acct-card acct-theme-card">
+          <div class="acct-card-head">
+            <span>Color de la app</span>
+            <strong id="active-theme-badge">Femenino</strong>
+          </div>
+          <div class="acct-theme-pills" id="theme-swatches-grid" role="radiogroup" aria-label="Paleta de colores">
+            <button type="button" class="acct-theme-pill is-active" data-set-theme="femenino" data-theme-gender="mujer">
+              <span class="swatch-orb orb-femenino"></span>
+              <span>Rosa</span>
+            </button>
+            <button type="button" class="acct-theme-pill" data-set-theme="masculino" data-theme-gender="hombre">
+              <span class="swatch-orb orb-masculino"></span>
+              <span>Azul</span>
+            </button>
+            <button type="button" class="acct-theme-pill" data-set-theme="lavanda">
+              <span class="swatch-orb orb-lavanda"></span>
+              <span>Lavanda</span>
+            </button>
+            <button type="button" class="acct-theme-pill" data-set-theme="esmeralda">
+              <span class="swatch-orb orb-esmeralda"></span>
+              <span>Menta</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Clean Grouped Edit Profile & Gallery Card -->
+        <article class="acct-card acct-edit-card">
+          <div class="acct-card-head">
+            <span>Información del perfil</span>
+            <button type="button" class="link-btn" id="btn-upload-gallery-profile">+ Subir foto</button>
+          </div>
+
+          <div class="acct-gallery-row" id="profile-manage-gallery"></div>
+
+          <form id="form-edit-profile" class="acct-clean-form" novalidate>
+            <div class="acct-field">
+              <label for="edit-name">Nombre público</label>
               <input type="text" id="edit-name" name="displayName" autocomplete="name" required minlength="2">
             </div>
-            <div class="field-row">
-              <div class="field">
-                <label for="edit-alias">Alias (sin @)</label>
+            <div class="acct-field-2col">
+              <div class="acct-field">
+                <label for="edit-alias">Alias</label>
                 <input type="text" id="edit-alias" name="alias" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required minlength="3" maxlength="24">
               </div>
-              <div class="field">
+              <div class="acct-field">
                 <label for="edit-city">Ciudad</label>
                 <input type="text" id="edit-city" name="city" autocomplete="address-level2" required>
               </div>
             </div>
-            <div class="field">
-              <label for="edit-gender">Perfil</label>
+            <div class="acct-field">
+              <label for="edit-gender">Estilo</label>
               <select id="edit-gender" name="gender">
-                <option value="mujer">Mujer (Femenino)</option>
-                <option value="hombre">Hombre (Masculino)</option>
+                <option value="mujer">Mujer · Rosa</option>
+                <option value="hombre">Hombre · Azul</option>
               </select>
             </div>
-            <div class="field">
-              <label for="edit-bio">Descripción</label>
-              <textarea id="edit-bio" name="bio" rows="2" maxlength="220"></textarea>
+            <div class="acct-field">
+              <label for="edit-bio">Biografía</label>
+              <textarea id="edit-bio" name="bio" rows="2" maxlength="220" placeholder="Cuéntale al mundo sobre ti..."></textarea>
             </div>
-            <button type="submit" class="btn-rose">Guardar cambios</button>
+            <button type="submit" class="sp-btn-primary is-accent acct-save-btn">Guardar cambios</button>
           </form>
-        </div>
+        </article>
 
-        <div class="glass-card">
-          <h3>Fotos (máx. 4) y Saldo</h3>
-          <div class="wallet-card">
-            <div>
-              <span class="muted-copy">Saldo disponible</span>
-              <strong id="profile-credits-val">0 obsequios</strong>
+        <!-- Clean iOS Settings Action Group -->
+        <article class="acct-card acct-list-card">
+          <div class="acct-list-row" id="install-app-card">
+            <div class="acct-row-ico"><img src="/assets/brand/app-icon.jpg" alt="" width="28" height="28"></div>
+            <div class="acct-row-text">
+              <strong>Instalar App Lati2</strong>
+              <span id="install-app-hint">Acceso directo en iPhone y Android</span>
             </div>
-            <button type="button" class="btn-rose btn-sm" id="btn-profile-buy-pack">Recargar</button>
+            <button type="button" class="acct-row-pill" id="btn-install-pwa">Instalar</button>
           </div>
-          <div class="btn-row" style="margin-top:10px;">
-            <button type="button" class="btn-glass-outline btn-sm" id="btn-upload-avatar-profile">Foto de perfil</button>
-            <button type="button" class="btn-rose btn-sm" id="btn-upload-gallery-profile">+ Foto galería</button>
-          </div>
-          <div class="gallery-grid compact" id="profile-manage-gallery" style="margin-top:10px;"></div>
-          <div class="btn-row" style="margin-top:10px;">
-            <button type="button" class="btn-glass-outline btn-sm" id="btn-view-my-heart">Ver mi corazón</button>
-            <button type="button" class="btn-glass-outline btn-sm" id="btn-open-outbox-profile">Buzón</button>
-          </div>
-        </div>
+
+          <button type="button" class="acct-list-row is-btn" id="btn-open-outbox-profile">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="bell"></span></div>
+            <div class="acct-row-text">
+              <strong>Notificaciones y recibos</strong>
+              <span>Alertas en vivo y comprobantes</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+
+          <button type="button" class="acct-list-row is-btn is-danger" id="btn-logout" hidden>
+            <div class="acct-row-ico is-danger"><span class="svg-ico" data-ico="user"></span></div>
+            <div class="acct-row-text">
+              <strong>Cerrar sesión</strong>
+              <span>Salir de tu cuenta en este dispositivo</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
+        </article>
       </div>
 
-      <!-- ADMIN PANEL -->
-      <div class="admin-panel" id="admin-panel" hidden>
+      <!-- ADMIN PANEL (Neatly Collapsible so Mi Cuenta stays ultra-clean) -->
+      <details class="acct-admin-disclosure" id="admin-panel" hidden>
+        <summary class="acct-admin-summary">
+          <span>Panel de Administración · BCV, Agente IA, Seguridad y Drive</span>
+          <span class="acct-chevron">›</span>
+        </summary>
+        <div class="admin-panel-inner">
         <div class="admin-head">
           <div>
             <p class="section-eyebrow">Administración Lati2 · Titular: Marlon Julio Pérez Gómez</p>
@@ -857,7 +932,8 @@
             </form>
           </div>
         </div>
-      </div>
+        </div>
+      </details>
     </section>
 
     <footer class="site-footer">
@@ -1007,6 +1083,22 @@
 
     <div class="checkout-summary-card" id="checkout-summary-card"></div>
 
+    <!-- Inline Top Gift Switcher (Choose from all 100 gifts without closing Checkout) -->
+    <div class="chk-gift-picker" id="chk-gift-picker" hidden>
+      <div class="chk-picker-top">
+        <input type="search" id="chk-picker-search" placeholder="Buscar entre 100 obsequios..." autocomplete="off">
+        <button type="button" class="link-btn" id="btn-close-chk-picker">Listo</button>
+      </div>
+      <div class="chk-picker-ranges" id="chk-picker-ranges">
+        <button type="button" class="pr-pill is-active" data-chk-range="all">Todos</button>
+        <button type="button" class="pr-pill" data-chk-range="0.20-0.50">$0,20–$0,50</button>
+        <button type="button" class="pr-pill" data-chk-range="0.60-1.00">$0,60–$1</button>
+        <button type="button" class="pr-pill" data-chk-range="1.20-2.50">$1,20–$2,50</button>
+        <button type="button" class="pr-pill is-vip" data-chk-range="3.00-5.00">VIP $3–$5</button>
+      </div>
+      <div class="chk-picker-grid" id="chk-picker-grid"></div>
+    </div>
+
     <div class="free-gift-callout" id="checkout-free-callout" hidden>
       <div>
         <strong>Tienes 1 regalo gratis</strong>
@@ -1025,6 +1117,37 @@
 
     <form id="form-checkout" class="dialog-form chk-clean-form" autocomplete="off" novalidate>
       <div id="checkout-gift-fields">
+        <!-- Non-Limiting Top Quantity & Free USD Amount Bar -->
+        <div class="chk-flex-card" id="chk-flex-amount-box">
+          <div class="chk-flex-2col">
+            <div class="field">
+              <label for="chk-qty">Cantidad (libre)</label>
+              <div class="chk-stepper">
+                <button type="button" class="chk-step-btn" id="btn-qty-minus" aria-label="Restar 1">−</button>
+                <input type="number" id="chk-qty" name="quantity" min="1" max="5000" step="1" value="1" inputmode="numeric">
+                <button type="button" class="chk-step-btn" id="btn-qty-plus" aria-label="Sumar 1">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="chk-custom-usd">Monto libre ($ USD)</label>
+              <div class="chk-usd-input-wrap">
+                <span class="chk-usd-prefix">$</span>
+                <input type="number" id="chk-custom-usd" min="0.20" max="50000" step="0.05" inputmode="decimal" placeholder="0.20">
+              </div>
+            </div>
+          </div>
+          <div class="chk-quick-chips" aria-label="Montos rápidos">
+            <button type="button" class="chk-chip" data-chk-preset-usd="1">$1</button>
+            <button type="button" class="chk-chip" data-chk-preset-usd="2">$2</button>
+            <button type="button" class="chk-chip" data-chk-preset-usd="5">$5</button>
+            <button type="button" class="chk-chip" data-chk-preset-usd="10">$10</button>
+            <button type="button" class="chk-chip" data-chk-preset-usd="20">$20</button>
+            <button type="button" class="chk-chip" data-chk-preset-qty="10">×10</button>
+            <button type="button" class="chk-chip" data-chk-preset-qty="50">×50</button>
+            <button type="button" class="chk-chip" data-chk-preset-qty="200">×200</button>
+          </div>
+        </div>
+
         <!-- Clear 3-Option Destination Selector -->
         <div class="field">
           <label>¿Qué deseas hacer con este obsequio?</label>
@@ -1044,21 +1167,9 @@
           </div>
         </div>
 
-        <div class="field-row">
-          <div class="field" id="chk-recipient-field">
-            <label for="chk-recipient">Para (@alias)</label>
-            <input type="text" id="chk-recipient" name="recipientAlias" spellcheck="false" required>
-          </div>
-          <div class="field">
-            <label for="chk-qty">Cantidad</label>
-            <select id="chk-qty" name="quantity">
-              <option value="1">1 unidad</option>
-              <option value="3">3 unidades</option>
-              <option value="5">5 unidades</option>
-              <option value="10">10 unidades</option>
-              <option value="25">25 unidades</option>
-            </select>
-          </div>
+        <div class="field" id="chk-recipient-field">
+          <label for="chk-recipient">Para (@alias)</label>
+          <input type="text" id="chk-recipient" name="recipientAlias" spellcheck="false" required>
         </div>
 
         <div id="chk-message-row">
@@ -1218,6 +1329,25 @@
       <input type="text" id="pv-comment-input" maxlength="240" placeholder="Escribe un comentario..." autocomplete="off" required>
       <button type="submit" class="btn-rose btn-xs" id="pv-comment-submit">Publicar</button>
     </form>
+  </dialog>
+
+  <!-- DIALOG 4B: SEARCHABLE FOLLOWERS LIST MODAL (Instagram-Style) -->
+  <dialog id="dialog-followers" class="modal-dialog modal-wide followers-dialog" closedby="any" aria-labelledby="followers-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="followers-dialog-title">Seguidores</h1>
+        <p class="auth-subtitle" id="followers-dialog-sub">@alias · 0 seguidores</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-followers" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="followers-search-bar">
+      <span class="svg-ico" data-ico="spark"></span>
+      <label for="followers-search-input" class="visually-hidden">Buscar seguidores</label>
+      <input type="search" id="followers-search-input" placeholder="Buscar por nombre, @alias o ciudad..." autocomplete="off">
+    </div>
+
+    <div class="followers-list" id="followers-list"></div>
   </dialog>
 
   <!-- DIALOG 5: NOTIFICATIONS CENTER (Phone Push Alerts + App Badge + Pseudo-Email Receipts) -->

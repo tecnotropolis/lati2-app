@@ -617,9 +617,45 @@ function syncGiftCatalogPrices() {
   }
 }
 
+function seedInitialFollows() {
+  const existing = db.prepare('SELECT COUNT(*) AS c FROM follows').get().c;
+  if (existing > 0) return;
+  const users = db.prepare('SELECT id, alias FROM users').all();
+  const byAlias = new Map(users.map((u) => [u.alias, u.id]));
+  const pairs = [
+    ['valen_ccs', 'sofia_bqto'],
+    ['mateo_vlc', 'sofia_bqto'],
+    ['camila_maracaibo', 'sofia_bqto'],
+    ['diego_merida', 'sofia_bqto'],
+    ['andrea_margarita', 'sofia_bqto'],
+    ['admin_latido', 'sofia_bqto'],
+    ['sofia_bqto', 'valen_ccs'],
+    ['mateo_vlc', 'valen_ccs'],
+    ['camila_maracaibo', 'valen_ccs'],
+    ['diego_merida', 'valen_ccs'],
+    ['andrea_margarita', 'valen_ccs'],
+    ['valen_ccs', 'admin_latido'],
+    ['sofia_bqto', 'admin_latido'],
+    ['mateo_vlc', 'admin_latido'],
+    ['camila_maracaibo', 'admin_latido'],
+    ['andrea_margarita', 'admin_latido'],
+    ['diego_merida', 'admin_latido'],
+    ['valen_ccs', 'mateo_vlc'],
+    ['sofia_bqto', 'mateo_vlc'],
+    ['valen_ccs', 'camila_maracaibo'],
+  ];
+  const ins = db.prepare('INSERT OR IGNORE INTO follows (follower_id, following_id) VALUES (?, ?)');
+  for (const [followerAlias, followingAlias] of pairs) {
+    const fId = byAlias.get(followerAlias);
+    const tId = byAlias.get(followingAlias);
+    if (fId && tId && fId !== tId) ins.run(fId, tId);
+  }
+}
+
 seedDatabase();
 migrateDemoGlobalTopLatidos();
 syncGiftCatalogPrices();
+seedInitialFollows();
 
 module.exports = {
   db,
