@@ -5303,7 +5303,15 @@ dialog.modal-dialog {
   color: var(--ink-subtle);
 }
 .legal-tabs {
+  grid-template-columns: repeat(3, 1fr);
   margin-bottom: 12px;
+}
+.ig-story-ring img {
+  width: 52px;
+  height: 52px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
 }
 .legal-scroll-body {
   max-height: min(56vh, 420px);
