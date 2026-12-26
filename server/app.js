@@ -1421,9 +1421,33 @@ app.get('/api/stripe/verify-session', async (req, res) => {
   }
 });
 
+// ---------- DOWNLOAD PAGE QR CODE & CLEAN /descargar ROUTE ----------
+app.get('/api/qr-download', async (req, res) => {
+  try {
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+    const host = req.get('host');
+    const url = `${proto}://${host}/descargar`;
+    const png = await QRCode.toBuffer(url, {
+      type: 'png',
+      width: 240,
+      margin: 1,
+      color: { dark: '#1C1926', light: '#FFFFFF' },
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(png);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
+
 // Static assets & Shareable /u/:alias OpenGraph route
 const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
 app.use(express.static(PUBLIC_DIR));
+
+app.get('/descargar', (_req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'descargar.html'));
+});
 
 app.get('/u/:alias', (req, res) => {
   const alias = normalizeAlias(req.params.alias);
