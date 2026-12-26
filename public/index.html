@@ -192,6 +192,9 @@
             <button type="button" class="lp-btn-secondary" id="btn-dl-install">
               Instalar app en mi teléfono
             </button>
+            <button type="button" class="lp-btn-text-login" id="lp-btn-login">
+              ¿Ya tienes cuenta? <strong>Iniciar sesión</strong>
+            </button>
           </div>
 
           <div class="lp-trust-row">
@@ -1058,18 +1061,78 @@
 
     <form id="form-login" class="dialog-form" hidden novalidate>
       <div class="field">
-        <label for="login-identifier">Correo, alias o teléfono</label>
-        <input type="text" id="login-identifier" name="identifier" placeholder="@alias o correo" autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="next" required>
+        <label for="login-identifier">Correo, @alias o teléfono</label>
+        <input type="text" id="login-identifier" name="identifier" placeholder="@alias, correo o 0414..." autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" enterkeyhint="next" required>
       </div>
       <div class="field">
         <label for="login-password">Contraseña</label>
-        <input type="password" id="login-password" name="password" placeholder="Tu contraseña" autocomplete="current-password" enterkeyhint="done" required>
+        <div class="pw-input-wrap">
+          <input type="password" id="login-password" name="password" placeholder="Tu contraseña" autocomplete="current-password" enterkeyhint="done" required>
+          <button type="button" class="pw-eye-btn" data-toggle-pw="login-password" aria-label="Mostrar u ocultar contraseña">Ver</button>
+        </div>
+      </div>
+      <div class="auth-recovery-row">
+        <button type="button" class="link-btn" id="btn-open-recovery">¿Olvidaste tu contraseña? Recuperar por correo o SMS</button>
       </div>
       <p class="form-feedback" id="login-feedback" role="alert"></p>
-      <button type="submit" class="btn-rose btn-full">Entrar a mi cuenta</button>
+      <button type="submit" class="btn-rose btn-full" id="btn-login-submit">Entrar a mi cuenta</button>
       <div class="demo-login-helper">
         <span>¿Probar Panel Admin (BCV, Agente IA, Seguridad y Drive)?</span>
         <button type="button" class="link-btn" id="btn-demo-admin-login">Entrar como Admin Demo</button>
+      </div>
+    </form>
+
+    <!-- RECOVERY STEP 1: CHOOSE EMAIL OR SMS CODE -->
+    <form id="form-recovery-request" class="dialog-form" hidden novalidate>
+      <div class="field">
+        <label for="rec-identifier">Tu correo, @alias o número de teléfono</label>
+        <input type="text" id="rec-identifier" name="identifier" placeholder="Ej. @tu_alias, tu@correo.com o 0414..." autocomplete="username" spellcheck="false" autocorrect="off" autocapitalize="off" required>
+      </div>
+
+      <div class="field">
+        <label>¿Dónde quieres recibir tu código de 6 dígitos?</label>
+        <input type="hidden" id="rec-channel" name="channel" value="email">
+        <div class="rec-channel-grid" role="radiogroup" aria-label="Método de recuperación">
+          <button type="button" class="rec-channel-card is-active" data-rec-channel="email" aria-pressed="true">
+            <strong>Correo electrónico</strong>
+            <span>Código a tu email registrado</span>
+          </button>
+          <button type="button" class="rec-channel-card" data-rec-channel="sms" aria-pressed="false">
+            <strong>Mensaje de texto (SMS)</strong>
+            <span>Código a tu número móvil</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="form-feedback" id="rec-req-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full" id="btn-rec-send-code">Enviar código de recuperación</button>
+      <div class="rec-back-row">
+        <button type="button" class="link-btn" data-auth-back-login="1">← Volver a Iniciar sesión</button>
+      </div>
+    </form>
+
+    <!-- RECOVERY STEP 2: VERIFY 6-DIGIT CODE & SET NEW PASSWORD / ENTER PROFILE -->
+    <form id="form-recovery-verify" class="dialog-form" hidden novalidate>
+      <div class="confirm-notice" id="rec-verify-notice"></div>
+
+      <div class="field">
+        <label for="rec-code">Código de recuperación (6 dígitos)</label>
+        <input type="text" id="rec-code" name="code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+      </div>
+
+      <div class="field">
+        <label for="rec-new-password">Nueva contraseña (mín. 6 caracteres)</label>
+        <div class="pw-input-wrap">
+          <input type="password" id="rec-new-password" name="newPassword" placeholder="Crea una contraseña nueva" autocomplete="new-password" minlength="6" required>
+          <button type="button" class="pw-eye-btn" data-toggle-pw="rec-new-password" aria-label="Mostrar u ocultar contraseña">Ver</button>
+        </div>
+      </div>
+
+      <p class="form-feedback" id="rec-ver-feedback" role="alert"></p>
+      <button type="submit" class="btn-rose btn-full" id="btn-rec-confirm">Verificar código y entrar a mi perfil</button>
+      <div class="rec-back-row">
+        <button type="button" class="link-btn" id="btn-rec-resend">Reenviar código</button>
+        <button type="button" class="link-btn" data-auth-back-login="1">← Volver</button>
       </div>
     </form>
   </dialog>

@@ -106,7 +106,89 @@ function normalizeAlias(raw) {
     .replace(/[^a-z0-9._-]/g, '');
 }
 
-function createSession(res, userId) {
+function normalizePhoneDigits(raw) {
+  return String(raw || '').replace(/\D/g, '');
+}
+
+function findUserByIdentifier(rawIdentifier) {
+  const raw = String(rawIdentifier || '').trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  const cleanAlias = normalizeAlias(raw);
+  const digits = normalizePhoneDigits(raw);
+
+  // 1. Direct email, alias, or exact phone match
+  let user = db
+    .prepare('SELECT * FROM users WHERE lower(email) = ? OR lower(alias) = ? OR phone = ?')
+    .get(lower, cleanAlias, raw);
+  if (user) return user;
+
+  // 2. Smart Venezuelan / international phone matching (e.g. 04142513869 == +584142513869 == 0414-251-3869)
+  if (digits.length >= 8) {
+    const tail10 = digits.slice(-10);
+    const candidates = db.prepare("SELECT * FROM users WHERE phone IS NOT NULL AND phone != ''").all();
+    user = candidates.find((u) => {
+      const uDigits = normalizePhoneDigits(u.phone);
+      return uDigits === digits || (uDigits.length >= 10 && tail10.length === 10 && uDigits.slice(-10) === tail10);
+    });
+    if (user) return user;
+  }
+
+  return null;
+}
+
+function maskEmail(email) {
+  const [local = '', domain = ''] = String(email || '').split('@');
+  if (!domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}${'•'.repeat(Math.max(3, local.length - visible.length))}@${domain}`;
+}
+
+function maskPhone(phone) {
+  const d = normalizePhoneDigits(phone);
+  if (d.length < 4) return '••••';
+  return `${d.length > 10 ? '+' + d.slice(0, 2) + ' ' : ''}•••• ••${d.slice(-4)}`;
+}
+
+async function sendRecoverySms({ toPhone, code, brandName, alias }) {
+  const sid = process.env.TWILIO_ACCOUNT_SID || '';
+  const authToken = process.env.TWILIO_AUTH_TOKEN || '';
+  const fromNum = process.env.TWILIO_FROM_NUMBER || '';
+  const bodyText = `${brandName}: Tu código de recuperación para @${alias} es ${code}. Expira en 15 minutos. No lo compartas con nadie.`;
+
+  if (sid && authToken && fromNum) {
+    try {
+      const formattedTo = toPhone.startsWith('+') ? toPhone : `+58${normalizePhoneDigits(toPhone).replace(/^0/, '')}`;
+      const form = new URLSearchParams({ To: formattedTo, From: fromNum, Body: bodyText });
+      const resp = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${sid}:${authToken}`).toString('base64')}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form.toString(),
+      });
+      if (resp.ok) return { provider: 'twilio-live', sent: true };
+    } catch { /* fall back cleanly to sandbox log */ }
+  }
+
+  // Record SMS dispatch in official notifications log for immediate visibility
+  db.prepare(
+    `INSERT INTO emails_log (from_address, to_address, subject, html_body, text_body, provider, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    'Lati2 SMS <sms@lati2.app>',
+    toPhone,
+    `[SMS] Código de recuperación ${brandName}`,
+    `<p>${bodyText}</p>`,
+    bodyText,
+    'sms-sandbox',
+    'delivered-sandbox'
+  );
+  return { provider: 'sms-sandbox', sent: true };
+}
+
+function createSession(res, userId, req = null) {
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000)
     .toISOString()
@@ -117,9 +199,13 @@ function createSession(res, userId) {
     userId,
     expiresAt
   );
+  const isHttps = Boolean(
+    req && (req.secure || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https')
+  );
   res.cookie('latido_session', token, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: isHttps,
     maxAge: 30 * 24 * 3600 * 1000,
   });
   return token;
@@ -542,7 +628,7 @@ app.post('/api/auth/register', async (req, res) => {
       .run(alias, displayName, email, phone, city, passHash, gender, themePalette, code);
 
     const userId = Number(result.lastInsertRowid);
-    createSession(res, userId);
+    const sessionToken = createSession(res, userId, req);
 
     const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     const brandName = getAllSettings().brandName;
@@ -571,6 +657,7 @@ app.post('/api/auth/register', async (req, res) => {
 
     res.status(201).json({
       user: newUser,
+      sessionToken,
       requiresConfirmation: true,
       demoVerificationCode: mailResult.provider.includes('sandbox') ? code : undefined,
       sentFrom: mailResult.from,
@@ -608,22 +695,27 @@ app.post('/api/auth/confirm', requireAuth, async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
-  const identifier = String(req.body.identifier || '').trim().toLowerCase();
+  const identifier = String(req.body.identifier || '').trim();
   const password = String(req.body.password || '');
-  const cleanAlias = normalizeAlias(identifier);
   const ip = getClientIp(req);
 
-  const user = db
-    .prepare('SELECT * FROM users WHERE lower(email) = ? OR alias = ? OR phone = ?')
-    .get(identifier, cleanAlias, identifier);
+  if (!identifier || !password) {
+    return res.status(400).json({ error: 'Ingresa tu correo, @alias o teléfono y tu contraseña.' });
+  }
+
+  const user = findUserByIdentifier(identifier);
 
   if (user && user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
     return res.status(423).json({
-      error: 'Cuenta bloqueada temporalmente (15 min) por múltiples intentos fallidos de acceso.',
+      error: 'Cuenta bloqueada temporalmente por varios intentos. Usa "¿Olvidaste tu contraseña?" para recuperarla al instante.',
     });
   }
 
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  const passwordValid = Boolean(
+    user && (verifyPassword(password, user.password_hash) || (password.trim() !== password && verifyPassword(password.trim(), user.password_hash)))
+  );
+
+  if (!user || !passwordValid) {
     if (user) {
       const fails = Number(user.failed_logins || 0) + 1;
       if (fails >= 5) {
@@ -642,16 +734,168 @@ app.post('/api/auth/login', async (req, res) => {
         db.prepare('UPDATE users SET failed_logins = ? WHERE id = ?').run(fails, user.id);
       }
     }
-    return res.status(401).json({ error: 'Credenciales incorrectas. Verifica tu correo/alias y contraseña.' });
+    return res.status(401).json({
+      error: !user
+        ? 'No encontramos una cuenta con ese correo, @alias o teléfono.'
+        : 'Contraseña incorrecta. Verifica o toca "¿Olvidaste tu contraseña?" abajo para recuperarla por correo o SMS.',
+    });
   }
 
   db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').run(user.id);
-  createSession(res, user.id);
-  res.json({ user: sanitizeUser(user, { includePrivate: true }) });
+  const sessionToken = createSession(res, user.id, req);
+  res.json({ user: sanitizeUser(user, { includePrivate: true }), sessionToken });
+});
+
+// ---------- ACCOUNT RECOVERY VIA 6-DIGIT CODE (EMAIL OR SMS) ----------
+app.post('/api/auth/recovery/request', async (req, res) => {
+  try {
+    const identifier = String(req.body.identifier || '').trim();
+    const channel = req.body.channel === 'sms' ? 'sms' : 'email';
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Ingresa tu correo, @alias o número de teléfono.' });
+    }
+
+    const user = findUserByIdentifier(identifier);
+    if (!user) {
+      return res.status(404).json({ error: 'No encontramos un perfil con ese correo, @alias o número de teléfono.' });
+    }
+
+    if (channel === 'sms' && (!user.phone || normalizePhoneDigits(user.phone).length < 8)) {
+      return res.status(400).json({ error: 'Esta cuenta no tiene un teléfono registrado. Elige recuperación por correo electrónico.' });
+    }
+    if (channel === 'email' && !user.email) {
+      return res.status(400).json({ error: 'Esta cuenta no tiene un correo registrado. Elige recuperación por SMS.' });
+    }
+
+    const code = generateVerificationCode();
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 19);
+    const brandName = getAllSettings().brandName;
+
+    // Invalidate previous active codes for this user
+    db.prepare("UPDATE password_recovery_codes SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL").run(user.id);
+    const destination = channel === 'sms' ? user.phone : user.email;
+    db.prepare(
+      `INSERT INTO password_recovery_codes (user_id, channel, destination, code_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(user.id, channel, destination, codeHash, expiresAt);
+
+    let deliveryProvider = 'sandbox';
+    if (channel === 'sms') {
+      const smsRes = await sendRecoverySms({ toPhone: user.phone, code, brandName, alias: user.alias });
+      deliveryProvider = smsRes.provider;
+    } else {
+      const mailRes = await sendPseudoEmail({
+        to: user.email,
+        subject: `🔐 Código de recuperación de tu perfil @${user.alias} en ${brandName}`,
+        preheader: `Tu código de recuperación es ${code}`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">Recuperación de tu cuenta ${brandName}</h2>
+          <p>Hola <strong>${user.display_name}</strong> (@${user.alias}), recibimos una solicitud para recuperar el acceso a tu perfil.</p>
+          <p>Ingresa este código de 6 dígitos (válido por 15 minutos):</p>
+          <div style="margin:20px 0;padding:16px;text-align:center;background:#FDF8F6;border:1px dashed #E11D48;border-radius:12px;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#9E1432;">
+            ${code}
+          </div>
+          <p style="font-size:12px;color:#66585D;">Si no solicitaste este código, ignora este mensaje.</p>
+        `,
+        textBody: `Hola @${user.alias}, tu código de recuperación en ${brandName} es: ${code} (válido por 15 minutos).`,
+      });
+      deliveryProvider = mailRes.provider;
+    }
+
+    const isSandbox = String(deliveryProvider || '').includes('sandbox');
+    res.json({
+      ok: true,
+      channel,
+      alias: user.alias,
+      maskedTarget: channel === 'sms' ? maskPhone(user.phone) : maskEmail(user.email),
+      provider: deliveryProvider,
+      demoCode: isSandbox ? code : undefined,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo generar el código de recuperación.' });
+  }
+});
+
+app.post('/api/auth/recovery/reset', async (req, res) => {
+  try {
+    const identifier = String(req.body.identifier || '').trim();
+    const code = String(req.body.code || '').replace(/\D/g, '').trim();
+    const newPassword = String(req.body.newPassword || '');
+    const keepPassword = Boolean(req.body.keepPassword);
+
+    if (!identifier || code.length !== 6) {
+      return res.status(400).json({ error: 'Ingresa el código de 6 dígitos que recibiste.' });
+    }
+    if (!keepPassword && newPassword.length < 6) {
+      return res.status(400).json({ error: 'Crea una nueva contraseña de al menos 6 caracteres.' });
+    }
+
+    const user = findUserByIdentifier(identifier);
+    if (!user) {
+      return res.status(404).json({ error: 'Perfil no encontrado.' });
+    }
+
+    const latest = db
+      .prepare(
+        `SELECT * FROM password_recovery_codes
+         WHERE user_id = ? AND used_at IS NULL AND expires_at > datetime('now')
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(user.id);
+
+    if (!latest) {
+      return res.status(400).json({ error: 'El código expiró o ya fue usado. Solicita un código nuevo.' });
+    }
+
+    const suppliedHash = crypto.createHash('sha256').update(code).digest('hex');
+    const validBuf =
+      suppliedHash.length === latest.code_hash.length &&
+      crypto.timingSafeEqual(Buffer.from(suppliedHash), Buffer.from(latest.code_hash));
+
+    if (!validBuf) {
+      return res.status(400).json({ error: 'Código incorrecto. Revisa los 6 dígitos e intenta de nuevo.' });
+    }
+
+    db.prepare("UPDATE password_recovery_codes SET used_at = datetime('now') WHERE id = ?").run(latest.id);
+
+    if (!keepPassword) {
+      const nextHash = hashPassword(newPassword);
+      db.prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = NULL, verified = 1 WHERE id = ?').run(
+        nextHash,
+        user.id
+      );
+    } else {
+      db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL, verified = 1 WHERE id = ?').run(user.id);
+    }
+
+    const refreshed = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+    const sessionToken = createSession(res, refreshed.id, req);
+
+    await sendPseudoEmail({
+      to: refreshed.email,
+      subject: `✅ Acceso recuperado en ${getAllSettings().brandName} (@${refreshed.alias})`,
+      preheader: 'Tu cuenta fue desbloqueada y el acceso restablecido',
+      bodyHtml: `
+        <h2 style="margin:0 0 12px;font-family:Georgia,serif;color:#9E1432;">¡Bienvenido de vuelta, @${refreshed.alias}!</h2>
+        <p>Confirmamos que el acceso a tu perfil fue recuperado mediante código verificado (${latest.channel === 'sms' ? 'SMS' : 'Correo electrónico'}).</p>
+      `,
+      textBody: `Tu acceso a @${refreshed.alias} en ${getAllSettings().brandName} fue recuperado con éxito.`,
+    });
+
+    res.json({
+      ok: true,
+      user: sanitizeUser(refreshed, { includePrivate: true }),
+      sessionToken,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo completar la recuperación.' });
+  }
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  const token = req.cookies?.latido_session;
+  const token = req.cookies?.latido_session || req.headers['x-session-token'];
   if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
   res.clearCookie('latido_session');
   res.json({ ok: true });

@@ -143,8 +143,26 @@
     setTimeout(() => el.remove(), 3600);
   }
 
+  const SESSION_TOKEN_KEY = 'lati2_session_token';
+
+  function getSavedSessionToken() {
+    try { return localStorage.getItem(SESSION_TOKEN_KEY) || ''; } catch { return ''; }
+  }
+  function saveSessionToken(token) {
+    if (!token) return;
+    try { localStorage.setItem(SESSION_TOKEN_KEY, String(token)); } catch { /* ok */ }
+  }
+  function clearSessionToken() {
+    try { localStorage.removeItem(SESSION_TOKEN_KEY); } catch { /* ok */ }
+  }
+
   async function api(url, options = {}) {
-    const res = await fetch(url, { credentials: 'same-origin', ...options });
+    const token = getSavedSessionToken();
+    const headers = new Headers(options.headers || {});
+    if (token && !headers.has('X-Session-Token')) {
+      headers.set('X-Session-Token', token);
+    }
+    const res = await fetch(url, { credentials: 'same-origin', ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     return data;
@@ -1277,26 +1295,60 @@
     }
   }
 
-  function openAuthDialog(mode = 'register', demoCode = '') {
+  let pendingRecovery = { identifier: '', channel: 'email', maskedTarget: '', alias: '', demoCode: '' };
+
+  function openAuthDialog(mode = 'register', payload = '') {
     const regForm = $('#form-register');
     const loginForm = $('#form-login');
     const confirmForm = $('#form-confirm-code');
+    const recReqForm = $('#form-recovery-request');
+    const recVerForm = $('#form-recovery-verify');
     const tabs = $('#auth-mode-tabs');
-    $('#reg-feedback').textContent = '';
-    $('#login-feedback').textContent = '';
-    $('#confirm-feedback').textContent = '';
+    ['#reg-feedback', '#login-feedback', '#confirm-feedback', '#rec-req-feedback', '#rec-ver-feedback'].forEach((s) => {
+      const el = $(s);
+      if (el) el.textContent = '';
+    });
+
+    if (regForm) regForm.hidden = true;
+    if (loginForm) loginForm.hidden = true;
+    if (confirmForm) confirmForm.hidden = true;
+    if (recReqForm) recReqForm.hidden = true;
+    if (recVerForm) recVerForm.hidden = true;
 
     if (mode === 'confirm') {
-      tabs.hidden = true; regForm.hidden = true; loginForm.hidden = true; confirmForm.hidden = false;
+      const demoCode = typeof payload === 'string' ? payload : '';
+      tabs.hidden = true;
+      if (confirmForm) confirmForm.hidden = false;
       $('#auth-dialog-title').textContent = 'Confirma tu cuenta';
       $('#confirm-notice-box').innerHTML = demoCode
-        ? `Código enviado desde <strong>${escapeHtml(state.settings?.mailFromAddress || 'notificaciones@lati2.app')}</strong>.<br><strong>Código demo:</strong> <code style="font-size:16px;">${escapeHtml(demoCode)}</code>`
-        : 'Revisa tu correo o el Buzón de Seudo-Correo arriba.';
+        ? `Código enviado desde <strong>${escapeHtml(state.settings?.mailFromAddress || 'notificaciones@lati2.app')}</strong>.<br><strong>Código de verificación:</strong> <code style="font-size:16px;">${escapeHtml(demoCode)}</code>`
+        : 'Revisa tu correo o el Buzón de Notificaciones arriba.';
       if (demoCode) $('#confirm-code-input').value = demoCode;
+    } else if (mode === 'recover-request') {
+      tabs.hidden = true;
+      if (recReqForm) recReqForm.hidden = false;
+      $('#auth-dialog-title').textContent = 'Recuperar tu perfil';
+      const loginId = $('#login-identifier')?.value?.trim();
+      const recInput = $('#rec-identifier');
+      if (recInput && !recInput.value && loginId) recInput.value = loginId;
+    } else if (mode === 'recover-verify') {
+      const info = typeof payload === 'object' && payload ? payload : pendingRecovery;
+      tabs.hidden = true;
+      if (recVerForm) recVerForm.hidden = false;
+      $('#auth-dialog-title').textContent = 'Ingresa tu código';
+      const viaLabel = info.channel === 'sms' ? 'mensaje de texto (SMS)' : 'correo electrónico';
+      const targetTxt = info.maskedTarget ? ` (${escapeHtml(info.maskedTarget)})` : '';
+      $('#rec-verify-notice').innerHTML = info.demoCode
+        ? `Código de recuperación enviado por <strong>${viaLabel}</strong>${targetTxt} para <strong>@${escapeHtml(info.alias || '')}</strong>.<br><strong>Tu código (15 min):</strong> <code style="font-size:17px;letter-spacing:0.12em;">${escapeHtml(info.demoCode)}</code>`
+        : `Enviamos un código de 6 dígitos por <strong>${viaLabel}</strong>${targetTxt} para <strong>@${escapeHtml(info.alias || '')}</strong>. Válido por 15 minutos.`;
+      const codeInput = $('#rec-code');
+      if (codeInput) codeInput.value = info.demoCode || '';
+      const pwInput = $('#rec-new-password');
+      if (pwInput) pwInput.value = '';
     } else {
-      tabs.hidden = false; confirmForm.hidden = true;
-      regForm.hidden = mode !== 'register';
-      loginForm.hidden = mode !== 'login';
+      tabs.hidden = false;
+      if (regForm) regForm.hidden = mode !== 'register';
+      if (loginForm) loginForm.hidden = mode !== 'login';
       $('#auth-dialog-title').textContent = mode === 'register' ? 'Únete a Lati2 y recibe 1 regalo gratis' : 'Inicia sesión en Lati2';
       $$('[data-auth-mode]').forEach((b) => b.classList.toggle('is-active', b.dataset.authMode === mode));
     }
@@ -2252,9 +2304,47 @@
 
     $('#btn-profile-register').addEventListener('click', () => openAuthDialog('register'));
     $('#btn-profile-login').addEventListener('click', () => openAuthDialog('login'));
+    $('#lp-btn-login')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openAuthDialog('login');
+    });
+    $('#btn-open-recovery')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openAuthDialog('recover-request');
+    });
+    $$('[data-auth-back-login]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        openAuthDialog('login');
+      });
+    });
+    $$('[data-rec-channel]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        const ch = btn.dataset.recChannel === 'sms' ? 'sms' : 'email';
+        const hiddenIn = $('#rec-channel');
+        if (hiddenIn) hiddenIn.value = ch;
+        $$('[data-rec-channel]').forEach((b) => {
+          const active = b.dataset.recChannel === ch;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+      });
+    });
+    $$('[data-toggle-pw]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePw);
+        if (!input) return;
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Ocultar' : 'Ver';
+      });
+    });
+
     $('#btn-view-my-heart').addEventListener('click', () => { if (state.me) loadProfileByAlias(state.me.alias, true); });
     $('#btn-logout').addEventListener('click', async () => {
-      await api('/api/auth/logout', { method: 'POST' });
+      await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      clearSessionToken();
       try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
       state.me = null;
       state.inventory = [];
@@ -2272,6 +2362,8 @@
       body.acceptTerms = $('#reg-accept').checked;
       try {
         const res = await api('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (res.sessionToken) saveSessionToken(res.sessionToken);
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         state.me = res.user;
         renderAuthChrome();
         openAuthDialog('confirm', res.demoVerificationCode || '');
@@ -2285,6 +2377,7 @@
       $('#confirm-feedback').textContent = '';
       try {
         const res = await api('/api/auth/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('#confirm-code-input').value.trim() }) });
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         state.me = res.user;
         closeDialog('dialog-auth');
         if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
@@ -2294,21 +2387,138 @@
       } catch (err) { $('#confirm-feedback').textContent = err.message; }
     });
 
-    // CRITICAL FIX: Logging in ALWAYS lands cleanly on YOUR OWN profile (never stuck on someone else!)
+    // CRITICAL FIX: Resilient login with backup X-Session-Token + smart phone/alias lookup!
     $('#form-login').addEventListener('submit', async (e) => {
       e.preventDefault();
-      $('#login-feedback').textContent = '';
+      const fb = $('#login-feedback');
+      const submitBtn = $('#btn-login-submit');
+      fb.textContent = '';
       const body = Object.fromEntries(new FormData(e.currentTarget).entries());
+      body.identifier = String(body.identifier || '').trim();
+      body.password = String(body.password || '');
+      if (!body.identifier || !body.password) {
+        fb.textContent = 'Ingresa tu correo, @alias o teléfono y tu contraseña.';
+        return;
+      }
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Entrando...'; }
       try {
         const res = await api('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (res.sessionToken) saveSessionToken(res.sessionToken);
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         state.me = res.user;
         closeDialog('dialog-auth');
         if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
         await bootstrap({ forceOwnProfile: true });
         await loadProfileByAlias(state.me.alias, true);
         if (state.me.isAdmin) loadAdminOverview();
+        window.Lati2Sound?.success();
         showToast(`Bienvenido, @${state.me.alias}`);
-      } catch (err) { $('#login-feedback').textContent = err.message; }
+      } catch (err) {
+        window.Lati2Sound?.error();
+        fb.textContent = err.message;
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Entrar a mi cuenta'; }
+      }
+    });
+
+    // RECOVERY STEP 1: Request 6-digit code via Email or SMS
+    async function requestRecoveryCode(identifier, channel) {
+      const fb = $('#rec-req-feedback');
+      const btn = $('#btn-rec-send-code');
+      if (fb) fb.textContent = '';
+      if (!identifier) {
+        if (fb) fb.textContent = 'Ingresa tu correo, @alias o número de teléfono.';
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Enviando código...'; }
+      try {
+        const res = await api('/api/auth/recovery/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, channel }),
+        });
+        pendingRecovery = {
+          identifier,
+          channel: res.channel,
+          maskedTarget: res.maskedTarget,
+          alias: res.alias,
+          demoCode: res.demoCode || '',
+        };
+        window.Lati2Sound?.success();
+        openAuthDialog('recover-verify', pendingRecovery);
+        showToast(
+          res.channel === 'sms'
+            ? `Código enviado por SMS a ${res.maskedTarget}`
+            : `Código enviado a ${res.maskedTarget}`
+        );
+      } catch (err) {
+        window.Lati2Sound?.error();
+        if (fb) fb.textContent = err.message;
+        else showToast(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Enviar código de recuperación'; }
+      }
+    }
+
+    $('#form-recovery-request')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const identifier = String($('#rec-identifier')?.value || '').trim();
+      const channel = $('#rec-channel')?.value === 'sms' ? 'sms' : 'email';
+      await requestRecoveryCode(identifier, channel);
+    });
+
+    $('#btn-rec-resend')?.addEventListener('click', async () => {
+      window.Lati2Sound?.tap();
+      if (!pendingRecovery.identifier) {
+        openAuthDialog('recover-request');
+        return;
+      }
+      await requestRecoveryCode(pendingRecovery.identifier, pendingRecovery.channel);
+    });
+
+    // RECOVERY STEP 2: Verify 6-digit code, reset password, and sign straight into profile
+    $('#form-recovery-verify')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = $('#rec-ver-feedback');
+      const btn = $('#btn-rec-confirm');
+      if (fb) fb.textContent = '';
+      const code = String($('#rec-code')?.value || '').replace(/\D/g, '').trim();
+      const newPassword = String($('#rec-new-password')?.value || '');
+      if (code.length !== 6) {
+        fb.textContent = 'Ingresa los 6 dígitos del código de recuperación.';
+        return;
+      }
+      if (newPassword.length < 6) {
+        fb.textContent = 'Crea una nueva contraseña de al menos 6 caracteres.';
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Verificando...'; }
+      try {
+        const res = await api('/api/auth/recovery/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: pendingRecovery.identifier || $('#rec-identifier')?.value?.trim(),
+            code,
+            newPassword,
+          }),
+        });
+        if (res.sessionToken) saveSessionToken(res.sessionToken);
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+        state.me = res.user;
+        closeDialog('dialog-auth');
+        if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
+        await bootstrap({ forceOwnProfile: true });
+        await loadProfileByAlias(state.me.alias, true);
+        if (state.me.isAdmin) loadAdminOverview();
+        window.Lati2Sound?.success();
+        showToast(`¡Perfil @${state.me.alias} recuperado! Ya estás dentro de tu sesión.`);
+      } catch (err) {
+        window.Lati2Sound?.error();
+        fb.textContent = err.message;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Verificar código y entrar a mi perfil'; }
+      }
     });
 
     $('#btn-demo-admin-login').addEventListener('click', () => {

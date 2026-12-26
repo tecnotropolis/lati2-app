@@ -226,6 +226,18 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_photo_comments_lookup ON photo_comments(owner_user_id, photo_url, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS password_recovery_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    channel TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_recovery_user ON password_recovery_codes(user_id, created_at DESC);
 `);
 
 // Safe incremental migrations for existing databases

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v12 Zero-Lag Inicio + 100-Gift Boutique + iOS Account Center) */
-const CACHE_NAME = 'lati2-v12-boutique';
+/* Lati2 — Service Worker (v13 Resilient Login + Email/SMS Profile Recovery) */
+const CACHE_NAME = 'lati2-v13-recovery';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
