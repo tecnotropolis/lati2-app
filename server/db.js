@@ -336,6 +336,19 @@ function computeUserRank(user) {
   return row ? Number(row.rank) : null;
 }
 
+const LEGACY_UPLOADS_DIR = path.join(config.ROOT_DIR, 'public', 'assets', 'uploads');
+
+function uploadUrlExists(url) {
+  if (!url || typeof url !== 'string') return false;
+  if (!url.startsWith('/assets/uploads/')) return true;
+  const filename = path.basename(url.split('?')[0]);
+  if (!filename || filename.includes('..')) return false;
+  return (
+    fs.existsSync(path.join(config.UPLOADS_DIR, filename)) ||
+    fs.existsSync(path.join(LEGACY_UPLOADS_DIR, filename))
+  );
+}
+
 function sanitizeUser(row, { includePrivate = false } = {}) {
   if (!row) return null;
   let gallery = [];
@@ -344,6 +357,14 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
   } catch {
     gallery = [];
   }
+  if (!Array.isArray(gallery)) gallery = [];
+  gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
+
+  const safeAvatarUrl =
+    row.avatar_url && uploadUrlExists(row.avatar_url)
+      ? row.avatar_url
+      : '/assets/brand/app-icon.jpg';
+
   const goal = config.BRAND.heartGoal;
   const progressPct = Math.min(100, Math.round((row.gifts_received / goal) * 1000) / 10);
   const remaining = Math.max(0, goal - row.gifts_received);
@@ -354,7 +375,7 @@ function sanitizeUser(row, { includePrivate = false } = {}) {
     displayName: row.display_name,
     city: row.city,
     bio: row.bio,
-    avatarUrl: row.avatar_url,
+    avatarUrl: safeAvatarUrl,
     gallery,
     verified: Boolean(row.verified),
     giftsReceived: row.gifts_received,
@@ -682,4 +703,5 @@ module.exports = {
   getAllSettings,
   computeUserRank,
   sanitizeUser,
+  uploadUrlExists,
 };

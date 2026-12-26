@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/descargar.css">
+  <link rel="stylesheet" href="/styles.css?v=15">
+  <link rel="stylesheet" href="/descargar.css?v=15">
 </head>
 <body>
   <!-- 2-SECOND MASCOT STARTUP ANIMATION SPLASH -->
@@ -389,7 +389,7 @@
             <button type="button" class="sp-avatar-cam" id="btn-quick-avatar" title="Cambiar foto de perfil" aria-label="Cambiar foto de perfil">
               <span class="svg-ico" data-ico="camera"></span>
             </button>
-            <input type="file" id="input-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+            <input type="file" id="input-avatar-file" accept="image/*" hidden>
           </div>
 
           <div class="sp-stats-row" aria-label="Estadísticas del perfil">
@@ -506,7 +506,7 @@
             </button>
           </div>
           <div class="sp-photo-grid" id="owner-gallery-grid"></div>
-          <input type="file" id="input-gallery-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+          <input type="file" id="input-gallery-file" accept="image/*" hidden>
         </div>
 
         <!-- Clean Utility Strip -->
@@ -1533,9 +1533,9 @@
   </dialog>
 
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
-  <script src="/icons.js" defer></script>
-  <script src="/sounds.js" defer></script>
-  <script src="/app.js" defer></script>
-  <script src="/descargar.js" defer></script>
+  <script src="/icons.js?v=15" defer></script>
+  <script src="/sounds.js?v=15" defer></script>
+  <script src="/app.js?v=15" defer></script>
+  <script src="/descargar.js?v=15" defer></script>
 </body>
 </html>

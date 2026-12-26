@@ -60,12 +60,15 @@ const GIFT_PACKAGES = [
   },
 ];
 
+const DB_PATH = process.env.DB_PATH || path.join(ROOT_DIR, 'server', 'latido.sqlite');
+const UPLOADS_DIR = process.env.UPLOADS_DIR || path.join(path.dirname(DB_PATH), 'uploads');
+
 module.exports = {
   ROOT_DIR,
   PORT: Number(process.env.PORT || 3000),
   APP_URL: process.env.APP_URL || 'http://localhost:3000',
-  DB_PATH: process.env.DB_PATH || path.join(ROOT_DIR, 'server', 'latido.sqlite'),
-  UPLOADS_DIR: path.join(ROOT_DIR, 'public', 'assets', 'uploads'),
+  DB_PATH,
+  UPLOADS_DIR,
 
   BRAND: {
     name: process.env.BRAND_NAME || 'Lati2',

@@ -2208,27 +2208,98 @@
     $('#btn-upload-avatar-profile').addEventListener('click', () => $('#input-avatar-file').click());
     $('#btn-upload-gallery-profile').addEventListener('click', () => $('#input-gallery-file').click());
 
-    $('#input-avatar-file').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const fd = new FormData(); fd.append('photo', file);
+    async function compressImageForUpload(file, { maxDim = 1000, quality = 0.86 } = {}) {
+      if (!file || typeof document === 'undefined') return file;
+      // Preserve animated GIFs as-is
+      if (file.type === 'image/gif') return file;
       try {
-        const res = await api('/api/profile/avatar', { method: 'POST', body: fd });
+        let source = null;
+        let width = 0;
+        let height = 0;
+        let cleanup = () => {};
+
+        if (typeof createImageBitmap === 'function') {
+          try {
+            const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+            source = bmp;
+            width = bmp.width;
+            height = bmp.height;
+            cleanup = () => { try { bmp.close(); } catch { /* ok */ } };
+          } catch {
+            source = null;
+          }
+        }
+
+        if (!source) {
+          const objUrl = URL.createObjectURL(file);
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = objUrl;
+          });
+          source = img;
+          width = img.naturalWidth || img.width;
+          height = img.naturalHeight || img.height;
+          cleanup = () => URL.revokeObjectURL(objUrl);
+        }
+
+        if (!width || !height) {
+          cleanup();
+          return file;
+        }
+
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        const targetW = Math.max(1, Math.round(width * scale));
+        const targetH = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(source, 0, 0, targetW, targetH);
+        cleanup();
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+        if (!blob || blob.size === 0) return file;
+        const baseName = String(file.name || 'photo').replace(/\.[^.]+$/, '');
+        return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+      } catch {
+        return file;
+      }
+    }
+
+    $('#input-avatar-file').addEventListener('change', async (e) => {
+      const rawFile = e.target.files?.[0];
+      if (!rawFile) return;
+      showToast('Subiendo foto de perfil...');
+      try {
+        const prepared = await compressImageForUpload(rawFile, { maxDim: 800, quality: 0.86 });
+        const fd = new FormData();
+        fd.append('photo', prepared, prepared.name || 'avatar.jpg');
+        const res = await api('/api/profile/avatar', { method: 'POST', body: fd, timeoutMs: 25000 });
         state.me = res.user;
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         if (state.featured?.alias === state.me.alias) { state.featured.avatarUrl = res.avatarUrl; renderHeartProfile(); }
         renderAuthChrome();
         window.Lati2Sound?.success();
-        showToast('Foto de perfil actualizada.');
+        showToast('Foto de perfil actualizada y guardada.');
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
     $('#input-gallery-file').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const fd = new FormData(); fd.append('photo', file);
+      const rawFile = e.target.files?.[0];
+      if (!rawFile) return;
+      showToast('Subiendo foto a tu galería...');
       try {
-        const res = await api('/api/profile/gallery', { method: 'POST', body: fd });
+        const prepared = await compressImageForUpload(rawFile, { maxDim: 1400, quality: 0.86 });
+        const fd = new FormData();
+        fd.append('photo', prepared, prepared.name || 'gallery.jpg');
+        const res = await api('/api/profile/gallery', { method: 'POST', body: fd, timeoutMs: 25000 });
         state.me = res.user;
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         if (state.featured?.alias === state.me.alias) {
           state.featured.gallery = res.gallery;
           renderHeartProfile();
@@ -2236,7 +2307,7 @@
         }
         renderAuthChrome();
         window.Lati2Sound?.success();
-        showToast(`Foto agregada (${res.gallery.length}/4).`);
+        showToast(`Foto guardada en tu galería (${res.gallery.length}/4).`);
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
@@ -3483,11 +3554,33 @@
     connectLiveEventSource();
   }
 
+  // Global broken-image safety net: never display broken image icons anywhere
+  document.addEventListener(
+    'error',
+    (ev) => {
+      const el = ev.target;
+      if (el && el.tagName === 'IMG' && !el.dataset.lati2FallbackApplied) {
+        el.dataset.lati2FallbackApplied = '1';
+        el.src = '/assets/brand/app-icon.jpg';
+      }
+    },
+    true
+  );
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').then((reg) => {
-        reg.update().catch(() => {});
-      }).catch(() => {});
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v15-media').map((k) => caches.delete(k))))
+          .catch(() => {});
+      }
+      navigator.serviceWorker
+        .register('/sw.js?v=15')
+        .then((reg) => {
+          reg.update().catch(() => {});
+        })
+        .catch(() => {});
     });
   }
 

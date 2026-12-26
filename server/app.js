@@ -27,6 +27,7 @@ const {
   getAllSettings,
   setSetting,
   sanitizeUser,
+  uploadUrlExists,
 } = require('./db');
 const { sendPseudoEmail } = require('./mailer');
 const { getDriveStatus, backupSnapshotToDrive } = require('./driveBackup');
@@ -51,22 +52,35 @@ app.use(express.json({ limit: '4mb' }));
 app.use(cookieParser());
 app.use(intrusionShieldMiddleware);
 
-const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+]);
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, config.UPLOADS_DIR),
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
+    cb(null, config.UPLOADS_DIR);
+  },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
-    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif'].includes(ext) ? ext : '.jpg';
+    const safeExt = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.avif'].includes(ext) ? ext : '.jpg';
     cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
   },
 });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 15 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (ALLOWED_MIMES.has(file.mimetype)) cb(null, true);
-    else cb(new Error('Solo se permiten imágenes JPG, PNG, WebP o GIF (máx. 5 MB).'));
+    const mime = String(file.mimetype || '').toLowerCase();
+    if (ALLOWED_MIMES.has(mime) || mime.startsWith('image/')) cb(null, true);
+    else cb(new Error('Solo se permiten imágenes JPG, PNG, WebP, GIF o HEIC (máx. 15 MB).'));
   },
 });
 
@@ -993,6 +1007,9 @@ app.post('/api/profile/gallery', requireAuth, upload.single('photo'), (req, res)
   } catch {
     gallery = [];
   }
+  if (!Array.isArray(gallery)) gallery = [];
+  gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
+
   if (gallery.length >= config.BRAND.maxGalleryPhotos) {
     fs.rmSync(req.file.path, { force: true });
     return res
@@ -1014,11 +1031,20 @@ app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
   } catch {
     gallery = [];
   }
+  if (!Array.isArray(gallery)) gallery = [];
+  gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
+
   if (!Number.isInteger(idx) || idx < 0 || idx >= gallery.length) {
     return res.status(400).json({ error: 'Índice de foto inválido.' });
   }
-  gallery.splice(idx, 1);
+  const [removedUrl] = gallery.splice(idx, 1);
   db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+  if (removedUrl && removedUrl.startsWith('/assets/uploads/')) {
+    const filename = path.basename(removedUrl.split('?')[0]);
+    if (filename && !filename.includes('..')) {
+      fs.rmSync(path.join(config.UPLOADS_DIR, filename), { force: true });
+    }
+  }
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   res.json({ gallery, user: sanitizeUser(updated, { includePrivate: true }) });
 });
@@ -2213,6 +2239,19 @@ app.get('/api/qr-download', async (req, res) => {
 
 // Static assets & Shareable /u/:alias OpenGraph route
 const PUBLIC_DIR = path.join(config.ROOT_DIR, 'public');
+
+// Serve persistent uploaded user photos from volume (/data/uploads on Railway) FIRST
+app.use(
+  '/assets/uploads',
+  express.static(config.UPLOADS_DIR, {
+    maxAge: '7d',
+    fallthrough: true,
+    setHeaders(res) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    },
+  })
+);
+
 app.use(
   express.static(PUBLIC_DIR, {
     setHeaders(res, filePath) {
@@ -2226,6 +2265,9 @@ app.use(
     },
   })
 );
+
+// Missing static assets MUST return 404 — NEVER fall through to index.html (prevents Safari broken-image decode hangs)
+app.use('/assets', (_req, res) => res.status(404).end());
 
 app.get('/descargar', (_req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -2273,7 +2315,12 @@ app.get('/u/:alias', (req, res) => {
 });
 
 app.use((req, res, next) => {
-  if (req.method === 'GET' && !req.path.startsWith('/api/')) {
+  if (
+    req.method === 'GET' &&
+    !req.path.startsWith('/api/') &&
+    !req.path.startsWith('/assets/') &&
+    !/\.(jpg|jpeg|png|webp|gif|svg|ico|js|css|map|json|woff2?|ttf|mp3|wav)$/i.test(req.path)
+  ) {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
   }
@@ -2281,6 +2328,9 @@ app.use((req, res, next) => {
 });
 
 app.use((err, _req, res, _next) => {
+  if (err && err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ error: 'La imagen pesa demasiado (máx. 15 MB). Intenta con otra foto.' });
+  }
   res.status(400).json({ error: err.message || 'Solicitud inválida.' });
 });
 

@@ -4,6 +4,7 @@ server/*.sqlite
 server/*.sqlite-wal
 server/*.sqlite-shm
 server/.integrity-baseline.json
+server/uploads/
 public/assets/uploads/*
 !public/assets/uploads/.gitkeep
 *.log
