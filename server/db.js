@@ -362,8 +362,18 @@ ensureColumn('payments', 'delivery_mode', "TEXT NOT NULL DEFAULT 'send_other'");
 ensureColumn('password_recovery_codes', 'attempts', 'INTEGER DEFAULT 0');
 ensureColumn('dm_messages', 'view_once', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('dm_messages', 'viewed_once_at', 'TEXT');
+ensureColumn('dm_messages', 'audio_duration', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('dm_group_messages', 'view_once', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_group_messages', 'audio_duration', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('dm_group_message_reveals', 'opened_once', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_threads', 'user1_archived', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_threads', 'user2_archived', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_threads', 'user1_deleted_at', 'TEXT');
+ensureColumn('dm_threads', 'user2_deleted_at', 'TEXT');
+ensureColumn('dm_threads', 'user1_cleared_before_id', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_threads', 'user2_cleared_before_id', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_group_members', 'is_archived', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_group_members', 'cleared_before_id', 'INTEGER NOT NULL DEFAULT 0');
 
 // Security scrub: redact any historical password recovery codes from emails_log
 try {

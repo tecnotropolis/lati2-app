@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/styles.css?v=32">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -900,13 +900,33 @@
           <div class="acct-list-row" id="opt-sound-row">
             <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="volumeOn"></span></div>
             <div class="acct-row-text">
-              <strong>Sonidos y efectos</strong>
-              <span id="opt-sound-hint">Latidos, olas del corazón y celebraciones</span>
+              <strong>Sonidos y tonos de alerta</strong>
+              <span id="opt-sound-hint">Notificaciones, latidos, chat y notas de voz</span>
             </div>
             <button type="button" class="acct-switch is-on" id="btn-opt-sound" role="switch" aria-checked="true" aria-label="Activar o silenciar sonidos">
               <span class="acct-switch-thumb"></span>
             </button>
           </div>
+
+          <div class="acct-list-row" id="opt-gestures-row">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="sparkles"></span></div>
+            <div class="acct-row-text">
+              <strong>Gestos tipo iPhone y Android</strong>
+              <span>Deslizar borde para volver, cambiar pestañas y archivar chats</span>
+            </div>
+            <button type="button" class="acct-switch is-on" id="btn-opt-gestures" role="switch" aria-checked="true" aria-label="Activar o desactivar gestos táctiles">
+              <span class="acct-switch-thumb"></span>
+            </button>
+          </div>
+
+          <button type="button" class="acct-list-row is-btn" id="btn-opt-chat-theme">
+            <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="heart"></span></div>
+            <div class="acct-row-text">
+              <strong>Personalizar Chat y Tonos</strong>
+              <span>Fondos, modo oscuro, colores de burbuja y sonido de alerta</span>
+            </div>
+            <span class="acct-chevron" aria-hidden="true">›</span>
+          </button>
 
           <div class="acct-list-row" id="opt-push-row">
             <div class="acct-row-ico is-soft"><span class="svg-ico" data-ico="bell"></span></div>
@@ -1251,10 +1271,10 @@
       </details>
     </section>
 
-    <!-- VIEW 5: CHATS PRIVADOS DM (V30 ULTRA-FLUID 2027 NATIVE MESSENGER + ESCUDO IA NEURONAL + VER 1 VEZ) -->
+    <!-- VIEW 5: CHATS PRIVADOS DM (V32 FLAGSHIP NATIVE MESSENGER + PERSONALIZACIÓN + NOTAS DE VOZ + ARCHIVAR/ELIMINAR) -->
     <section id="view-chat" class="view-section" aria-labelledby="dm-view-title">
-      <div class="dm-shell dm-v30">
-        <!-- PANE A: INBOX (CHATS + GRUPOS + SOLICITUDES) -->
+      <div class="dm-shell dm-v30 dm-v32" id="dm-shell" data-chat-bg="seda" data-chat-bubble="auto" data-chat-font="md">
+        <!-- PANE A: INBOX (CHATS + SOLICITUDES + ARCHIVADOS) -->
         <div id="dm-inbox-pane" class="dm-inbox-pane">
           <div class="dm-v30-top">
             <div class="dm-v30-head">
@@ -1266,6 +1286,9 @@
                 </span>
               </div>
               <div class="dm-v30-head-actions">
+                <button type="button" class="dm-v30-icon-btn" id="btn-dm-customize-inbox" title="Personalizar chat y tonos" aria-label="Personalizar chat">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                </button>
                 <button type="button" class="dm-v30-icon-btn" id="btn-dm-new-group" title="Crear grupo" aria-label="Crear grupo">
                   <span class="svg-ico" data-ico="users"></span>
                 </button>
@@ -1291,7 +1314,7 @@
             <div class="dm-quick-rail" id="dm-quick-people" aria-label="Personas activas para chatear"></div>
           </div>
 
-          <div class="dm-tabs dm-v30-tabs" role="tablist" aria-label="Bandeja de mensajes">
+          <div class="dm-tabs dm-v30-tabs dm-v32-tabs" role="tablist" aria-label="Bandeja de mensajes">
             <button type="button" class="dm-tab is-active" data-dm-tab="active" role="tab" aria-selected="true">
               <span>Chats</span>
             </button>
@@ -1299,6 +1322,14 @@
               <span>Solicitudes</span>
               <span class="dm-tab-badge" id="dm-req-tab-badge" hidden>0</span>
             </button>
+            <button type="button" class="dm-tab" data-dm-tab="archived" role="tab" aria-selected="false">
+              <span>Archivados</span>
+              <span class="dm-tab-badge is-muted" id="dm-arch-tab-badge" hidden>0</span>
+            </button>
+          </div>
+
+          <div class="dm-swipe-hint-bar" id="dm-swipe-hint-bar">
+            <span>Desliza un chat a la izquierda para archivar o eliminar</span>
           </div>
 
           <div id="dm-threads-list" class="dm-threads-list">
@@ -1310,7 +1341,7 @@
           </div>
         </div>
 
-        <!-- PANE B: FULL-HEIGHT NATIVE CONVERSATION THREAD -->
+        <!-- PANE B: FULL-SCREEN NATIVE EDGE-TO-EDGE CONVERSATION THREAD -->
         <div id="dm-thread-pane" class="dm-thread-pane" hidden>
           <div class="dm-thread-head">
             <button type="button" class="dm-back-btn" id="btn-dm-back" aria-label="Volver a Mensajes">
@@ -1326,12 +1357,36 @@
               </span>
             </button>
             <div class="dm-head-right">
-              <button type="button" class="dm-head-shield-pill" id="btn-dm-shield-info" title="Escudo IA automático activo" aria-label="Información del Escudo IA">
-                <span class="svg-ico" data-ico="shield"></span>
-                <span>IA</span>
+              <button type="button" class="dm-head-circle-btn" id="btn-dm-customize" title="Personalizar chat" aria-label="Personalizar chat">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
               </button>
-              <button type="button" class="dm-head-block-btn" id="btn-dm-block-peer" title="Bloquear usuario" aria-label="Bloquear usuario">
-                <span class="svg-ico" data-ico="ban"></span>
+              <button type="button" class="dm-head-circle-btn" id="btn-dm-thread-menu" title="Opciones del chat" aria-label="Opciones del chat" aria-expanded="false">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+              </button>
+            </div>
+
+            <!-- Floating Thread Action Menu -->
+            <div class="dm-thread-popover" id="dm-thread-popover" hidden>
+              <button type="button" class="dm-pop-item" id="btn-dm-pop-customize">
+                <span aria-hidden="true">🎨</span>
+                <span>Personalizar fondo y burbujas</span>
+              </button>
+              <button type="button" class="dm-pop-item" id="btn-dm-pop-archive">
+                <span aria-hidden="true">📦</span>
+                <span id="dm-pop-archive-label">Archivar chat</span>
+              </button>
+              <button type="button" class="dm-pop-item" id="btn-dm-shield-info">
+                <span aria-hidden="true">🛡️</span>
+                <span>Escudo IA de fotos activo</span>
+              </button>
+              <div class="dm-pop-divider"></div>
+              <button type="button" class="dm-pop-item is-danger" id="btn-dm-pop-delete">
+                <span aria-hidden="true">🗑️</span>
+                <span>Eliminar chat</span>
+              </button>
+              <button type="button" class="dm-pop-item is-danger" id="btn-dm-block-peer">
+                <span aria-hidden="true">🚫</span>
+                <span id="dm-pop-block-label">Bloquear usuario</span>
               </button>
             </div>
           </div>
@@ -1349,12 +1404,22 @@
           <div id="dm-permission-card" class="dm-permission-card" hidden>
             <div class="dm-perm-badge">Solicitud de chat</div>
             <strong id="dm-perm-title">¿Deseas permitir que @alias chatee contigo?</strong>
-            <p id="dm-perm-desc">Si aceptas podrán enviarse mensajes, fotos y videos. El Escudo IA bloquea automáticamente fotos explícitas hasta que decidas verlas.</p>
+            <p id="dm-perm-desc">Si aceptas podrán enviarse mensajes, notas de voz, fotos y videos. El Escudo IA bloquea automáticamente fotos explícitas hasta que decidas verlas.</p>
             <div class="dm-perm-actions">
               <button type="button" class="btn-rose" id="btn-dm-accept">Aceptar permiso</button>
               <button type="button" class="btn-glass-outline" id="btn-dm-decline">Rechazar</button>
               <button type="button" class="btn-danger-outline" id="btn-dm-block-from-req">Bloquear</button>
             </div>
+          </div>
+
+          <!-- Swipe-to-Reply Quote Preview Bar -->
+          <div id="dm-reply-bar" class="dm-reply-bar" hidden>
+            <div class="dm-reply-bar-accent" aria-hidden="true"></div>
+            <div class="dm-reply-bar-body">
+              <strong id="dm-reply-sender">Respondiendo</strong>
+              <span id="dm-reply-text"></span>
+            </div>
+            <button type="button" class="dm-preview-clear" id="btn-dm-clear-reply" aria-label="Cancelar respuesta">×</button>
           </div>
 
           <!-- Selected Photo / Video Preview Bar with 1-Tap View-Once Toggle -->
@@ -1370,15 +1435,38 @@
             <button type="button" class="dm-preview-clear" id="btn-dm-clear-media" aria-label="Quitar archivo">×</button>
           </div>
 
-          <!-- Ultra-Fluid Native Single-Row Composer -->
+          <!-- Live Voice Note Recording Bar -->
+          <div id="dm-voice-rec-bar" class="dm-voice-rec-bar" hidden>
+            <button type="button" class="dm-voice-cancel-btn" id="btn-dm-voice-cancel" title="Cancelar grabación" aria-label="Cancelar nota de voz">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            </button>
+            <div class="dm-voice-rec-center">
+              <span class="dm-voice-rec-dot" aria-hidden="true"></span>
+              <span class="dm-voice-rec-timer" id="dm-voice-rec-timer">0:00</span>
+              <div class="dm-voice-rec-bars" id="dm-voice-rec-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <button type="button" class="dm-voice-vo-btn" id="btn-dm-voice-vo" aria-pressed="false" title="Escuchar una sola vez" aria-label="Nota de voz de una sola vez">
+              <span>1</span>
+            </button>
+            <button type="button" class="dm-voice-send-btn" id="btn-dm-voice-send" title="Enviar nota de voz" aria-label="Enviar nota de voz">
+              <span class="svg-ico" data-ico="send"></span>
+            </button>
+          </div>
+
+          <!-- Ultra-Fluid Native Single-Row Composer (Fixed above iOS/Android keyboard!) -->
           <form id="dm-composer" class="dm-composer dm-v30-composer" novalidate>
             <input type="file" id="dm-media-input" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
             <div class="dm-v30-input-shell">
               <button type="button" class="dm-attach-btn" id="btn-dm-attach" title="Enviar foto o video" aria-label="Adjuntar foto o video">
                 <span class="svg-ico" data-ico="paperclip"></span>
               </button>
-              <input type="text" id="dm-text-input" placeholder="Mensaje..." maxlength="1500" autocomplete="off">
-              <button type="submit" class="dm-send-btn" id="btn-dm-send" aria-label="Enviar mensaje">
+              <input type="text" id="dm-text-input" placeholder="Mensaje..." maxlength="1500" autocomplete="off" enterkeyhint="send">
+              <button type="button" class="dm-voice-btn" id="btn-dm-voice" title="Grabar nota de voz" aria-label="Grabar nota de voz">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              </button>
+              <button type="submit" class="dm-send-btn" id="btn-dm-send" aria-label="Enviar mensaje" hidden>
                 <span class="svg-ico" data-ico="send"></span>
               </button>
             </div>
@@ -1891,6 +1979,17 @@
       <button type="button" class="btn-rose btn-xs" id="btn-enable-push-notifs">Activar</button>
     </div>
 
+    <div class="notif-sound-strip" id="notif-sound-strip">
+      <div class="notif-sound-strip-left">
+        <span aria-hidden="true">🔔</span>
+        <span>Tono de alerta: <strong id="notif-sound-current-label">Cristal</strong></span>
+      </div>
+      <div class="notif-sound-strip-actions">
+        <button type="button" class="notif-sound-mini-btn" id="btn-notif-sound-test">🔊 Probar</button>
+        <button type="button" class="notif-sound-mini-btn is-accent" id="btn-notif-sound-change">Cambiar</button>
+      </div>
+    </div>
+
     <div class="dialog-tabs" id="notif-tabs">
       <button type="button" class="dialog-tab is-active" data-notif-tab="activity">Actividad</button>
       <button type="button" class="dialog-tab" data-notif-tab="emails">Recibos</button>
@@ -2205,11 +2304,127 @@
     <div class="vo-cinema-foot">🛡️ Contenido de una sola vista · No se puede volver a abrir</div>
   </dialog>
 
+  <!-- DIALOG 14: PERSONALIZAR CHAT Y SONIDOS DE NOTIFICACIÓN -->
+  <dialog id="dialog-dm-customize" class="modal-dialog dm-custom-modal" closedby="any" aria-labelledby="dm-custom-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="dm-custom-title">Personalizar Chat</h1>
+        <p class="legal-modal-sub">Fondo, color de burbujas, tamaño de letra y tono de notificación</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-dm-customize" aria-label="Cerrar">×</button>
+    </div>
+
+    <div class="dm-custom-body">
+      <!-- Live Mini Preview -->
+      <div class="dm-custom-preview" id="dm-custom-preview" data-chat-bg="seda" data-chat-bubble="auto" data-chat-font="md">
+        <div class="dm-custom-prev-row is-peer">
+          <span class="dm-custom-prev-bubble">¡Me encanta cómo se ve el chat! ✨<small>09:41</small></span>
+        </div>
+        <div class="dm-custom-prev-row is-mine">
+          <span class="dm-custom-prev-bubble">Y ahora con notas de voz y gestos 🎤<small>09:42 ✓✓</small></span>
+        </div>
+      </div>
+
+      <div class="dm-custom-group">
+        <span class="dm-custom-label">Fondo del chat</span>
+        <div class="dm-custom-grid" id="dm-bg-picker" role="radiogroup" aria-label="Fondo del chat">
+          <button type="button" class="dm-swatch-card is-active" data-set-chat-bg="seda">
+            <span class="dm-swatch-dot is-bg-seda"></span>
+            <span>Seda Perla</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bg="obsidiana">
+            <span class="dm-swatch-dot is-bg-obsidiana"></span>
+            <span>Oscuro OLED</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bg="atardecer">
+            <span class="dm-swatch-dot is-bg-atardecer"></span>
+            <span>Atardecer</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bg="esmeralda">
+            <span class="dm-swatch-dot is-bg-esmeralda"></span>
+            <span>Esmeralda</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bg="zafiro">
+            <span class="dm-swatch-dot is-bg-zafiro"></span>
+            <span>Zafiro</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bg="minimal">
+            <span class="dm-swatch-dot is-bg-minimal"></span>
+            <span>Marfil</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dm-custom-group">
+        <span class="dm-custom-label">Color de tus burbujas</span>
+        <div class="dm-custom-grid" id="dm-bubble-picker" role="radiogroup" aria-label="Color de burbujas">
+          <button type="button" class="dm-swatch-card is-active" data-set-chat-bubble="auto">
+            <span class="dm-swatch-dot is-bub-auto"></span>
+            <span>Automático</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bubble="rubi">
+            <span class="dm-swatch-dot is-bub-rubi"></span>
+            <span>Rubí</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bubble="esmeralda">
+            <span class="dm-swatch-dot is-bub-esmeralda"></span>
+            <span>Esmeralda</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bubble="zafiro">
+            <span class="dm-swatch-dot is-bub-zafiro"></span>
+            <span>Zafiro</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bubble="obsidiana">
+            <span class="dm-swatch-dot is-bub-obsidiana"></span>
+            <span>Obsidiana</span>
+          </button>
+          <button type="button" class="dm-swatch-card" data-set-chat-bubble="amatista">
+            <span class="dm-swatch-dot is-bub-amatista"></span>
+            <span>Amatista</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dm-custom-group">
+        <span class="dm-custom-label">Tamaño de texto</span>
+        <div class="dm-font-pills" id="dm-font-picker" role="radiogroup" aria-label="Tamaño de texto">
+          <button type="button" class="dm-font-pill" data-set-chat-font="sm">Compacto</button>
+          <button type="button" class="dm-font-pill is-active" data-set-chat-font="md">Normal</button>
+          <button type="button" class="dm-font-pill" data-set-chat-font="lg">Grande</button>
+        </div>
+      </div>
+
+      <div class="dm-custom-group">
+        <span class="dm-custom-label">Sonido de notificaciones y mensajes</span>
+        <div class="dm-sound-pills" id="dm-sound-picker" role="radiogroup" aria-label="Tono de notificación">
+          <button type="button" class="dm-sound-pill is-active" data-set-notif-sound="cristal">✨ Cristal</button>
+          <button type="button" class="dm-sound-pill" data-set-notif-sound="latido">💓 Latido</button>
+          <button type="button" class="dm-sound-pill" data-set-notif-sound="burbuja">🫧 Burbuja</button>
+          <button type="button" class="dm-sound-pill" data-set-notif-sound="campana">🔔 Campana</button>
+          <button type="button" class="dm-sound-pill" data-set-notif-sound="arpegio">🎵 Arpegio</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dm-custom-foot">
+      <button type="button" class="btn-rose btn-full" data-close-dialog="dialog-dm-customize">Listo</button>
+    </div>
+  </dialog>
+
+  <!-- Native iOS / Android Gesture Feedback HUD Overlays -->
+  <div id="pull-refresh-pill" class="pull-refresh-pill" aria-hidden="true">
+    <span class="pull-refresh-ico">↓</span>
+    <span class="pull-refresh-label">Desliza para actualizar</span>
+  </div>
+  <div id="gesture-edge-pill" class="gesture-edge-pill" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </div>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=27" defer></script>
-  <script src="/sounds.js?v=17" defer></script>
+  <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=31" defer></script>
+  <script src="/app.js?v=32" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

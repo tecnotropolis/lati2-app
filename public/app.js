@@ -5070,7 +5070,8 @@
         const n = data.notification || data;
         if (state.me && Number(targetId) === Number(state.me.id)) {
           updateNotificationBadge(data.unreadCount);
-          window.Lati2Sound?.success?.();
+          window.Lati2Sound?.notification?.();
+          if (navigator.vibrate) try { navigator.vibrate([16, 40, 16]); } catch { /* ok */ }
           const title = n.title || 'Lati2';
           const body = n.body || '';
           showToast(body ? `${title}: ${body}` : title);
@@ -5103,7 +5104,10 @@
         const myId = Number(state.me.id);
         if (Number(data.targetUserId) === myId) {
           if (data.unreadDmCount != null) updateDmBadge(data.unreadDmCount);
-          window.Lati2Sound?.success?.();
+          if (data.kind !== 'viewed_once') {
+            window.Lati2Sound?.dmIncoming?.();
+            if (navigator.vibrate) try { navigator.vibrate(14); } catch { /* ok */ }
+          }
         }
         if (Number(data.targetUserId) === myId || Number(data.senderId) === myId) {
           if (typeof window.__lati2OnDmRealtime === 'function') {
@@ -5152,13 +5156,15 @@
       }
     });
 
-    // 3. V30 Ultra-Fluid Native 2027 Messenger + Autonomous Neural Explicit Shield + View-Once Disappearing Media
+    // 3. V32 Flagship Native 2027 Messenger + Custom Themes + Voice Notes + Archive/Delete + Gestures
     const dmState = {
-      tab: 'active', // 'active' | 'requests'
+      tab: 'active', // 'active' | 'requests' | 'archived'
       activeThreads: [],
       requestThreads: [],
+      archivedThreads: [],
       activeGroups: [],
       inviteGroups: [],
+      archivedGroups: [],
       quickPeople: [],
       inboxLoaded: false,
       quickPeopleLoaded: false,
@@ -5171,12 +5177,84 @@
       pendingViewOnce: false,
       sendingMedia: false,
       openingDirect: false,
+      replyTo: null, // { senderName, snippet }
+      reactions: new Map(), // msgId -> emoji
+      isRecording: false,
+      mediaRecorder: null,
+      recStream: null,
+      recChunks: [],
+      recStartAt: 0,
+      recTimerId: null,
+      recViewOnce: false,
+      recShouldSend: false,
+      activeAudio: null,
+      activeVoiceMsgId: null,
+      voiceSpeed: 1,
       multiMode: 'group', // 'group' | 'broadcast'
       multiSelected: new Set(),
       multiEmoji: '💖',
       multiUsers: [],
       multiSubmitting: false,
     };
+
+    const CHAT_PREFS_KEY = 'lati2_chat_prefs_v32';
+    const NOTIF_SOUND_LABELS = {
+      cristal: 'Cristal',
+      latido: 'Latido',
+      burbuja: 'Burbuja',
+      campana: 'Campana',
+      arpegio: 'Arpegio',
+    };
+    const chatPrefs = { bg: 'seda', bubble: 'auto', font: 'md' };
+    try {
+      const raw = JSON.parse(localStorage.getItem(CHAT_PREFS_KEY) || '{}');
+      if (raw && typeof raw === 'object') {
+        if (raw.bg) chatPrefs.bg = raw.bg;
+        if (raw.bubble) chatPrefs.bubble = raw.bubble;
+        if (raw.font) chatPrefs.font = raw.font;
+      }
+    } catch { /* ok */ }
+
+    function applyChatPrefs() {
+      const shell = $('#dm-shell');
+      const preview = $('#dm-custom-preview');
+      [shell, preview].forEach((el) => {
+        if (!el) return;
+        el.dataset.chatBg = chatPrefs.bg;
+        el.dataset.chatBubble = chatPrefs.bubble;
+        el.dataset.chatFont = chatPrefs.font;
+      });
+      $$('[data-set-chat-bg]').forEach((b) => b.classList.toggle('is-active', b.dataset.setChatBg === chatPrefs.bg));
+      $$('[data-set-chat-bubble]').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.setChatBubble === chatPrefs.bubble)
+      );
+      $$('[data-set-chat-font]').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.setChatFont === chatPrefs.font)
+      );
+      const curSound = window.Lati2Sound?.getNotifSound?.() || 'cristal';
+      $$('[data-set-notif-sound]').forEach((b) =>
+        b.classList.toggle('is-active', b.dataset.setNotifSound === curSound)
+      );
+      const outboxLbl = $('#notif-sound-current-label');
+      if (outboxLbl) outboxLbl.textContent = NOTIF_SOUND_LABELS[curSound] || 'Cristal';
+      try {
+        localStorage.setItem(CHAT_PREFS_KEY, JSON.stringify(chatPrefs));
+      } catch { /* ok */ }
+    }
+    applyChatPrefs();
+
+    function openChatCustomizeModal() {
+      applyChatPrefs();
+      const dlg = $('#dialog-dm-customize');
+      if (dlg && !dlg.open) dlg.showModal();
+    }
+
+    function formatDurationSec(sec) {
+      const s = Math.max(0, Math.round(Number(sec || 0)));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${m}:${String(rem).padStart(2, '0')}`;
+    }
 
     function formatDmTime(iso) {
       if (!iso) return '';
@@ -5197,9 +5275,82 @@
       return Number.isNaN(ms) ? 0 : ms;
     }
 
+    // Live VisualViewport Keyboard Lock: guarantees composer bar NEVER disappears on iPhone/Android!
+    function syncDmVisualViewport() {
+      const root = document.documentElement;
+      if (!document.body.classList.contains('dm-thread-open')) {
+        root.style.removeProperty('--dm-vvh');
+        root.style.removeProperty('--dm-vv-top');
+        return;
+      }
+      const vv = window.visualViewport;
+      if (vv && vv.height > 180) {
+        root.style.setProperty('--dm-vvh', `${Math.round(vv.height)}px`);
+        root.style.setProperty('--dm-vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+      } else {
+        root.style.setProperty('--dm-vvh', `${window.innerHeight}px`);
+        root.style.setProperty('--dm-vv-top', '0px');
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        syncDmVisualViewport();
+        if (document.body.classList.contains('dm-thread-open')) scrollDmToBottom(false);
+      });
+      window.visualViewport.addEventListener('scroll', syncDmVisualViewport);
+    }
+    window.addEventListener('resize', syncDmVisualViewport);
+
+    function closeThreadPopover() {
+      const pop = $('#dm-thread-popover');
+      const btn = $('#btn-dm-thread-menu');
+      if (pop) pop.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+
     function syncDmThreadBodyClass() {
       const isOpen = Boolean(state.activeView === 'chat' && (dmState.openThread || dmState.openGroup));
       document.body.classList.toggle('dm-thread-open', isOpen);
+      if (!isOpen) closeThreadPopover();
+      syncDmVisualViewport();
+    }
+
+    function syncComposerActionButton() {
+      const input = $('#dm-text-input');
+      const sendBtn = $('#btn-dm-send');
+      const voiceBtn = $('#btn-dm-voice');
+      const hasTextOrMedia = Boolean((input?.value || '').trim() || dmState.pendingFile);
+      const canSendMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
+      const canSendMsg = dmState.openGroup ? dmState.openGroup.canSendMessages : dmState.openThread?.canSendMessages;
+
+      if (voiceBtn && sendBtn) {
+        const showVoice = !hasTextOrMedia && Boolean(canSendMedia) && !dmState.isRecording;
+        voiceBtn.hidden = !showVoice;
+        voiceBtn.disabled = !canSendMedia || dmState.sendingMedia;
+        sendBtn.hidden = showVoice;
+        sendBtn.disabled = !canSendMsg || dmState.sendingMedia;
+      }
+    }
+
+    function clearReplyQuote() {
+      dmState.replyTo = null;
+      const bar = $('#dm-reply-bar');
+      if (bar) bar.hidden = true;
+    }
+
+    function setReplyQuote(senderName, snippet) {
+      const cleanSnippet = String(snippet || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+      if (!cleanSnippet) return;
+      dmState.replyTo = { senderName: senderName || 'Mensaje', snippet: cleanSnippet };
+      const bar = $('#dm-reply-bar');
+      const senderEl = $('#dm-reply-sender');
+      const textEl = $('#dm-reply-text');
+      if (senderEl) senderEl.textContent = `Respondiendo a ${dmState.replyTo.senderName}`;
+      if (textEl) textEl.textContent = dmState.replyTo.snippet;
+      if (bar) bar.hidden = false;
+      $('#dm-text-input')?.focus();
+      window.Lati2Sound?.swipe?.();
     }
 
     function syncViewOnceToggleUi() {
@@ -5224,6 +5375,7 @@
       const wrap = $('#dm-preview-thumb-wrap');
       if (wrap) wrap.innerHTML = '';
       syncViewOnceToggleUi();
+      syncComposerActionButton();
     }
 
     // Fast client-side JPEG compressor for instant mobile chat photo uploads (~15x faster than raw 8MB camera files!)
@@ -5319,13 +5471,85 @@
       });
     }
 
+    function closeAllSwipeTrays(exceptEl = null) {
+      $$('.dm-swipe-item.is-tray-open').forEach((item) => {
+        if (item === exceptEl) return;
+        item.classList.remove('is-tray-open');
+        const fg = item.querySelector('.dm-swipe-foreground');
+        if (fg) fg.style.transform = '';
+      });
+    }
+
+    async function archiveDmChat(kind, id, archived) {
+      try {
+        const endpoint =
+          kind === 'group' ? `/api/chat/groups/${id}/archive` : `/api/chat/threads/${id}/archive`;
+        const res = await api(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ archived }),
+        });
+        if (typeof res.totalUnread === 'number') updateDmBadge(res.totalUnread);
+        window.Lati2Sound?.swipe?.();
+        showToast(res.message || (archived ? 'Chat archivado.' : 'Chat movido a tu bandeja.'));
+        const isCurrentOpen =
+          (kind === 'group' && dmState.openGroup && Number(dmState.openGroup.id) === Number(id)) ||
+          (kind === 'dm' && dmState.openThread && Number(dmState.openThread.id) === Number(id));
+        if (isCurrentOpen && archived) {
+          dmState.openThread = null;
+          dmState.openGroup = null;
+        }
+        await loadDmInbox({ keepOpenThread: Boolean(!archived && isCurrentOpen) });
+      } catch (err) {
+        window.Lati2Sound?.error?.();
+        showToast(err.message);
+      }
+    }
+
+    async function deleteDmChat(kind, id, label = '') {
+      const ok = window.confirm(
+        kind === 'group'
+          ? `¿Eliminar el grupo «${label || 'este grupo'}» de tu bandeja? Saldrás del grupo.`
+          : `¿Eliminar la conversación con ${label || 'este usuario'} de tu bandeja? Se borrará tu historial.`
+      );
+      if (!ok) return;
+      try {
+        const endpoint = kind === 'group' ? `/api/chat/groups/${id}` : `/api/chat/threads/${id}`;
+        const res = await api(endpoint, { method: 'DELETE' });
+        if (typeof res.totalUnread === 'number') updateDmBadge(res.totalUnread);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
+        window.Lati2Sound?.success?.();
+        showToast(res.message || 'Chat eliminado.');
+        const isCurrentOpen =
+          (kind === 'group' && dmState.openGroup && Number(dmState.openGroup.id) === Number(id)) ||
+          (kind === 'dm' && dmState.openThread && Number(dmState.openThread.id) === Number(id));
+        if (isCurrentOpen) {
+          dmState.openThread = null;
+          dmState.openGroup = null;
+          clearPendingMedia();
+          clearReplyQuote();
+        }
+        await loadDmInbox({ keepOpenThread: false });
+      } catch (err) {
+        window.Lati2Sound?.error?.();
+        showToast(err.message);
+      }
+    }
+
     function renderDmInbox() {
       const list = $('#dm-threads-list');
       const reqBadge = $('#dm-req-tab-badge');
+      const archBadge = $('#dm-arch-tab-badge');
+      const hintBar = $('#dm-swipe-hint-bar');
       const reqCount = dmState.requestThreads.length + dmState.inviteGroups.length;
+      const archCount = dmState.archivedThreads.length + dmState.archivedGroups.length;
       if (reqBadge) {
         reqBadge.textContent = String(reqCount);
         reqBadge.hidden = reqCount <= 0;
+      }
+      if (archBadge) {
+        archBadge.textContent = String(archCount);
+        archBadge.hidden = archCount <= 0;
       }
       $$('[data-dm-tab]').forEach((b) => {
         const active = b.dataset.dmTab === dmState.tab;
@@ -5340,11 +5564,18 @@
               ...dmState.inviteGroups.map((g) => ({ kind: 'group', item: g, ts: parseIsoMs(g.lastMessageAt) })),
               ...dmState.requestThreads.map((t) => ({ kind: 'dm', item: t, ts: parseIsoMs(t.lastMessageAt) })),
             ]
+          : dmState.tab === 'archived'
+          ? [
+              ...dmState.archivedGroups.map((g) => ({ kind: 'group', item: g, ts: parseIsoMs(g.lastMessageAt) })),
+              ...dmState.archivedThreads.map((t) => ({ kind: 'dm', item: t, ts: parseIsoMs(t.lastMessageAt) })),
+            ]
           : [
               ...dmState.activeGroups.map((g) => ({ kind: 'group', item: g, ts: parseIsoMs(g.lastMessageAt) })),
               ...dmState.activeThreads.map((t) => ({ kind: 'dm', item: t, ts: parseIsoMs(t.lastMessageAt) })),
             ];
       combined.sort((a, b) => b.ts - a.ts);
+
+      if (hintBar) hintBar.hidden = !combined.length || dmState.tab === 'requests';
 
       if (!combined.length) {
         list.innerHTML =
@@ -5353,6 +5584,12 @@
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
                 <strong>No tienes solicitudes pendientes</strong>
                 <p>Cuando alguien nuevo quiera chatear contigo o te invite a un grupo, aparecerá aquí para que decidas.</p>
+              </div>`
+            : dmState.tab === 'archived'
+            ? `<div class="dm-empty-state">
+                <div class="dm-empty-ico">📦</div>
+                <strong>Sin chats archivados</strong>
+                <p>Desliza cualquier chat hacia la izquierda o usa el menú ⋯ para archivarlo y mantener tu bandeja limpia.</p>
               </div>`
             : `<div class="dm-empty-state">
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
@@ -5368,25 +5605,45 @@
 
       list.innerHTML = combined
         .map((entry) => {
+          const isArchivedTab = dmState.tab === 'archived';
+          const arcLabel = isArchivedTab ? 'Sacar' : 'Archivar';
+          const arcIcon = isArchivedTab ? '📂' : '📦';
+          const nextArchiveVal = isArchivedTab ? '0' : '1';
+
           if (entry.kind === 'group') {
             const g = entry.item;
             const tagHtml = g.isPendingInvite
               ? '<span class="dm-pill-tag is-req">Invitación</span>'
               : `<span class="dm-pill-tag is-group-tag">Grupo · ${g.acceptedCount || g.memberCount || 1}</span>`;
             return `
-              <button type="button" class="dm-thread-row ${g.isPendingInvite ? 'is-unread' : ''}" data-open-dm-group="${g.id}">
-                <span class="dm-group-avatar-badge" aria-hidden="true">${escapeHtml(g.avatarEmoji || '💖')}</span>
-                <span class="dm-thread-meta">
-                  <span class="dm-thread-top">
-                    <strong>${escapeHtml(g.name)}</strong>
-                    <span class="dm-thread-time">${escapeHtml(formatDmTime(g.lastMessageAt))}</span>
-                  </span>
-                  <span class="dm-thread-bottom">
-                    <span class="dm-thread-preview">${escapeHtml(g.lastMessagePreview || `${g.memberCount} participantes`)}</span>
-                    ${tagHtml}
-                  </span>
-                </span>
-              </button>`;
+              <div class="dm-swipe-item" data-swipe-kind="group" data-swipe-id="${g.id}">
+                <div class="dm-swipe-actions-tray">
+                  <button type="button" class="dm-swipe-act-btn is-archive" data-dm-archive-kind="group" data-dm-archive-id="${g.id}" data-dm-archive-val="${nextArchiveVal}">
+                    <span aria-hidden="true">${arcIcon}</span>
+                    <span>${arcLabel}</span>
+                  </button>
+                  <button type="button" class="dm-swipe-act-btn is-delete" data-dm-delete-kind="group" data-dm-delete-id="${g.id}" data-dm-delete-label="${escapeHtml(g.name)}">
+                    <span aria-hidden="true">🗑️</span>
+                    <span>Eliminar</span>
+                  </button>
+                </div>
+                <div class="dm-swipe-foreground">
+                  <button type="button" class="dm-thread-row ${g.isPendingInvite ? 'is-unread' : ''}" data-open-dm-group="${g.id}">
+                    <span class="dm-group-avatar-badge" aria-hidden="true">${escapeHtml(g.avatarEmoji || '💖')}</span>
+                    <span class="dm-thread-meta">
+                      <span class="dm-thread-top">
+                        <strong>${escapeHtml(g.name)}</strong>
+                        <span class="dm-thread-time">${escapeHtml(formatDmTime(g.lastMessageAt))}</span>
+                      </span>
+                      <span class="dm-thread-bottom">
+                        <span class="dm-thread-preview">${escapeHtml(g.lastMessagePreview || `${g.memberCount} participantes`)}</span>
+                        ${tagHtml}
+                      </span>
+                    </span>
+                  </button>
+                  <button type="button" class="dm-row-more-btn" data-dm-toggle-tray aria-label="Archivar o eliminar">⋯</button>
+                </div>
+              </div>`;
           }
 
           const t = entry.item;
@@ -5400,21 +5657,36 @@
             ? `<span class="dm-unread-count-pill" aria-label="${t.unreadCount} sin leer">${t.unreadCount > 9 ? '9+' : t.unreadCount}</span>`
             : '';
           return `
-            <button type="button" class="dm-thread-row ${isUnread ? 'is-unread' : ''}" data-open-dm-thread="${t.id}">
-              <span class="dm-thread-avatar-wrap">
-                <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
-              </span>
-              <span class="dm-thread-meta">
-                <span class="dm-thread-top">
-                  <strong>${escapeHtml(u.displayName)}</strong>
-                  <span class="dm-thread-time">${escapeHtml(formatDmTime(t.lastMessageAt))}</span>
-                </span>
-                <span class="dm-thread-bottom">
-                  <span class="dm-thread-preview">${escapeHtml(t.lastMessagePreview || `@${u.alias}`)}</span>
-                  ${tagHtml}
-                </span>
-              </span>
-            </button>`;
+            <div class="dm-swipe-item" data-swipe-kind="dm" data-swipe-id="${t.id}">
+              <div class="dm-swipe-actions-tray">
+                <button type="button" class="dm-swipe-act-btn is-archive" data-dm-archive-kind="dm" data-dm-archive-id="${t.id}" data-dm-archive-val="${nextArchiveVal}">
+                  <span aria-hidden="true">${arcIcon}</span>
+                  <span>${arcLabel}</span>
+                </button>
+                <button type="button" class="dm-swipe-act-btn is-delete" data-dm-delete-kind="dm" data-dm-delete-id="${t.id}" data-dm-delete-label="${escapeHtml(u.displayName)}">
+                  <span aria-hidden="true">🗑️</span>
+                  <span>Eliminar</span>
+                </button>
+              </div>
+              <div class="dm-swipe-foreground">
+                <button type="button" class="dm-thread-row ${isUnread ? 'is-unread' : ''}" data-open-dm-thread="${t.id}">
+                  <span class="dm-thread-avatar-wrap">
+                    <img src="${escapeHtml(u.avatarUrl || '/assets/brand/app-icon.jpg')}" alt="${escapeHtml(u.displayName)}">
+                  </span>
+                  <span class="dm-thread-meta">
+                    <span class="dm-thread-top">
+                      <strong>${escapeHtml(u.displayName)}</strong>
+                      <span class="dm-thread-time">${escapeHtml(formatDmTime(t.lastMessageAt))}</span>
+                    </span>
+                    <span class="dm-thread-bottom">
+                      <span class="dm-thread-preview">${escapeHtml(t.lastMessagePreview || `@${u.alias}`)}</span>
+                      ${tagHtml}
+                    </span>
+                  </span>
+                </button>
+                <button type="button" class="dm-row-more-btn" data-dm-toggle-tray aria-label="Archivar o eliminar">⋯</button>
+              </div>
+            </div>`;
         })
         .join('');
     }
@@ -5438,26 +5710,81 @@
       }
     }
 
-    function buildDmMessageHtml(m, g, t) {
+    function buildVoicePlayerHtml(m, timeLabel, ticksHtml) {
+      const seed = Number(String(m.id || '7').replace(/\D/g, '').slice(-4)) || 17;
+      const bars = Array.from({ length: 22 }, (_, i) => {
+        const h = 24 + ((Math.abs(Math.sin(seed * 0.7 + i * 0.85)) * 76) | 0);
+        return `<span class="dm-voice-bar" data-bar-idx="${i}" style="height:${Math.min(100, h)}%"></span>`;
+      }).join('');
+      const durText = formatDurationSec(m.audioDuration || 0);
+      return `
+        <div class="dm-voice-player" data-voice-msg-id="${escapeHtml(String(m.id))}" data-voice-url="${escapeHtml(m.mediaUrl)}" data-voice-dur="${Number(m.audioDuration || 0)}">
+          <button type="button" class="dm-voice-play-btn" data-voice-toggle="${escapeHtml(String(m.id))}" aria-label="Reproducir nota de voz">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+          </button>
+          <div class="dm-voice-mid">
+            <div class="dm-voice-wave" data-voice-seek="${escapeHtml(String(m.id))}">${bars}</div>
+            <div class="dm-voice-foot">
+              <span class="dm-voice-time-lbl">${escapeHtml(durText)}</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">
+                <button type="button" class="dm-voice-speed-btn" data-voice-speed="${escapeHtml(String(m.id))}">1×</button>
+                <span>${escapeHtml(timeLabel)}</span>${ticksHtml}
+              </span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function formatBubbleBodyHtml(rawText) {
+      const text = String(rawText || '');
+      if (!text) return '';
+      // Format swipe-reply quote lines starting with "↩ "
+      if (text.startsWith('↩ ')) {
+        const nl = text.indexOf('\n');
+        if (nl > 0) {
+          const quotePart = text.slice(2, nl).trim();
+          const mainPart = text.slice(nl + 1).trim();
+          return `<span class="dm-quoted-line">${escapeHtml(quotePart)}</span><span>${escapeHtml(mainPart)}</span>`;
+        }
+      }
+      return `<span>${escapeHtml(text)}</span>`;
+    }
+
+    function buildDmMessageHtml(m, g, t, { isGrouped = false, showAvatar = true } = {}) {
       const isViewOnce = Boolean(m.viewOnce);
+      const isAudio = m.mediaType === 'audio';
       const hasMedia = Boolean(m.mediaUrl || isViewOnce);
+      const isMediaOnlyVisual = Boolean(
+        !isViewOnce &&
+          !isAudio &&
+          m.mediaUrl &&
+          !m.body &&
+          !m.shouldBlurForViewer &&
+          !(m.isSensitive && m.isMine)
+      );
       const senderAlias = g ? m.senderAlias || '' : t?.otherUser?.alias || '';
       const senderName = g ? m.senderName || 'Usuario' : t?.otherUser?.displayName || 'Usuario';
       const senderAvatar = g
         ? m.senderAvatar || '/assets/brand/app-icon.jpg'
         : t?.otherUser?.avatarUrl || '/assets/brand/app-icon.jpg';
-      const kindWord = m.mediaType === 'video' ? 'Video' : 'Foto';
+      const kindWord = isAudio ? 'Nota de voz' : m.mediaType === 'video' ? 'Video' : 'Foto';
+      const timeLabel = m.isPending ? 'Enviando…' : formatDmTime(m.createdAt);
+      const ticksHtml =
+        m.isMine && !m.isPending
+          ? `<span class="dm-read-ticks ${m.isRead ? 'is-read' : ''}" aria-hidden="true">${m.isRead ? '✓✓' : '✓'}</span>`
+          : '';
+      const inlineStampHtml = `<span class="dm-inline-stamp"><span>${escapeHtml(timeLabel)}</span>${ticksHtml}</span>`;
       let mediaHtml = '';
 
       if (isViewOnce) {
         if (m.isMine) {
-          const statusLabel = m.viewedOnce ? 'Abierta · Expirada' : 'Enviada · Desaparece al verla';
+          const statusLabel = m.viewedOnce ? 'Abierta · Expirada' : 'Enviada · Desaparece al abrir';
           mediaHtml = `
             <div class="dm-vo-card ${m.viewedOnce ? 'is-expired' : 'is-unopened'}">
               <div class="dm-vo-row">
                 <span class="dm-vo-circle" aria-hidden="true">${m.viewedOnce ? '✓' : '1'}</span>
                 <div class="dm-vo-text">
-                  <strong>${kindWord} (ver 1 vez)</strong>
+                  <strong>${kindWord} (1 vez)</strong>
                   <span>${statusLabel}</span>
                 </div>
               </div>
@@ -5470,7 +5797,7 @@
                 <span class="dm-vo-circle" aria-hidden="true">✓</span>
                 <div class="dm-vo-text">
                   <strong>${kindWord} abierta · Expirada</strong>
-                  <span>Ya no se puede volver a ver</span>
+                  <span>Ya no se puede volver a abrir</span>
                 </div>
               </div>
             </div>`;
@@ -5495,15 +5822,17 @@
               <div class="dm-vo-row">
                 <span class="dm-vo-circle" aria-hidden="true">1</span>
                 <div class="dm-vo-text">
-                  <strong>${kindWord} para ver una sola vez</strong>
-                  <span>Toca para abrir · Desaparece al cerrar</span>
+                  <strong>${kindWord} · 1 sola vez</strong>
+                  <span>${isAudio ? 'Toca para escuchar · Desaparece al cerrar' : 'Toca para abrir · Desaparece al cerrar'}</span>
                 </div>
               </div>
-              <button type="button" class="dm-vo-open-btn" data-dm-open-once-id="${m.id}">Abrir (1 vez)</button>
+              <button type="button" class="dm-vo-open-btn" data-dm-open-once-id="${m.id}">${isAudio ? 'Escuchar (1 vez)' : 'Abrir (1 vez)'}</button>
             </div>`;
         }
       } else if (m.mediaUrl) {
-        if (m.shouldBlurForViewer) {
+        if (isAudio) {
+          mediaHtml = buildVoicePlayerHtml(m, timeLabel, ticksHtml);
+        } else if (m.shouldBlurForViewer) {
           const mediaKindLabel = m.mediaType === 'video' ? 'Video explícito detectado' : 'Foto explícita detectada';
           const backdropEl =
             m.mediaType === 'video'
@@ -5532,48 +5861,63 @@
             m.isSensitive && m.isMine
               ? `<div class="dm-sender-shield-tag">🛡️ Enviado con bloqueo previo automático al receptor</div>`
               : '';
+          const floatStamp = isMediaOnlyVisual
+            ? `<span class="dm-media-float-stamp"><span>${escapeHtml(timeLabel)}</span>${ticksHtml}</span>`
+            : '';
           if (m.mediaType === 'video') {
             mediaHtml = `
               <div class="dm-media-wrap">
                 <video class="dm-media-video" src="${escapeHtml(m.mediaUrl)}" controls playsinline preload="metadata"></video>
-                ${hideAgainBtn}
+                ${hideAgainBtn}${floatStamp}
               </div>${senderShieldNote}`;
           } else {
             mediaHtml = `
               <div class="dm-media-wrap">
                 <img class="dm-media-img" src="${escapeHtml(m.mediaUrl)}" alt="Foto enviada en chat" loading="lazy" data-dm-zoom-img="${escapeHtml(m.mediaUrl)}">
-                ${hideAgainBtn}
+                ${hideAgainBtn}${floatStamp}
               </div>${senderShieldNote}`;
           }
         }
       }
 
       const bodyHtml = m.body
-        ? `<div class="${hasMedia ? 'dm-bubble-caption' : ''}">${escapeHtml(m.body)}</div>`
+        ? `<div class="${hasMedia ? 'dm-bubble-caption' : 'dm-bubble-text-wrap'}">${formatBubbleBodyHtml(m.body)}${!isAudio && !isMediaOnlyVisual ? inlineStampHtml : ''}</div>`
+        : !isAudio && !isMediaOnlyVisual
+        ? `<div class="dm-bubble-caption" style="padding-top:2px;">${inlineStampHtml}</div>`
         : '';
+
       const groupSenderTag =
-        g && !m.isMine
+        g && !m.isMine && !isGrouped
           ? `<span class="dm-sender-mini-label">${escapeHtml(m.senderName || 'Usuario')} (@${escapeHtml(m.senderAlias || '')})</span>`
           : '';
       const peerAvatarHtml = !m.isMine
-        ? `<img class="dm-msg-mini-avatar" src="${escapeHtml(senderAvatar)}" alt="${escapeHtml(senderName)}" loading="lazy">`
+        ? showAvatar
+          ? `<img class="dm-msg-mini-avatar" src="${escapeHtml(senderAvatar)}" alt="${escapeHtml(senderName)}" loading="lazy">`
+          : '<span class="dm-msg-avatar-spacer" aria-hidden="true"></span>'
         : '';
-      const timeLabel = m.isPending ? 'Enviando…' : formatDmTime(m.createdAt);
-      const ticksHtml = m.isMine && !m.isPending
-        ? `<span class="dm-read-ticks ${m.isRead ? 'is-read' : ''}" aria-hidden="true">${m.isRead ? '✓✓' : '✓'}</span>`
+      const reactionEmoji = dmState.reactions.get(String(m.id)) || '';
+      const reactionHtml = reactionEmoji
+        ? `<span class="dm-bubble-react" aria-label="Reacción">${reactionEmoji}</span>`
         : '';
+      const replyPreviewSnippet = m.body
+        ? m.body.slice(0, 70)
+        : isAudio
+        ? '🎤 Nota de voz'
+        : m.mediaType === 'video'
+        ? '🎥 Video'
+        : '📷 Foto';
 
       return `
-        <div class="dm-msg-row ${m.isMine ? 'is-mine' : 'is-peer'} ${m.isPending ? 'is-pending' : ''}" data-dm-msg-id="${escapeHtml(String(m.id))}">
+        <div class="dm-msg-row ${m.isMine ? 'is-mine' : 'is-peer'} ${m.isPending ? 'is-pending' : ''} ${isGrouped ? 'is-grouped' : ''}" data-dm-msg-id="${escapeHtml(String(m.id))}" data-dm-reply-sender="${escapeHtml(m.isMine ? 'Tú' : senderName)}" data-dm-reply-snippet="${escapeHtml(replyPreviewSnippet)}">
           ${groupSenderTag}
           <div class="dm-msg-cluster">
             ${peerAvatarHtml}
-            <div class="dm-bubble ${hasMedia ? 'has-media' : ''}">
+            <div class="dm-bubble ${hasMedia && !isAudio ? 'has-media' : ''} ${isMediaOnlyVisual ? 'is-media-only' : ''}">
               ${mediaHtml}
               ${bodyHtml}
+              ${reactionHtml}
             </div>
           </div>
-          <span class="dm-msg-meta-inline"><span>${escapeHtml(timeLabel)}</span>${ticksHtml}</span>
         </div>`;
     }
 
@@ -5592,7 +5936,6 @@
     function appendDmMessageRow(m) {
       const scroll = $('#dm-messages-scroll');
       if (!scroll) return;
-      // If hero intro placeholder is currently displayed, clear it first
       if (scroll.querySelector('.dm-hero-intro')) {
         scroll.innerHTML = '';
       }
@@ -5600,8 +5943,17 @@
         patchDmMessageRow(m.id, m);
         return;
       }
+      const prev = dmState.messages.length >= 2 ? dmState.messages[dmState.messages.length - 2] : null;
+      const isGrouped = Boolean(
+        prev &&
+          Number(prev.senderId || (prev.isMine ? 1 : 2)) === Number(m.senderId || (m.isMine ? 1 : 2)) &&
+          Math.abs(parseIsoMs(m.createdAt) - parseIsoMs(prev.createdAt)) < 180000
+      );
       const tpl = document.createElement('template');
-      tpl.innerHTML = buildDmMessageHtml(m, dmState.openGroup, dmState.openThread).trim();
+      tpl.innerHTML = buildDmMessageHtml(m, dmState.openGroup, dmState.openThread, {
+        isGrouped,
+        showAvatar: true,
+      }).trim();
       if (tpl.content.firstElementChild) {
         scroll.appendChild(tpl.content.firstElementChild);
       }
@@ -5616,8 +5968,13 @@
         appendDmMessageRow(updatedMsg);
         return;
       }
+      const wasGrouped = existing.classList.contains('is-grouped');
+      const hadAvatar = Boolean(existing.querySelector('.dm-msg-mini-avatar'));
       const tpl = document.createElement('template');
-      tpl.innerHTML = buildDmMessageHtml(updatedMsg, dmState.openGroup, dmState.openThread).trim();
+      tpl.innerHTML = buildDmMessageHtml(updatedMsg, dmState.openGroup, dmState.openThread, {
+        isGrouped: wasGrouped,
+        showAvatar: hadAvatar || !existing.classList.contains('is-peer'),
+      }).trim();
       if (tpl.content.firstElementChild) {
         existing.replaceWith(tpl.content.firstElementChild);
       }
@@ -5658,6 +6015,8 @@
       const btnDecline = $('#btn-dm-decline');
       const btnBlockFromReq = $('#btn-dm-block-from-req');
       const btnBlockHeader = $('#btn-dm-block-peer');
+      const popBlockLbl = $('#dm-pop-block-label');
+      const popArchiveLbl = $('#dm-pop-archive-label');
       const composer = $('#dm-composer');
       const textInput = $('#dm-text-input');
       const attachBtn = $('#btn-dm-attach');
@@ -5678,6 +6037,8 @@
           btnBlockHeader.title = 'Salir del grupo';
           btnBlockHeader.setAttribute('aria-label', 'Salir del grupo');
         }
+        if (popBlockLbl) popBlockLbl.textContent = 'Salir del grupo';
+        if (popArchiveLbl) popArchiveLbl.textContent = g.isArchived ? 'Sacar de archivados' : 'Archivar grupo';
         if (outBanner) outBanner.hidden = true;
         if (permCard) {
           permCard.hidden = !g.isPendingInvite;
@@ -5685,13 +6046,13 @@
           if (permTitle) permTitle.textContent = `¿Deseas unirte al grupo «${g.name}»?`;
           if (permDesc) {
             permDesc.textContent =
-              'Al unirte podrás enviar mensajes, fotos, videos y contenido de una sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
+              'Al unirte podrás enviar mensajes, notas de voz, fotos, videos y contenido de una sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
           }
           if (btnAccept) btnAccept.textContent = 'Unirme al grupo';
           if (btnDecline) btnDecline.textContent = 'Rechazar';
           if (btnBlockFromReq) btnBlockFromReq.hidden = true;
         }
-        if (composer) composer.hidden = Boolean(g.isPendingInvite);
+        if (composer) composer.hidden = Boolean(g.isPendingInvite || dmState.isRecording);
         if (textInput) {
           textInput.disabled = !g.canSendMessages;
           textInput.placeholder = g.canSendMessages ? `Mensaje en ${g.name}...` : 'Acepta la invitación...';
@@ -5720,6 +6081,8 @@
           btnBlockHeader.title = 'Bloquear usuario';
           btnBlockHeader.setAttribute('aria-label', 'Bloquear usuario');
         }
+        if (popBlockLbl) popBlockLbl.textContent = 'Bloquear usuario';
+        if (popArchiveLbl) popArchiveLbl.textContent = t.isArchived ? 'Sacar de archivados' : 'Archivar chat';
         if (outBanner) {
           outBanner.hidden = !(t.isPendingOutgoing && (t.messageCount > 0 || dmState.messages.length > 0));
           if (outText) {
@@ -5732,13 +6095,13 @@
           if (permTitle) permTitle.textContent = `¿Permitir que @${peer.alias} chatee contigo?`;
           if (permDesc) {
             permDesc.textContent =
-              'Si aceptas podrán enviarse mensajes, fotos y archivos de 1 sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
+              'Si aceptas podrán enviarse mensajes, notas de voz, fotos y archivos de 1 sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
           }
           if (btnAccept) btnAccept.textContent = 'Aceptar permiso';
           if (btnDecline) btnDecline.textContent = 'Rechazar';
           if (btnBlockFromReq) btnBlockFromReq.hidden = false;
         }
-        if (composer) composer.hidden = Boolean(t.isPendingIncoming);
+        if (composer) composer.hidden = Boolean(t.isPendingIncoming || dmState.isRecording);
         if (textInput) {
           textInput.disabled = !t.canSendMessages;
           textInput.placeholder = !t.canSendMessages
@@ -5750,6 +6113,7 @@
         if (attachBtn) attachBtn.disabled = !t.canSendMedia || dmState.sendingMedia;
         if (sendBtn) sendBtn.disabled = !t.canSendMessages || dmState.sendingMedia;
       }
+      syncComposerActionButton();
       return true;
     }
 
@@ -5845,15 +6209,33 @@
       }
 
       let lastDateLabel = '';
-      scroll.innerHTML = dmState.messages
-        .map((m) => {
+      const msgs = dmState.messages;
+      scroll.innerHTML = msgs
+        .map((m, idx) => {
           const dLabel = formatDmDatePill(m.createdAt);
-          const dateHtml =
-            dLabel && dLabel !== lastDateLabel
-              ? `<div class="dm-date-pill">${escapeHtml(dLabel)}</div>`
-              : '';
+          const dateChanged = Boolean(dLabel && dLabel !== lastDateLabel);
+          const dateHtml = dateChanged ? `<div class="dm-date-pill">${escapeHtml(dLabel)}</div>` : '';
           if (dLabel) lastDateLabel = dLabel;
-          return `${dateHtml}${buildDmMessageHtml(m, g, t)}`;
+
+          const prev = idx > 0 ? msgs[idx - 1] : null;
+          const next = idx < msgs.length - 1 ? msgs[idx + 1] : null;
+          const sameSenderPrev = Boolean(
+            !dateChanged &&
+              prev &&
+              Number(prev.senderId || (prev.isMine ? 1 : 2)) === Number(m.senderId || (m.isMine ? 1 : 2)) &&
+              Math.abs(parseIsoMs(m.createdAt) - parseIsoMs(prev.createdAt)) < 180000
+          );
+          const nextDate = next ? formatDmDatePill(next.createdAt) : '';
+          const sameSenderNext = Boolean(
+            next &&
+              (!nextDate || nextDate === dLabel) &&
+              Number(next.senderId || (next.isMine ? 1 : 2)) === Number(m.senderId || (m.isMine ? 1 : 2)) &&
+              Math.abs(parseIsoMs(next.createdAt) - parseIsoMs(m.createdAt)) < 180000
+          );
+          return `${dateHtml}${buildDmMessageHtml(m, g, t, {
+            isGrouped: sameSenderPrev,
+            showAvatar: !sameSenderNext,
+          })}`;
         })
         .join('');
       scrollDmToBottom(false);
@@ -5933,6 +6315,7 @@
         dmState.openThread = null;
         dmState.openGroup = null;
         clearPendingMedia();
+        clearReplyQuote();
         renderDmThread();
       }
       if (dmState.inboxLoaded) {
@@ -5941,12 +6324,14 @@
       try {
         const [threadsRes, groupsRes] = await Promise.all([
           api('/api/chat/threads'),
-          api('/api/chat/groups').catch(() => ({ active: [], invites: [] })),
+          api('/api/chat/groups').catch(() => ({ active: [], invites: [], archived: [] })),
         ]);
         dmState.activeThreads = Array.isArray(threadsRes.active) ? threadsRes.active : [];
         dmState.requestThreads = Array.isArray(threadsRes.requests) ? threadsRes.requests : [];
+        dmState.archivedThreads = Array.isArray(threadsRes.archived) ? threadsRes.archived : [];
         dmState.activeGroups = Array.isArray(groupsRes.active) ? groupsRes.active : [];
         dmState.inviteGroups = Array.isArray(groupsRes.invites) ? groupsRes.invites : [];
+        dmState.archivedGroups = Array.isArray(groupsRes.archived) ? groupsRes.archived : [];
         dmState.inboxLoaded = true;
         updateDmBadge(threadsRes.totalUnread || 0);
         renderDmInbox();
@@ -5964,7 +6349,7 @@
       }
       // Instant 0ms pane switch from cached thread metadata!
       if (!incremental) {
-        const cached = [...dmState.activeThreads, ...dmState.requestThreads].find(
+        const cached = [...dmState.activeThreads, ...dmState.requestThreads, ...dmState.archivedThreads].find(
           (x) => Number(x.id) === Number(threadId)
         );
         if (cached && (!dmState.openThread || Number(dmState.openThread.id) !== Number(threadId))) {
@@ -5999,7 +6384,7 @@
         return;
       }
       if (!incremental) {
-        const cached = [...dmState.activeGroups, ...dmState.inviteGroups].find(
+        const cached = [...dmState.activeGroups, ...dmState.inviteGroups, ...dmState.archivedGroups].find(
           (x) => Number(x.id) === Number(groupId)
         );
         if (cached && (!dmState.openGroup || Number(dmState.openGroup.id) !== Number(groupId))) {
@@ -6646,6 +7031,7 @@
       if (nameEl) nameEl.textContent = `${isVideo ? '🎥 ' : '📷 '}${file.name}`;
       if (bar) bar.hidden = false;
       syncViewOnceToggleUi();
+      syncComposerActionButton();
 
       // For videos only, grab a fast 224x224 frame in background so the server neural net can analyze videos too!
       if (isVideo) {
@@ -6655,10 +7041,323 @@
       }
     });
 
+    $('#dm-text-input')?.addEventListener('input', syncComposerActionButton);
+    $('#dm-text-input')?.addEventListener('focus', () => {
+      setTimeout(() => {
+        syncDmVisualViewport();
+        scrollDmToBottom(false);
+      }, 120);
+    });
+
     $('#btn-dm-clear-media')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
       clearPendingMedia();
     });
+    $('#btn-dm-clear-reply')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      clearReplyQuote();
+    });
+
+    // Thread header customize & overflow menu popover
+    $('#btn-dm-customize')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      closeThreadPopover();
+      openChatCustomizeModal();
+    });
+    $('#btn-dm-customize-inbox')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openChatCustomizeModal();
+    });
+    $('#btn-opt-chat-theme')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      openChatCustomizeModal();
+    });
+    $('#btn-notif-sound-test')?.addEventListener('click', () => {
+      window.Lati2Sound?.notification?.();
+    });
+    $('#btn-notif-sound-change')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const outbox = $('#dialog-outbox');
+      if (outbox?.open) outbox.close();
+      openChatCustomizeModal();
+    });
+    $('#btn-dm-thread-menu')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.Lati2Sound?.tap();
+      const pop = $('#dm-thread-popover');
+      const btn = $('#btn-dm-thread-menu');
+      if (!pop) return;
+      const nextOpen = pop.hidden;
+      pop.hidden = !nextOpen;
+      if (btn) btn.setAttribute('aria-expanded', String(nextOpen));
+    });
+    $('#btn-dm-pop-customize')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      closeThreadPopover();
+      openChatCustomizeModal();
+    });
+    $('#btn-dm-pop-archive')?.addEventListener('click', () => {
+      closeThreadPopover();
+      if (dmState.openGroup) {
+        archiveDmChat('group', dmState.openGroup.id, !dmState.openGroup.isArchived);
+      } else if (dmState.openThread) {
+        archiveDmChat('dm', dmState.openThread.id, !dmState.openThread.isArchived);
+      }
+    });
+    $('#btn-dm-pop-delete')?.addEventListener('click', () => {
+      closeThreadPopover();
+      if (dmState.openGroup) {
+        deleteDmChat('group', dmState.openGroup.id, dmState.openGroup.name);
+      } else if (dmState.openThread) {
+        deleteDmChat('dm', dmState.openThread.id, dmState.openThread.otherUser?.displayName || '');
+      }
+    });
+
+    // ---- VOICE NOTES RECORDER (iOS Safari MP4 + Android/Chrome WebM/Opus) ----
+    function pickSupportedVoiceMime() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg'];
+      for (const m of candidates) {
+        try {
+          if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) return m;
+        } catch { /* ok */ }
+      }
+      return '';
+    }
+
+    function cleanupVoiceRecorderUi() {
+      dmState.isRecording = false;
+      clearInterval(dmState.recTimerId);
+      dmState.recTimerId = null;
+      if (dmState.recStream) {
+        try { dmState.recStream.getTracks().forEach((tr) => tr.stop()); } catch { /* ok */ }
+        dmState.recStream = null;
+      }
+      dmState.mediaRecorder = null;
+      const recBar = $('#dm-voice-rec-bar');
+      if (recBar) recBar.hidden = true;
+      const voBtn = $('#btn-dm-voice-vo');
+      if (voBtn) voBtn.setAttribute('aria-pressed', 'false');
+      dmState.recViewOnce = false;
+      renderDmThreadHeaderAndComposer();
+    }
+
+    async function sendVoiceNoteBlob(blob, durationSec, isViewOnce) {
+      const g = dmState.openGroup;
+      const t = dmState.openThread;
+      if (!t && !g) return;
+      if (!blob || blob.size < 120) {
+        showToast('La nota de voz fue muy corta. Intenta grabar un poco más.');
+        return;
+      }
+      const endpoint = g ? `/api/chat/groups/${g.id}/messages` : `/api/chat/threads/${t.id}/messages`;
+      const mime = String(blob.type || 'audio/webm').split(';')[0] || 'audio/webm';
+      const ext = mime.includes('mp4') || mime.includes('m4a') ? '.m4a' : mime.includes('ogg') ? '.ogg' : '.webm';
+      const file = new File([blob], `voice-${Date.now()}${ext}`, { type: mime });
+      const dur = Math.max(1, Math.round(durationSec || 1));
+
+      dmState.sendingMedia = true;
+      const tempId = `tmp_voice_${Date.now()}`;
+      const localObjUrl = URL.createObjectURL(blob);
+      const optimisticVoice = {
+        id: tempId,
+        isMine: true,
+        isPending: true,
+        body: '',
+        mediaUrl: isViewOnce ? '' : localObjUrl,
+        mediaType: 'audio',
+        audioDuration: dur,
+        viewOnce: Boolean(isViewOnce),
+        viewedOnce: false,
+        createdAt: new Date().toISOString(),
+      };
+      dmState.messages.push(optimisticVoice);
+      appendDmMessageRow(optimisticVoice);
+      window.Lati2Sound?.voiceSend?.();
+
+      try {
+        const fd = new FormData();
+        fd.append('media', file);
+        fd.append('audioDuration', String(dur));
+        if (isViewOnce) fd.append('viewOnce', 'true');
+        const res = await api(endpoint, { method: 'POST', body: fd, timeoutMs: 35000 });
+        if (g && res.group) dmState.openGroup = res.group;
+        if (!g && res.thread) dmState.openThread = res.thread;
+        if (res.message) {
+          dmState.messages = dmState.messages.map((m) => (m.id === tempId ? res.message : m));
+          patchDmMessageRow(tempId, res.message);
+        }
+      } catch (err) {
+        dmState.messages = dmState.messages.filter((m) => m.id !== tempId);
+        removeDmMessageRow(tempId);
+        window.Lati2Sound?.error?.();
+        showToast(err.message || 'No se pudo enviar la nota de voz.');
+      } finally {
+        try { URL.revokeObjectURL(localObjUrl); } catch { /* ok */ }
+        dmState.sendingMedia = false;
+        renderDmThreadHeaderAndComposer();
+      }
+    }
+
+    async function startVoiceRecording() {
+      const canMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
+      if (!canMedia) {
+        showToast('Primero se necesita permiso aceptado para enviar notas de voz.');
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('Tu navegador no permite grabar notas de voz aquí. Usa Safari o Chrome actualizado.');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = pickSupportedVoiceMime();
+        const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        dmState.recStream = stream;
+        dmState.mediaRecorder = mr;
+        dmState.recChunks = [];
+        dmState.recStartAt = Date.now();
+        dmState.recShouldSend = false;
+        dmState.recViewOnce = false;
+        dmState.isRecording = true;
+
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) dmState.recChunks.push(ev.data);
+        };
+        mr.onstop = () => {
+          const shouldSend = dmState.recShouldSend;
+          const isVO = dmState.recViewOnce;
+          const durSec = Math.max(1, Math.round((Date.now() - dmState.recStartAt) / 1000));
+          const blob = new Blob(dmState.recChunks, { type: mr.mimeType || mimeType || 'audio/webm' });
+          cleanupVoiceRecorderUi();
+          if (shouldSend) sendVoiceNoteBlob(blob, durSec, isVO);
+        };
+
+        mr.start(200);
+        window.Lati2Sound?.voiceStart?.();
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* ok */ }
+
+        const recBar = $('#dm-voice-rec-bar');
+        const composer = $('#dm-composer');
+        const timerEl = $('#dm-voice-rec-timer');
+        if (composer) composer.hidden = true;
+        if (recBar) recBar.hidden = false;
+        if (timerEl) timerEl.textContent = '0:00';
+
+        clearInterval(dmState.recTimerId);
+        dmState.recTimerId = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - dmState.recStartAt) / 1000);
+          if (timerEl) timerEl.textContent = formatDurationSec(elapsed);
+          if (elapsed >= 180) stopVoiceRecording(true);
+        }, 250);
+      } catch (err) {
+        cleanupVoiceRecorderUi();
+        showToast(
+          err?.name === 'NotAllowedError'
+            ? 'Activa el permiso de micrófono en tu navegador para grabar notas de voz.'
+            : 'No pudimos acceder al micrófono de tu dispositivo.'
+        );
+      }
+    }
+
+    function stopVoiceRecording(send) {
+      if (!dmState.isRecording || !dmState.mediaRecorder) return;
+      dmState.recShouldSend = Boolean(send);
+      try {
+        if (dmState.mediaRecorder.state !== 'inactive') {
+          dmState.mediaRecorder.stop();
+        } else {
+          cleanupVoiceRecorderUi();
+        }
+      } catch {
+        cleanupVoiceRecorderUi();
+      }
+    }
+
+    $('#btn-dm-voice')?.addEventListener('click', () => startVoiceRecording());
+    $('#btn-dm-voice-cancel')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      stopVoiceRecording(false);
+    });
+    $('#btn-dm-voice-send')?.addEventListener('click', () => stopVoiceRecording(true));
+    $('#btn-dm-voice-vo')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      dmState.recViewOnce = !dmState.recViewOnce;
+      const btn = $('#btn-dm-voice-vo');
+      if (btn) btn.setAttribute('aria-pressed', String(dmState.recViewOnce));
+      showToast(dmState.recViewOnce ? '① Nota de voz de una sola escucha activada.' : 'Nota de voz normal.');
+    });
+
+    // ---- VOICE NOTE WAVEFORM PLAYER ----
+    function stopActiveVoiceAudio() {
+      if (dmState.activeAudio) {
+        try { dmState.activeAudio.pause(); } catch { /* ok */ }
+        dmState.activeAudio = null;
+      }
+      if (dmState.activeVoiceMsgId) {
+        const prevBtn = document.querySelector(`[data-voice-toggle="${CSS.escape(String(dmState.activeVoiceMsgId))}"]`);
+        if (prevBtn) {
+          prevBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg>';
+        }
+        dmState.activeVoiceMsgId = null;
+      }
+    }
+
+    function updateVoicePlayerProgress(msgId, currentTime, duration) {
+      const box = document.querySelector(`.dm-voice-player[data-voice-msg-id="${CSS.escape(String(msgId))}"]`);
+      if (!box) return;
+      const ratio = duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0;
+      const bars = box.querySelectorAll('.dm-voice-bar');
+      const litCount = Math.round(ratio * bars.length);
+      bars.forEach((b, i) => b.classList.toggle('is-played', i < litCount));
+      const lbl = box.querySelector('.dm-voice-time-lbl');
+      if (lbl) lbl.textContent = formatDurationSec(currentTime > 0 ? currentTime : duration);
+    }
+
+    function toggleVoicePlayback(msgId) {
+      const box = document.querySelector(`.dm-voice-player[data-voice-msg-id="${CSS.escape(String(msgId))}"]`);
+      if (!box) return;
+      const url = box.dataset.voiceUrl;
+      if (!url) return;
+
+      if (dmState.activeVoiceMsgId === String(msgId) && dmState.activeAudio) {
+        if (dmState.activeAudio.paused) {
+          dmState.activeAudio.play().catch(() => {});
+          const btn = box.querySelector('.dm-voice-play-btn');
+          if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+        } else {
+          dmState.activeAudio.pause();
+          const btn = box.querySelector('.dm-voice-play-btn');
+          if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>';
+        }
+        return;
+      }
+
+      stopActiveVoiceAudio();
+      const audio = new Audio(url);
+      audio.playbackRate = dmState.voiceSpeed || 1;
+      dmState.activeAudio = audio;
+      dmState.activeVoiceMsgId = String(msgId);
+      const btn = box.querySelector('.dm-voice-play-btn');
+      if (btn) btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+
+      const fallbackDur = Number(box.dataset.voiceDur || 0);
+      audio.addEventListener('timeupdate', () => {
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : fallbackDur;
+        updateVoicePlayerProgress(msgId, audio.currentTime, dur);
+      });
+      audio.addEventListener('ended', () => {
+        updateVoicePlayerProgress(msgId, 0, Number.isFinite(audio.duration) ? audio.duration : fallbackDur);
+        stopActiveVoiceAudio();
+      });
+      audio.addEventListener('error', () => {
+        stopActiveVoiceAudio();
+        showToast('No se pudo reproducir esta nota de voz.');
+      });
+      audio.play().catch(() => {
+        stopActiveVoiceAudio();
+      });
+    }
 
     // Ultra-Fluid 0ms Optimistic Text Send + Fast Compressed Photo/Video Send (1-to-1 DM OR Group)
     $('#dm-composer')?.addEventListener('submit', async (e) => {
@@ -6667,9 +7366,14 @@
       const t = dmState.openThread;
       if (!t && !g) return;
       const input = $('#dm-text-input');
-      const text = (input?.value || '').trim();
+      let text = (input?.value || '').trim();
       const file = dmState.pendingFile;
       if (!text && !file) return;
+
+      if (text && dmState.replyTo) {
+        text = `↩ ${dmState.replyTo.senderName}: ${dmState.replyTo.snippet}\n${text}`.slice(0, 1500);
+        clearReplyQuote();
+      }
 
       const endpoint = g ? `/api/chat/groups/${g.id}/messages` : `/api/chat/threads/${t.id}/messages`;
 
@@ -6686,6 +7390,7 @@
           createdAt: new Date().toISOString(),
         };
         if (input) input.value = '';
+        syncComposerActionButton();
         dmState.messages.push(optimisticMsg);
         appendDmMessageRow(optimisticMsg);
         window.Lati2Sound?.tap();
@@ -6707,6 +7412,7 @@
           dmState.messages = dmState.messages.filter((m) => m.id !== tempId);
           removeDmMessageRow(tempId);
           if (input && !input.value) input.value = text;
+          syncComposerActionButton();
           window.Lati2Sound?.error();
           showToast(err.message);
         }
@@ -6771,8 +7477,258 @@
       }
     });
 
-    // Delegated clicks inside DM, Groups, View-Once, Multi-Recipient Modal & Feed DM buttons
+    // ---- CHAT TOUCH GESTURES: SWIPE-LEFT ARCHIVE/DELETE IN INBOX, SWIPE-RIGHT REPLY & DOUBLE-TAP ❤️ IN MESSAGES ----
+    (function bindChatTouchInteractions() {
+      // 1) Inbox swipe-left to reveal Archive / Delete buttons
+      const inboxList = $('#dm-threads-list');
+      let swipeItem = null;
+      let sStartX = 0;
+      let sStartY = 0;
+      let sDragging = false;
+      let sBaseOffset = 0;
+
+      inboxList?.addEventListener(
+        'touchstart',
+        (ev) => {
+          const item = ev.target.closest('.dm-swipe-item');
+          if (!item || ev.touches.length !== 1) return;
+          swipeItem = item;
+          sStartX = ev.touches[0].clientX;
+          sStartY = ev.touches[0].clientY;
+          sDragging = false;
+          sBaseOffset = item.classList.contains('is-tray-open') ? -148 : 0;
+        },
+        { passive: true }
+      );
+      inboxList?.addEventListener(
+        'touchmove',
+        (ev) => {
+          if (!swipeItem || ev.touches.length !== 1) return;
+          const dx = ev.touches[0].clientX - sStartX;
+          const dy = ev.touches[0].clientY - sStartY;
+          if (!sDragging) {
+            if (Math.abs(dx) < 12) return;
+            if (Math.abs(dy) > Math.abs(dx)) {
+              swipeItem = null;
+              return;
+            }
+            sDragging = true;
+            closeAllSwipeTrays(swipeItem);
+            swipeItem.classList.add('is-swiping');
+          }
+          const fg = swipeItem.querySelector('.dm-swipe-foreground');
+          const nextX = Math.max(-154, Math.min(0, sBaseOffset + dx));
+          if (fg) fg.style.transform = `translate3d(${nextX}px, 0, 0)`;
+        },
+        { passive: true }
+      );
+      inboxList?.addEventListener('touchend', () => {
+        if (!swipeItem) return;
+        const item = swipeItem;
+        swipeItem = null;
+        item.classList.remove('is-swiping');
+        if (!sDragging) return;
+        const fg = item.querySelector('.dm-swipe-foreground');
+        const cur = fg ? parseFloat((fg.style.transform.match(/-?\d+(\.\d+)?/) || ['0'])[0]) : 0;
+        if (cur < -54) {
+          item.classList.add('is-tray-open');
+          if (fg) fg.style.transform = 'translate3d(-148px, 0, 0)';
+          window.Lati2Sound?.swipe?.();
+        } else {
+          item.classList.remove('is-tray-open');
+          if (fg) fg.style.transform = '';
+        }
+      });
+
+      // 2) Message stream: Swipe-Right to Reply + Double-Tap to ❤️ React
+      const scrollEl = $('#dm-messages-scroll');
+      let msgRow = null;
+      let mStartX = 0;
+      let mStartY = 0;
+      let mSwiped = false;
+      let lastTapId = '';
+      let lastTapAt = 0;
+
+      scrollEl?.addEventListener(
+        'touchstart',
+        (ev) => {
+          const row = ev.target.closest('.dm-msg-row');
+          if (!row || ev.touches.length !== 1) return;
+          if (ev.touches[0].clientX <= 34) return; // Leave left screen edge for iOS/Android swipe-back!
+          msgRow = row;
+          mStartX = ev.touches[0].clientX;
+          mStartY = ev.touches[0].clientY;
+          mSwiped = false;
+        },
+        { passive: true }
+      );
+      scrollEl?.addEventListener(
+        'touchmove',
+        (ev) => {
+          if (!msgRow || ev.touches.length !== 1) return;
+          const dx = ev.touches[0].clientX - mStartX;
+          const dy = ev.touches[0].clientY - mStartY;
+          if (Math.abs(dy) > 22 && !mSwiped) {
+            msgRow = null;
+            return;
+          }
+          if (dx > 14 && dx > Math.abs(dy) * 1.3) {
+            mSwiped = true;
+            const bubble = msgRow.querySelector('.dm-bubble');
+            if (bubble) bubble.style.transform = `translate3d(${Math.min(54, dx * 0.65)}px, 0, 0)`;
+          }
+        },
+        { passive: true }
+      );
+      scrollEl?.addEventListener('touchend', () => {
+        if (!msgRow) return;
+        const row = msgRow;
+        msgRow = null;
+        const bubble = row.querySelector('.dm-bubble');
+        const dist = bubble ? parseFloat((bubble.style.transform.match(/-?\d+(\.\d+)?/) || ['0'])[0]) : 0;
+        if (bubble) bubble.style.transform = '';
+        if (mSwiped && dist >= 34) {
+          setReplyQuote(row.dataset.dmReplySender, row.dataset.dmReplySnippet);
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* ok */ }
+        }
+      });
+
+      // Double-tap / double-click any bubble to toggle ❤️ reaction
+      scrollEl?.addEventListener('click', (ev) => {
+        const bubble = ev.target.closest('.dm-bubble');
+        if (!bubble || ev.target.closest('button, video, audio, img[data-dm-zoom-img]')) return;
+        const row = bubble.closest('.dm-msg-row');
+        const id = row?.dataset.dmMsgId;
+        if (!id) return;
+        const now = Date.now();
+        if (lastTapId === id && now - lastTapAt < 340) {
+          lastTapId = '';
+          lastTapAt = 0;
+          if (dmState.reactions.get(id) === '❤️') dmState.reactions.delete(id);
+          else {
+            dmState.reactions.set(id, '❤️');
+            window.Lati2Sound?.heartbeat?.();
+            if (navigator.vibrate) try { navigator.vibrate(14); } catch { /* ok */ }
+          }
+          const msgObj = dmState.messages.find((m) => String(m.id) === String(id));
+          if (msgObj) patchDmMessageRow(id, msgObj);
+        } else {
+          lastTapId = id;
+          lastTapAt = now;
+        }
+      });
+    })();
+
+    // Delegated clicks inside DM, Groups, View-Once, Personalization, Voice Player, Archive/Delete & Feed DM buttons
     document.addEventListener('click', async (e) => {
+      if (!e.target.closest('#dm-thread-popover') && !e.target.closest('#btn-dm-thread-menu')) {
+        closeThreadPopover();
+      }
+      if (!e.target.closest('.dm-swipe-item')) {
+        closeAllSwipeTrays();
+      }
+
+      // Chat Personalization Pickers
+      const bgPick = e.target.closest('[data-set-chat-bg]');
+      if (bgPick) {
+        window.Lati2Sound?.tap();
+        chatPrefs.bg = bgPick.dataset.setChatBg || 'seda';
+        applyChatPrefs();
+        return;
+      }
+      const bubPick = e.target.closest('[data-set-chat-bubble]');
+      if (bubPick) {
+        window.Lati2Sound?.tap();
+        chatPrefs.bubble = bubPick.dataset.setChatBubble || 'auto';
+        applyChatPrefs();
+        return;
+      }
+      const fontPick = e.target.closest('[data-set-chat-font]');
+      if (fontPick) {
+        window.Lati2Sound?.tap();
+        chatPrefs.font = fontPick.dataset.setChatFont || 'md';
+        applyChatPrefs();
+        return;
+      }
+      const soundPick = e.target.closest('[data-set-notif-sound]');
+      if (soundPick) {
+        window.Lati2Sound?.setNotifSound?.(soundPick.dataset.setNotifSound, true);
+        applyChatPrefs();
+        return;
+      }
+
+      // Voice Note Play / Speed / Seek
+      const voiceToggle = e.target.closest('[data-voice-toggle]');
+      if (voiceToggle) {
+        e.stopPropagation();
+        toggleVoicePlayback(voiceToggle.dataset.voiceToggle);
+        return;
+      }
+      const voiceSpeedBtn = e.target.closest('[data-voice-speed]');
+      if (voiceSpeedBtn) {
+        e.stopPropagation();
+        window.Lati2Sound?.tap();
+        const speeds = [1, 1.5, 2];
+        const nextIdx = (speeds.indexOf(dmState.voiceSpeed) + 1) % speeds.length;
+        dmState.voiceSpeed = speeds[nextIdx];
+        if (dmState.activeAudio) dmState.activeAudio.playbackRate = dmState.voiceSpeed;
+        $$('.dm-voice-speed-btn').forEach((b) => { b.textContent = `${dmState.voiceSpeed}×`; });
+        return;
+      }
+      const voiceWave = e.target.closest('[data-voice-seek]');
+      if (voiceWave) {
+        const msgId = voiceWave.dataset.voiceSeek;
+        if (dmState.activeVoiceMsgId === String(msgId) && dmState.activeAudio && Number.isFinite(dmState.activeAudio.duration)) {
+          const rect = voiceWave.getBoundingClientRect();
+          const pct = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
+          dmState.activeAudio.currentTime = pct * dmState.activeAudio.duration;
+        } else {
+          toggleVoicePlayback(msgId);
+        }
+        return;
+      }
+
+      // Inbox row "⋯" toggle for Archive / Delete tray
+      const trayToggle = e.target.closest('[data-dm-toggle-tray]');
+      if (trayToggle) {
+        e.stopPropagation();
+        window.Lati2Sound?.tap();
+        const item = trayToggle.closest('.dm-swipe-item');
+        if (!item) return;
+        const willOpen = !item.classList.contains('is-tray-open');
+        closeAllSwipeTrays(willOpen ? item : null);
+        item.classList.toggle('is-tray-open', willOpen);
+        const fg = item.querySelector('.dm-swipe-foreground');
+        if (fg) fg.style.transform = willOpen ? 'translate3d(-148px, 0, 0)' : '';
+        return;
+      }
+
+      // Inbox Archive / Unarchive action
+      const archiveBtn = e.target.closest('[data-dm-archive-id]');
+      if (archiveBtn) {
+        e.stopPropagation();
+        closeAllSwipeTrays();
+        archiveDmChat(
+          archiveBtn.dataset.dmArchiveKind || 'dm',
+          Number(archiveBtn.dataset.dmArchiveId),
+          archiveBtn.dataset.dmArchiveVal !== '0'
+        );
+        return;
+      }
+
+      // Inbox Delete action
+      const deleteBtn = e.target.closest('[data-dm-delete-id]');
+      if (deleteBtn) {
+        e.stopPropagation();
+        closeAllSwipeTrays();
+        deleteDmChat(
+          deleteBtn.dataset.dmDeleteKind || 'dm',
+          Number(deleteBtn.dataset.dmDeleteId),
+          deleteBtn.dataset.dmDeleteLabel || ''
+        );
+        return;
+      }
+
       const feedDmBtn = e.target.closest('[data-feed-dm]');
       if (feedDmBtn) {
         window.Lati2Sound?.tap();
@@ -6791,13 +7747,19 @@
       const dmTabBtn = e.target.closest('[data-dm-tab]');
       if (dmTabBtn) {
         window.Lati2Sound?.tap();
-        dmState.tab = dmTabBtn.dataset.dmTab === 'requests' ? 'requests' : 'active';
+        const nextTab = dmTabBtn.dataset.dmTab;
+        dmState.tab = nextTab === 'requests' ? 'requests' : nextTab === 'archived' ? 'archived' : 'active';
         renderDmInbox();
         return;
       }
 
       const threadRow = e.target.closest('[data-open-dm-thread]');
       if (threadRow) {
+        const swipeWrap = threadRow.closest('.dm-swipe-item');
+        if (swipeWrap?.classList.contains('is-tray-open')) {
+          closeAllSwipeTrays();
+          return;
+        }
         window.Lati2Sound?.tap();
         openDmThreadById(Number(threadRow.dataset.openDmThread));
         return;
@@ -6805,6 +7767,11 @@
 
       const groupRow = e.target.closest('[data-open-dm-group]');
       if (groupRow) {
+        const swipeWrap = groupRow.closest('.dm-swipe-item');
+        if (swipeWrap?.classList.contains('is-tray-open')) {
+          closeAllSwipeTrays();
+          return;
+        }
         window.Lati2Sound?.tap();
         openDmGroupById(Number(groupRow.dataset.openDmGroup));
         return;
@@ -6832,7 +7799,7 @@
         return;
       }
 
-      // Open View-Once ("Ver una sola vez") disappearing photo/video in full-screen cinema modal
+      // Open View-Once ("Ver una sola vez") disappearing photo/video/voice note in full-screen cinema modal
       const openOnceBtn = e.target.closest('[data-dm-open-once-id]');
       if (openOnceBtn) {
         window.Lati2Sound?.tap();
@@ -6854,12 +7821,24 @@
           const subEl = $('#vo-cinema-sub');
           const stage = $('#vo-media-stage');
           const foot = dlg?.querySelector('.vo-cinema-foot');
-          if (titleEl) titleEl.textContent = res.mediaType === 'video' ? 'Video · Ver 1 sola vez' : 'Foto · Ver 1 sola vez';
+          if (titleEl) {
+            titleEl.textContent =
+              res.mediaType === 'audio'
+                ? 'Nota de voz · Escuchar 1 vez'
+                : res.mediaType === 'video'
+                ? 'Video · Ver 1 sola vez'
+                : 'Foto · Ver 1 sola vez';
+          }
           if (subEl) subEl.textContent = 'Se eliminó del servidor · Desaparece al cerrar';
-          if (foot) foot.textContent = '🛡️ Contenido de una sola vista · No se puede volver a abrir';
+          if (foot) foot.textContent = '🛡️ Contenido de una sola vez · No se puede volver a abrir';
           if (stage) {
             stage.innerHTML =
-              res.mediaType === 'video'
+              res.mediaType === 'audio'
+                ? `<div style="display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:340px;">
+                    <div style="width:92px;height:92px;border-radius:50%;background:linear-gradient(135deg,#FF4D8D,#8B5CF6);display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 16px 40px rgba(255,77,141,0.35);">🎤</div>
+                    <audio src="${escapeHtml(res.dataUrl)}" controls autoplay style="width:100%;"></audio>
+                   </div>`
+                : res.mediaType === 'video'
                 ? `<video src="${escapeHtml(res.dataUrl)}" controls autoplay playsinline controlsList="nodownload"></video>`
                 : `<img src="${escapeHtml(res.dataUrl)}" alt="Foto de una sola vista" draggable="false">`;
           }
@@ -6868,7 +7847,6 @@
           showToast(err.message);
           openOnceBtn.disabled = false;
           openOnceBtn.textContent = origLabel;
-          // If server says expired (410), refresh the bubble
           if (/expir|abierto/i.test(String(err.message || ''))) {
             const expiredMsg = dmState.messages.find((m) => Number(m.id) === msgId);
             if (expiredMsg) {
@@ -6959,7 +7937,7 @@
         if (src && dlg && stage) {
           if (titleEl) titleEl.textContent = 'Foto del chat';
           if (subEl) subEl.textContent = dmState.openGroup?.name || dmState.openThread?.otherUser?.displayName || 'Lati2';
-          if (foot) foot.textContent = 'Toca × para volver a la conversación';
+          if (foot) foot.textContent = 'Desliza abajo o toca × para volver a la conversación';
           stage.innerHTML = `<img src="${escapeHtml(src)}" alt="Foto ampliada">`;
           if (!dlg.open) dlg.showModal();
         }
@@ -6973,6 +7951,7 @@
         const input = $('#dm-text-input');
         if (input && !input.disabled) {
           input.value = iceBtn.dataset.dmIcebreaker || '';
+          syncComposerActionButton();
           input.focus();
         }
         return;
@@ -6987,10 +7966,311 @@
         return;
       }
 
-      // Escudo IA info pill in thread header
+      // Escudo IA info item in thread menu
       if (e.target.closest('#btn-dm-shield-info')) {
+        closeThreadPopover();
         window.Lati2Sound?.tap();
         showToast('🛡️ Escudo IA neuronal activo: detecta automáticamente fotos explícitas y las bloquea parcialmente hasta que decidas si verlas. También soporta ① Ver una sola vez.');
+      }
+    });
+
+    // Expose back helper for the iOS / Android interactive swipe-back gesture
+    window.__lati2CloseOpenDmThread = () => {
+      if (!dmState.openThread && !dmState.openGroup) return false;
+      stopActiveVoiceAudio();
+      if (dmState.isRecording) stopVoiceRecording(false);
+      dmState.openThread = null;
+      dmState.openGroup = null;
+      clearPendingMedia();
+      clearReplyQuote();
+      closeThreadPopover();
+      renderDmThread();
+      loadDmInbox({ keepOpenThread: false });
+      return true;
+    };
+  }
+
+  // ============================================================================
+  // NATIVE iOS & ANDROID GESTURE ENGINE (Edge Swipe-Back, Swipe-Down Dismiss,
+  // Horizontal Tab Swipe, Pull-to-Refresh + Tactile Haptic Feedback)
+  // ============================================================================
+  function initNativeGestures() {
+    const GESTURE_KEY = 'lati2_gestures_enabled';
+    let gesturesEnabled = true;
+    try {
+      if (localStorage.getItem(GESTURE_KEY) === '0') gesturesEnabled = false;
+    } catch { /* ok */ }
+
+    const toggleBtn = $('#btn-opt-gestures');
+    function syncGestureToggleUi() {
+      if (!toggleBtn) return;
+      toggleBtn.classList.toggle('is-on', gesturesEnabled);
+      toggleBtn.setAttribute('aria-checked', String(gesturesEnabled));
+    }
+    syncGestureToggleUi();
+    toggleBtn?.addEventListener('click', () => {
+      gesturesEnabled = !gesturesEnabled;
+      try { localStorage.setItem(GESTURE_KEY, gesturesEnabled ? '1' : '0'); } catch { /* ok */ }
+      syncGestureToggleUi();
+      window.Lati2Sound?.tap?.();
+      showToast(gesturesEnabled ? '✨ Gestos tipo iPhone y Android activados.' : 'Gestos táctiles desactivados.');
+    });
+
+    const edgePill = $('#gesture-edge-pill');
+    const pullPill = $('#pull-refresh-pill');
+    const pullLabel = pullPill?.querySelector('.pull-refresh-label');
+    const pullIco = pullPill?.querySelector('.pull-refresh-ico');
+    const TAB_ORDER = ['heart', 'feed', 'ranking', 'store', 'profile'];
+
+    let mode = ''; // 'edge-back' | 'modal-down' | 'tab-swipe' | 'pull-refresh'
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let activeDialog = null;
+    let pullReady = false;
+    let isRefreshing = false;
+
+    function getTopOpenDialog() {
+      const openDialogs = $$('dialog[open]');
+      return openDialogs.length ? openDialogs[openDialogs.length - 1] : null;
+    }
+
+    function hasHorizontalScrollAncestor(el) {
+      let node = el;
+      while (node && node !== document.body) {
+        if (
+          node.classList?.contains('dm-quick-rail') ||
+          node.classList?.contains('dm-swipe-item') ||
+          node.classList?.contains('store-cat-bar') ||
+          node.classList?.contains('heart-stage') ||
+          node.classList?.contains('heart-zoom-stage')
+        ) {
+          return true;
+        }
+        const style = window.getComputedStyle(node);
+        if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 8) {
+          return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    }
+
+    document.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (!gesturesEnabled || ev.touches.length !== 1) return;
+        const touch = ev.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+        startTime = Date.now();
+        mode = '';
+        pullReady = false;
+        activeDialog = getTopOpenDialog();
+
+        // 1. Left-Edge Interactive Back Gesture (iOS / Android 15 Predictive Back!)
+        if (startX <= 34) {
+          const canBack = Boolean(
+            activeDialog ||
+              document.body.classList.contains('dm-thread-open') ||
+              state.activeView === 'chat' ||
+              (state.activeView === 'heart' && state.me && state.featured && state.featured.alias !== state.me.alias)
+          );
+          if (canBack) {
+            mode = 'edge-back';
+            const pane = $('#dm-thread-pane');
+            if (document.body.classList.contains('dm-thread-open') && pane) {
+              pane.classList.add('is-gesture-dragging');
+            }
+            return;
+          }
+        }
+
+        // 2. Swipe-Down to Dismiss open Modal / Lightbox
+        if (activeDialog) {
+          const scrollable = activeDialog.querySelector('.dm-custom-body, .legal-modal-body, .notif-list, .dialog-form');
+          const atTop = !scrollable || scrollable.scrollTop <= 2;
+          if (atTop) {
+            mode = 'modal-down';
+          }
+          return;
+        }
+
+        if (document.body.classList.contains('dm-thread-open')) return;
+        if (ev.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+
+        // 3. Pull-to-Refresh when at top of window OR horizontal tab swipe
+        if (window.scrollY <= 2 && !isRefreshing) {
+          mode = 'pull-or-tab';
+        } else if (!hasHorizontalScrollAncestor(ev.target)) {
+          mode = 'tab-swipe';
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (!mode || !gesturesEnabled || ev.touches.length !== 1) return;
+        const dx = ev.touches[0].clientX - startX;
+        const dy = ev.touches[0].clientY - startY;
+
+        if (mode === 'edge-back') {
+          if (dx <= 6 || Math.abs(dy) > dx * 1.4) return;
+          const progress = Math.min(1, dx / 110);
+          if (edgePill) {
+            edgePill.classList.add('is-active');
+            edgePill.style.transform = `translate3d(${Math.min(46, dx * 0.55)}px, -50%, 0) scale(${0.85 + progress * 0.22})`;
+          }
+          if (document.body.classList.contains('dm-thread-open')) {
+            const pane = $('#dm-thread-pane');
+            if (pane) pane.style.transform = `translate3d(calc(-50% + ${Math.min(window.innerWidth, dx)}px), 0, 0)`;
+          }
+          return;
+        }
+
+        if (mode === 'modal-down' && activeDialog) {
+          if (dy > 16 && dy > Math.abs(dx) * 1.35) {
+            activeDialog.style.transform = `translate3d(0, ${Math.min(200, dy * 0.72)}px, 0)`;
+            activeDialog.style.opacity = String(Math.max(0.55, 1 - dy / 460));
+          }
+          return;
+        }
+
+        if (mode === 'pull-or-tab') {
+          if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.35 && !hasHorizontalScrollAncestor(ev.target)) {
+            mode = 'tab-swipe';
+            return;
+          }
+          if (dy > 18 && dy > Math.abs(dx) * 1.4 && window.scrollY <= 2) {
+            mode = 'pull-refresh';
+          }
+        }
+
+        if (mode === 'pull-refresh' && pullPill) {
+          if (dy <= 0) return;
+          const pullY = Math.min(82, dy * 0.48);
+          pullReady = pullY >= 54;
+          pullPill.classList.add('is-visible');
+          pullPill.classList.remove('is-refreshing');
+          pullPill.style.transform = `translate3d(-50%, ${pullY - 12}px, 0)`;
+          if (pullIco) pullIco.textContent = pullReady ? '↑' : '↓';
+          if (pullLabel) pullLabel.textContent = pullReady ? 'Suelta para actualizar' : 'Desliza para actualizar';
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener('touchend', async (ev) => {
+      if (!mode || !gesturesEnabled) return;
+      const curMode = mode;
+      mode = '';
+      const endTouch = ev.changedTouches?.[0];
+      const dx = endTouch ? endTouch.clientX - startX : 0;
+      const dy = endTouch ? endTouch.clientY - startY : 0;
+      const elapsed = Math.max(1, Date.now() - startTime);
+      const velocityX = dx / elapsed;
+
+      if (curMode === 'edge-back') {
+        if (edgePill) {
+          edgePill.classList.remove('is-active');
+          edgePill.style.transform = '';
+        }
+        const pane = $('#dm-thread-pane');
+        const shouldBack = dx >= 84 || (dx >= 44 && velocityX > 0.35);
+
+        if (document.body.classList.contains('dm-thread-open') && pane) {
+          pane.classList.remove('is-gesture-dragging');
+          pane.classList.add('is-gesture-animating');
+          if (shouldBack) {
+            pane.style.transform = 'translate3d(calc(-50% + 100vw), 0, 0)';
+            window.Lati2Sound?.swipe?.();
+            if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* ok */ }
+            setTimeout(() => {
+              pane.classList.remove('is-gesture-animating');
+              pane.style.transform = '';
+              window.__lati2CloseOpenDmThread?.();
+            }, 200);
+          } else {
+            pane.style.transform = '';
+            setTimeout(() => pane.classList.remove('is-gesture-animating'), 240);
+          }
+          return;
+        }
+
+        if (shouldBack) {
+          window.Lati2Sound?.swipe?.();
+          if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* ok */ }
+          if (activeDialog?.open) {
+            activeDialog.close();
+          } else if (state.activeView === 'chat') {
+            setActiveView('heart');
+          } else if (state.activeView === 'heart' && state.me && state.featured && state.featured.alias !== state.me.alias) {
+            loadProfileByAlias(state.me.alias, true);
+          }
+        }
+        return;
+      }
+
+      if (curMode === 'modal-down' && activeDialog) {
+        const dlg = activeDialog;
+        activeDialog = null;
+        if (dy >= 92 || (dy >= 48 && dy / elapsed > 0.38)) {
+          window.Lati2Sound?.swipe?.();
+          if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* ok */ }
+          dlg.style.transform = '';
+          dlg.style.opacity = '';
+          if (dlg.open) dlg.close();
+        } else {
+          dlg.style.transform = '';
+          dlg.style.opacity = '';
+        }
+        return;
+      }
+
+      if (curMode === 'tab-swipe') {
+        const curIdx = TAB_ORDER.indexOf(state.activeView);
+        if (curIdx >= 0 && Math.abs(dx) >= 78 && Math.abs(dx) > Math.abs(dy) * 1.55) {
+          const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+          if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
+            window.Lati2Sound?.swipe?.();
+            if (navigator.vibrate) try { navigator.vibrate(8); } catch { /* ok */ }
+            setActiveView(TAB_ORDER[nextIdx]);
+          }
+        }
+        return;
+      }
+
+      if (curMode === 'pull-refresh' && pullPill) {
+        if (pullReady && !isRefreshing) {
+          isRefreshing = true;
+          pullPill.classList.add('is-refreshing');
+          pullPill.style.transform = 'translate3d(-50%, 10px, 0)';
+          if (pullIco) pullIco.textContent = '↻';
+          if (pullLabel) pullLabel.textContent = 'Actualizando…';
+          window.Lati2Sound?.swipe?.();
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch { /* ok */ }
+          try {
+            if (state.activeView === 'chat') {
+              window.__lati2RefreshDm?.();
+            } else if (state.activeView === 'feed') {
+              await loadFeed?.(true);
+            } else if (state.activeView === 'ranking') {
+              await loadRanking?.();
+            } else if (state.featured?.alias) {
+              await loadProfileByAlias(state.featured.alias, false);
+            }
+          } catch { /* ok */ }
+          setTimeout(() => {
+            pullPill.classList.remove('is-visible', 'is-refreshing');
+            pullPill.style.transform = '';
+            isRefreshing = false;
+          }, 420);
+        } else {
+          pullPill.classList.remove('is-visible');
+          pullPill.style.transform = '';
+        }
       }
     });
   }
@@ -7037,11 +8317,13 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v31-luxury-chat').map((k) => caches.delete(k))))
+          .then((keys) =>
+            Promise.all(keys.filter((k) => k !== 'lati2-v32-voice-custom-gestures').map((k) => caches.delete(k)))
+          )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=31')
+        .register('/sw.js?v=32')
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -7063,6 +8345,7 @@
   bindV6Controls();
   bindV20FeedAndOptions();
   bindV25DmAndBioLinks();
+  initNativeGestures();
   bootstrap()
     .then(() => {
       checkStripeReturn();

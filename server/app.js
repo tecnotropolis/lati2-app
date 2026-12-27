@@ -94,20 +94,58 @@ const upload = multer({
   },
 });
 
+const ALLOWED_CHAT_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/aac',
+  'audio/3gpp',
+]);
+
+function isChatAudioUpload(file) {
+  const mime = String(file?.mimetype || '').toLowerCase().split(';')[0].trim();
+  const orig = String(file?.originalname || '').toLowerCase();
+  if (ALLOWED_CHAT_AUDIO_MIMES.has(mime) || mime.startsWith('audio/')) return true;
+  if (orig.startsWith('voice-') && (mime === 'video/webm' || mime === 'application/octet-stream' || orig.endsWith('.webm') || orig.endsWith('.m4a') || orig.endsWith('.ogg') || orig.endsWith('.mp4'))) {
+    return true;
+  }
+  return ['.m4a', '.mp3', '.ogg', '.wav', '.aac', '.weba'].includes(path.extname(orig));
+}
+
 const chatMediaStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
     cb(null, config.UPLOADS_DIR);
   },
   filename: (_req, file, cb) => {
-    const mime = String(file.mimetype || '').toLowerCase();
-    const isVideo = mime.startsWith('video/');
+    const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+    const isAudio = isChatAudioUpload(file);
+    const isVideo = !isAudio && mime.startsWith('video/');
     const rawExt = path.extname(file.originalname || '').toLowerCase();
-    const validExts = isVideo
+    const validExts = isAudio
+      ? ['.webm', '.m4a', '.mp4', '.mp3', '.ogg', '.wav', '.aac', '.weba']
+      : isVideo
       ? ['.mp4', '.webm', '.mov', '.m4v', '.3gp']
       : ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.avif'];
-    const safeExt = validExts.includes(rawExt) ? rawExt : isVideo ? '.mp4' : '.jpg';
-    cb(null, `dm-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
+    const fallbackExt = isAudio
+      ? mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')
+        ? '.m4a'
+        : mime.includes('ogg')
+        ? '.ogg'
+        : mime.includes('mpeg') || mime.includes('mp3')
+        ? '.mp3'
+        : '.webm'
+      : isVideo
+      ? '.mp4'
+      : '.jpg';
+    const safeExt = validExts.includes(rawExt) ? rawExt : fallbackExt;
+    cb(null, `${isAudio ? 'voice' : 'dm'}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
   },
 });
 
@@ -115,11 +153,17 @@ const uploadChatMedia = multer({
   storage: chatMediaStorage,
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const mime = String(file.mimetype || '').toLowerCase();
-    if (ALLOWED_MIMES.has(mime) || mime.startsWith('image/') || ALLOWED_CHAT_VIDEO_MIMES.has(mime) || mime.startsWith('video/')) {
+    const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+    if (
+      ALLOWED_MIMES.has(mime) ||
+      mime.startsWith('image/') ||
+      ALLOWED_CHAT_VIDEO_MIMES.has(mime) ||
+      mime.startsWith('video/') ||
+      isChatAudioUpload(file)
+    ) {
       cb(null, true);
     } else {
-      cb(new Error('Solo se permiten fotos (JPG, PNG, WebP, GIF) o videos (MP4, WebM, MOV) de hasta 25 MB.'));
+      cb(new Error('Solo se permiten fotos, videos o notas de voz de hasta 25 MB.'));
     }
   },
 });
@@ -1362,39 +1406,49 @@ app.delete('/api/blocks/:alias', requireAuth, (req, res) => {
 });
 
 // ---------- PRIVATE DM CHAT (INSTAGRAM-STYLE PERMISSION REQUESTS + AI SEXUALIZED MEDIA SHIELD) ----------
+function getThreadUserState(t, userId) {
+  const isUser1 = Number(t.user1_id) === Number(userId);
+  return {
+    isUser1,
+    archived: Boolean(isUser1 ? t.user1_archived : t.user2_archived),
+    deletedAt: (isUser1 ? t.user1_deleted_at : t.user2_deleted_at) || null,
+    clearedBeforeId: Number((isUser1 ? t.user1_cleared_before_id : t.user2_cleared_before_id) || 0),
+  };
+}
+
 function getDmUnreadSummary(userId) {
   if (!userId) return { unreadCount: 0, pendingRequestsCount: 0 };
   const blockedIds = getBlockedUserIds(userId);
   const threads = db
     .prepare(
-      `SELECT id, user1_id, user2_id, recipient_id, status
+      `SELECT id, user1_id, user2_id, recipient_id, status,
+              user1_archived, user2_archived, user1_deleted_at, user2_deleted_at,
+              user1_cleared_before_id, user2_cleared_before_id
        FROM dm_threads
        WHERE (user1_id = ? OR user2_id = ?) AND status != 'declined'`
     )
     .all(userId, userId);
 
   let pendingRequestsCount = 0;
-  const visibleThreadIds = [];
+  let unreadMessages = 0;
   for (const t of threads) {
     const otherId = Number(t.user1_id) === Number(userId) ? Number(t.user2_id) : Number(t.user1_id);
     if (blockedIds.has(otherId)) continue;
-    visibleThreadIds.push(t.id);
+    const uState = getThreadUserState(t, userId);
+    if (uState.deletedAt) continue;
     if (t.status === 'pending' && Number(t.recipient_id) === Number(userId)) {
       pendingRequestsCount += 1;
     }
+    if (!uState.archived) {
+      const c = Number(
+        db
+          .prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ? AND recipient_id = ? AND is_read = 0 AND id > ?')
+          .get(t.id, userId, uState.clearedBeforeId)?.c || 0
+      );
+      unreadMessages += c;
+    }
   }
 
-  let unreadMessages = 0;
-  if (visibleThreadIds.length) {
-    const placeholders = visibleThreadIds.map(() => '?').join(',');
-    const row = db
-      .prepare(
-        `SELECT COUNT(*) AS c FROM dm_messages
-         WHERE recipient_id = ? AND is_read = 0 AND thread_id IN (${placeholders})`
-      )
-      .get(userId, ...visibleThreadIds);
-    unreadMessages = Number(row?.c || 0);
-  }
   const groupInvitesCount = Number(
     db.prepare("SELECT COUNT(*) AS c FROM dm_group_members WHERE user_id = ? AND status = 'invited'").get(userId)?.c || 0
   );
@@ -1558,6 +1612,7 @@ function serializeDmMessage(m, viewerId) {
     mediaUrl: viewOnce ? '' : fileExists ? m.media_url : '',
     mediaType: hasMedia ? m.media_type || 'image' : '',
     mediaMime: hasMedia ? m.media_mime || '' : '',
+    audioDuration: Number(m.audio_duration || 0),
     viewOnce,
     viewedOnce,
     canOpenOnce: Boolean(viewOnce && !viewedOnce && !isMine && fileExists),
@@ -1575,15 +1630,20 @@ function serializeDmThread(t, viewerId) {
   const otherId = Number(t.user1_id) === Number(viewerId) ? Number(t.user2_id) : Number(t.user1_id);
   const otherRow = db.prepare('SELECT id, alias, display_name, avatar_url, city, is_ranked FROM users WHERE id = ?').get(otherId);
   if (!otherRow) return null;
+  const uState = getThreadUserState(t, viewerId);
   const safeAvatar =
     otherRow.avatar_url && uploadUrlExists(otherRow.avatar_url)
       ? otherRow.avatar_url
       : '/assets/brand/app-icon.jpg';
   const unreadCount = Number(
-    db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').get(t.id, viewerId)?.c || 0
+    db
+      .prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ? AND recipient_id = ? AND is_read = 0 AND id > ?')
+      .get(t.id, viewerId, uState.clearedBeforeId)?.c || 0
   );
   const msgCount = Number(
-    db.prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ?').get(t.id)?.c || 0
+    db
+      .prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE thread_id = ? AND id > ?')
+      .get(t.id, uState.clearedBeforeId)?.c || 0
   );
   const isInitiator = Number(t.initiator_id) === Number(viewerId);
   const isPendingIncoming = t.status === 'pending' && Number(t.recipient_id) === Number(viewerId);
@@ -1594,11 +1654,12 @@ function serializeDmThread(t, viewerId) {
     isInitiator,
     isPendingIncoming,
     isPendingOutgoing,
+    isArchived: uState.archived,
     canSendMessages: t.status === 'accepted' || (isPendingOutgoing && msgCount === 0),
     canSendMedia: t.status === 'accepted',
     unreadCount,
     messageCount: msgCount,
-    lastMessagePreview: t.last_message_preview || '',
+    lastMessagePreview: msgCount > 0 || t.status === 'pending' ? t.last_message_preview || '' : '',
     lastMessageAt: t.last_message_at || t.created_at,
     acceptedAt: t.accepted_at || null,
     otherUser: {
@@ -1687,13 +1748,18 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
 
     const active = [];
     const requests = [];
+    const archived = [];
     for (const row of rows) {
       const otherId = Number(row.user1_id) === Number(req.user.id) ? Number(row.user2_id) : Number(row.user1_id);
       if (blockedIds.has(otherId)) continue;
+      const uState = getThreadUserState(row, req.user.id);
+      if (uState.deletedAt) continue;
       const serialized = serializeDmThread(row, req.user.id);
       if (!serialized) continue;
       if (serialized.isPendingIncoming) {
         requests.push(serialized);
+      } else if (uState.archived) {
+        archived.push(serialized);
       } else {
         active.push(serialized);
       }
@@ -1705,6 +1771,7 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
       ok: true,
       active,
       requests,
+      archived,
       totalUnread: summary.unreadCount,
       pendingRequestsCount: summary.pendingRequestsCount,
       myMediaShieldMode: req.user.dm_media_shield === 'strict' ? 'strict' : 'auto',
@@ -1753,11 +1820,17 @@ app.post('/api/chat/start', requireAuth, (req, res) => {
       db.prepare(
         `UPDATE dm_threads
          SET initiator_id = ?, recipient_id = ?, status = 'pending', accepted_at = NULL,
+             user1_deleted_at = NULL, user2_deleted_at = NULL,
              last_message_preview = ?, last_message_at = datetime('now')
          WHERE id = ?`
       ).run(req.user.id, target.id, preview, thread.id);
       thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
       createdRequest = true;
+    } else {
+      // Resurrect for current user if they previously deleted it
+      const myDelCol = Number(thread.user1_id) === Number(req.user.id) ? 'user1_deleted_at' : 'user2_deleted_at';
+      db.prepare(`UPDATE dm_threads SET ${myDelCol} = NULL WHERE id = ?`).run(thread.id);
+      thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
     }
 
     let createdMessage = null;
@@ -1772,10 +1845,12 @@ app.post('/api/chat/start', requireAuth, (req, res) => {
              VALUES (?, ?, ?, ?, 0)`
           )
           .run(thread.id, req.user.id, target.id, initialMessage);
-        db.prepare("UPDATE dm_threads SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
-          initialMessage.slice(0, 120),
-          thread.id
-        );
+        db.prepare(
+          `UPDATE dm_threads
+           SET last_message_preview = ?, last_message_at = datetime('now'),
+               user1_deleted_at = NULL, user2_deleted_at = NULL
+           WHERE id = ?`
+        ).run(initialMessage.slice(0, 120), thread.id);
         const msgRow = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msgInfo.lastInsertRowid);
         createdMessage = serializeDmMessage(msgRow, req.user.id);
         thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
@@ -1817,9 +1892,10 @@ app.post('/api/chat/start', requireAuth, (req, res) => {
       unreadNotifications = clearDmNotificationsForPeer(req.user.id, target.alias);
     }
 
+    const uState = getThreadUserState(thread, req.user.id);
     const messages = db
-      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? ORDER BY id ASC LIMIT 120')
-      .all(thread.id)
+      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? AND id > ? ORDER BY id ASC LIMIT 120')
+      .all(thread.id, uState.clearedBeforeId)
       .map((m) => serializeDmMessage(m, req.user.id));
     const mySummary = getDmUnreadSummary(req.user.id);
 
@@ -1862,9 +1938,10 @@ app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
       if (otherRow?.alias) clearDmNotificationsForPeer(req.user.id, otherRow.alias);
     }
 
+    const uState = getThreadUserState(thread, req.user.id);
     const messages = db
-      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? ORDER BY id ASC LIMIT 200')
-      .all(thread.id)
+      .prepare('SELECT * FROM dm_messages WHERE thread_id = ? AND id > ? ORDER BY id ASC LIMIT 200')
+      .all(thread.id, uState.clearedBeforeId)
       .map((m) => serializeDmMessage(m, req.user.id));
     const summary = getDmUnreadSummary(req.user.id);
     const unreadNotifications = getUnreadNotificationCount(req.user.id);
@@ -1881,6 +1958,75 @@ app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudieron cargar los mensajes.' });
+  }
+});
+
+app.post('/api/chat/threads/:id/archive', requireAuth, (req, res) => {
+  try {
+    const threadId = Number(req.params.id);
+    const archived = req.body?.archived !== false;
+    const thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(threadId);
+    if (!thread) return res.status(404).json({ error: 'Conversación no encontrada.' });
+    if (Number(thread.user1_id) !== Number(req.user.id) && Number(thread.user2_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'No perteneces a esta conversación.' });
+    }
+    const isU1 = Number(thread.user1_id) === Number(req.user.id);
+    const col = isU1 ? 'user1_archived' : 'user2_archived';
+    const delCol = isU1 ? 'user1_deleted_at' : 'user2_deleted_at';
+    db.prepare(`UPDATE dm_threads SET ${col} = ?, ${delCol} = NULL WHERE id = ?`).run(archived ? 1 : 0, thread.id);
+    const updated = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
+    const summary = getDmUnreadSummary(req.user.id);
+    res.json({
+      ok: true,
+      archived,
+      thread: serializeDmThread(updated, req.user.id),
+      totalUnread: summary.unreadCount,
+      message: archived ? 'Chat archivado.' : 'Chat movido de nuevo a tu bandeja.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo archivar el chat.' });
+  }
+});
+
+app.delete('/api/chat/threads/:id', requireAuth, (req, res) => {
+  try {
+    const threadId = Number(req.params.id);
+    const thread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(threadId);
+    if (!thread) return res.status(404).json({ error: 'Conversación no encontrada.' });
+    if (Number(thread.user1_id) !== Number(req.user.id) && Number(thread.user2_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'No perteneces a esta conversación.' });
+    }
+    const isU1 = Number(thread.user1_id) === Number(req.user.id);
+    const otherId = isU1 ? Number(thread.user2_id) : Number(thread.user1_id);
+    const otherRow = db.prepare('SELECT alias FROM users WHERE id = ?').get(otherId);
+    const maxMsgId = Number(
+      db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM dm_messages WHERE thread_id = ?').get(thread.id)?.m || 0
+    );
+    const delCol = isU1 ? 'user1_deleted_at' : 'user2_deleted_at';
+    const clrCol = isU1 ? 'user1_cleared_before_id' : 'user2_cleared_before_id';
+    const arcCol = isU1 ? 'user1_archived' : 'user2_archived';
+
+    db.prepare(
+      `UPDATE dm_threads SET ${delCol} = datetime('now'), ${clrCol} = ?, ${arcCol} = 0 WHERE id = ?`
+    ).run(maxMsgId, thread.id);
+    db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').run(
+      thread.id,
+      req.user.id
+    );
+    const unreadNotifications = otherRow?.alias
+      ? clearDmNotificationsForPeer(req.user.id, otherRow.alias)
+      : getUnreadNotificationCount(req.user.id);
+    const summary = getDmUnreadSummary(req.user.id);
+
+    res.json({
+      ok: true,
+      deletedThreadId: thread.id,
+      totalUnread: summary.unreadCount,
+      unreadNotifications,
+      message: 'Chat eliminado de tu bandeja.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo eliminar el chat.' });
   }
 });
 
@@ -2036,31 +2182,40 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
     let mediaUrl = '';
     let mediaType = '';
     let mediaMime = '';
+    let audioDuration = 0;
     let isSensitive = 0;
     let sensitivityReason = '';
     let sensitivitySource = '';
 
     if (hasFile) {
       mediaUrl = `/assets/uploads/${req.file.filename}`;
-      mediaMime = String(req.file.mimetype || '').toLowerCase();
-      mediaType = mediaMime.startsWith('video/') ? 'video' : 'image';
+      const isAudio = isChatAudioUpload(req.file);
+      mediaMime = String(req.file.mimetype || '').toLowerCase().split(';')[0].trim();
+      if (isAudio && (!mediaMime || mediaMime === 'video/webm' || mediaMime === 'application/octet-stream')) {
+        const ext = path.extname(req.file.filename).toLowerCase();
+        mediaMime = ext === '.m4a' || ext === '.mp4' ? 'audio/mp4' : ext === '.ogg' ? 'audio/ogg' : ext === '.mp3' ? 'audio/mpeg' : 'audio/webm';
+      }
+      mediaType = isAudio ? 'audio' : mediaMime.startsWith('video/') ? 'video' : 'image';
+      if (isAudio) {
+        audioDuration = Math.max(0, Math.min(600, Math.round(Number(req.body?.audioDuration || 0))));
+      } else {
+        const verdict = await analyzeChatMedia({
+          filePath: req.file.path,
+          mimeType: mediaMime,
+          originalName: req.file.originalname || '',
+          mediaType,
+          caption: bodyText,
+          previewFrameBase64: String(req.body?.previewFrame || ''),
+          clientSkinRatio: Number(req.body?.skinRatio || 0),
+          clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
+          senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
+          recipientShieldMode: otherUser.dm_media_shield === 'strict' ? 'strict' : 'auto',
+        });
 
-      const verdict = await analyzeChatMedia({
-        filePath: req.file.path,
-        mimeType: mediaMime,
-        originalName: req.file.originalname || '',
-        mediaType,
-        caption: bodyText,
-        previewFrameBase64: String(req.body?.previewFrame || ''),
-        clientSkinRatio: Number(req.body?.skinRatio || 0),
-        clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
-        senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
-        recipientShieldMode: otherUser.dm_media_shield === 'strict' ? 'strict' : 'auto',
-      });
-
-      isSensitive = verdict.isSensitive ? 1 : 0;
-      sensitivityReason = verdict.reason || '';
-      sensitivitySource = verdict.source || 'normal';
+        isSensitive = verdict.isSensitive ? 1 : 0;
+        sensitivityReason = verdict.reason || '';
+        sensitivitySource = verdict.source || 'normal';
+      }
     }
 
     const viewOnce =
@@ -2069,8 +2224,8 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
     const info = db
       .prepare(
         `INSERT INTO dm_messages
-          (thread_id, sender_id, recipient_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, recipient_revealed, view_once, is_read)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`
+          (thread_id, sender_id, recipient_id, body, media_url, media_type, media_mime, audio_duration, is_sensitive, sensitivity_reason, sensitivity_source, recipient_revealed, view_once, is_read)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`
       )
       .run(
         thread.id,
@@ -2080,6 +2235,7 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
         mediaUrl,
         mediaType,
         mediaMime,
+        audioDuration,
         isSensitive,
         sensitivityReason,
         sensitivitySource,
@@ -2090,6 +2246,8 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
       ? viewOnce
         ? isSensitive
           ? '🛡️ ① Contenido protegido (1 vez)'
+          : mediaType === 'audio'
+          ? '① Nota de voz (1 vez)'
           : mediaType === 'video'
           ? '① Video (ver 1 vez)'
           : '① Foto (ver 1 vez)'
@@ -2097,15 +2255,20 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
         ? mediaType === 'video'
           ? '🛡️ Video protegido'
           : '🛡️ Foto protegida'
+        : mediaType === 'audio'
+        ? `🎤 Nota de voz${audioDuration > 0 ? ` (${Math.floor(audioDuration / 60)}:${String(audioDuration % 60).padStart(2, '0')})` : ''}`
         : mediaType === 'video'
         ? '🎥 Video'
         : '📷 Foto'
       : bodyText.slice(0, 120);
 
-    db.prepare("UPDATE dm_threads SET last_message_preview = ?, last_message_at = datetime('now') WHERE id = ?").run(
-      previewText,
-      thread.id
-    );
+    const senderArcCol = Number(thread.user1_id) === Number(req.user.id) ? 'user1_archived' : 'user2_archived';
+    db.prepare(
+      `UPDATE dm_threads
+       SET last_message_preview = ?, last_message_at = datetime('now'),
+           user1_deleted_at = NULL, user2_deleted_at = NULL, ${senderArcCol} = 0
+       WHERE id = ?`
+    ).run(previewText, thread.id);
 
     const msgRow = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(info.lastInsertRowid);
     const updatedThread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
@@ -2119,6 +2282,8 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
       title:
         thread.status === 'pending'
           ? `💬 Solicitud de chat de @${req.user.alias}`
+          : mediaType === 'audio'
+          ? `🎤 Nota de voz de @${req.user.alias}`
           : `💬 Nuevo mensaje de @${req.user.alias}`,
       body: previewText,
     });
@@ -2130,6 +2295,7 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
       senderId: req.user.id,
       targetUserId: otherId,
       senderAlias: req.user.alias,
+      mediaType,
       unreadDmCount: otherSummary.unreadCount,
       pendingDmRequestsCount: otherSummary.pendingRequestsCount,
     });
@@ -2194,7 +2360,9 @@ app.post('/api/chat/messages/:id/open-once', requireAuth, (req, res) => {
     }
 
     const fileBuf = fs.readFileSync(diskPath);
-    const mime = msg.media_mime || (msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
+    const mime =
+      msg.media_mime ||
+      (msg.media_type === 'audio' ? 'audio/webm' : msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
     const dataUrl = `data:${mime};base64,${fileBuf.toString('base64')}`;
 
     // Immediately consume & destroy the file on disk so it can NEVER be opened a second time!
@@ -2348,7 +2516,7 @@ app.post('/api/chat/broadcast', requireAuth, (req, res) => {
 function serializeGroup(g, viewerId) {
   const members = db
     .prepare(
-      `SELECT m.user_id, m.role, m.status, u.alias, u.display_name, u.avatar_url
+      `SELECT m.user_id, m.role, m.status, m.is_archived, u.alias, u.display_name, u.avatar_url
        FROM dm_group_members m
        JOIN users u ON u.id = m.user_id
        WHERE m.group_id = ? AND m.status IN ('accepted', 'invited')
@@ -2362,6 +2530,7 @@ function serializeGroup(g, viewerId) {
       avatarUrl: m.avatar_url && uploadUrlExists(m.avatar_url) ? m.avatar_url : '/assets/brand/app-icon.jpg',
       role: m.role,
       status: m.status,
+      isArchived: Boolean(m.is_archived),
     }));
 
   const myMembership = members.find((m) => Number(m.id) === Number(viewerId));
@@ -2375,6 +2544,7 @@ function serializeGroup(g, viewerId) {
     creatorId: g.creator_id,
     myStatus: myMembership?.status || 'none',
     myRole: myMembership?.role || 'member',
+    isArchived: Boolean(myMembership?.isArchived),
     isPendingInvite: myMembership?.status === 'invited',
     canSendMessages: myMembership?.status === 'accepted',
     canSendMedia: myMembership?.status === 'accepted',
@@ -2406,6 +2576,7 @@ function serializeGroupMessage(m, viewerId, revealedSet, openedOnceSet = null) {
     mediaUrl: viewOnce ? '' : fileExists ? m.media_url : '',
     mediaType: hasMedia ? m.media_type || 'image' : '',
     mediaMime: hasMedia ? m.media_mime || '' : '',
+    audioDuration: Number(m.audio_duration || 0),
     viewOnce,
     viewedOnce,
     canOpenOnce: Boolean(viewOnce && !viewedOnce && !isMine && fileExists),
@@ -2422,7 +2593,7 @@ app.get('/api/chat/groups', requireAuth, (req, res) => {
   try {
     const rows = db
       .prepare(
-        `SELECT g.*, m.status AS my_status
+        `SELECT g.*, m.status AS my_status, m.is_archived AS my_archived
          FROM dm_groups g
          JOIN dm_group_members m ON m.group_id = g.id
          WHERE m.user_id = ? AND m.status IN ('accepted', 'invited')
@@ -2432,16 +2603,67 @@ app.get('/api/chat/groups', requireAuth, (req, res) => {
 
     const active = [];
     const invites = [];
+    const archived = [];
     for (const r of rows) {
       const s = serializeGroup(r, req.user.id);
       if (s.isPendingInvite) invites.push(s);
+      else if (r.my_archived) archived.push(s);
       else active.push(s);
     }
 
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, active, invites });
+    res.json({ ok: true, active, invites, archived });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudieron cargar tus grupos.' });
+  }
+});
+
+app.post('/api/chat/groups/:id/archive', requireAuth, (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const archived = req.body?.archived !== false;
+    const mem = db
+      .prepare('SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ?')
+      .get(groupId, req.user.id);
+    if (!mem) return res.status(404).json({ error: 'No perteneces a este grupo.' });
+    db.prepare('UPDATE dm_group_members SET is_archived = ? WHERE group_id = ? AND user_id = ?').run(
+      archived ? 1 : 0,
+      groupId,
+      req.user.id
+    );
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+    res.json({
+      ok: true,
+      archived,
+      group: groupRow ? serializeGroup(groupRow, req.user.id) : null,
+      message: archived ? 'Grupo archivado.' : 'Grupo movido de nuevo a tu bandeja.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo archivar el grupo.' });
+  }
+});
+
+app.delete('/api/chat/groups/:id', requireAuth, (req, res) => {
+  try {
+    const groupId = Number(req.params.id);
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+    if (!groupRow) return res.status(404).json({ error: 'Grupo no encontrado.' });
+    db.prepare('DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?').run(groupId, req.user.id);
+    const unreadNotifications = clearGroupInviteNotifications(req.user.id, groupRow.name);
+    const remaining = Number(
+      db.prepare("SELECT COUNT(*) AS c FROM dm_group_members WHERE group_id = ? AND status = 'accepted'").get(groupId)?.c || 0
+    );
+    if (remaining === 0) {
+      db.prepare('DELETE FROM dm_groups WHERE id = ?').run(groupId);
+    }
+    res.json({
+      ok: true,
+      deletedGroupId: groupId,
+      unreadNotifications,
+      message: 'Grupo eliminado de tu bandeja.',
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo eliminar el grupo.' });
   }
 });
 
@@ -2658,29 +2880,39 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
     let mediaUrl = '';
     let mediaType = '';
     let mediaMime = '';
+    let audioDuration = 0;
     let isSensitive = 0;
     let sensitivityReason = '';
     let sensitivitySource = '';
 
     if (hasFile) {
       mediaUrl = `/assets/uploads/${req.file.filename}`;
-      mediaMime = String(req.file.mimetype || '').toLowerCase();
-      mediaType = mediaMime.startsWith('video/') ? 'video' : 'image';
-      const verdict = await analyzeChatMedia({
-        filePath: req.file.path,
-        mimeType: mediaMime,
-        originalName: req.file.originalname || '',
-        mediaType,
-        caption: bodyText,
-        previewFrameBase64: String(req.body?.previewFrame || ''),
-        clientSkinRatio: Number(req.body?.skinRatio || 0),
-        clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
-        senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
-        recipientShieldMode: 'auto',
-      });
-      isSensitive = verdict.isSensitive ? 1 : 0;
-      sensitivityReason = verdict.reason || '';
-      sensitivitySource = verdict.source || 'normal';
+      const isAudio = isChatAudioUpload(req.file);
+      mediaMime = String(req.file.mimetype || '').toLowerCase().split(';')[0].trim();
+      if (isAudio && (!mediaMime || mediaMime === 'video/webm' || mediaMime === 'application/octet-stream')) {
+        const ext = path.extname(req.file.filename).toLowerCase();
+        mediaMime = ext === '.m4a' || ext === '.mp4' ? 'audio/mp4' : ext === '.ogg' ? 'audio/ogg' : ext === '.mp3' ? 'audio/mpeg' : 'audio/webm';
+      }
+      mediaType = isAudio ? 'audio' : mediaMime.startsWith('video/') ? 'video' : 'image';
+      if (isAudio) {
+        audioDuration = Math.max(0, Math.min(600, Math.round(Number(req.body?.audioDuration || 0))));
+      } else {
+        const verdict = await analyzeChatMedia({
+          filePath: req.file.path,
+          mimeType: mediaMime,
+          originalName: req.file.originalname || '',
+          mediaType,
+          caption: bodyText,
+          previewFrameBase64: String(req.body?.previewFrame || ''),
+          clientSkinRatio: Number(req.body?.skinRatio || 0),
+          clientCenterSkinRatio: Number(req.body?.centerSkinRatio || 0),
+          senderMarkedSensitive: req.body?.markSensitive === 'true' || req.body?.markSensitive === true,
+          recipientShieldMode: 'auto',
+        });
+        isSensitive = verdict.isSensitive ? 1 : 0;
+        sensitivityReason = verdict.reason || '';
+        sensitivitySource = verdict.source || 'normal';
+      }
     }
 
     const viewOnce =
@@ -2689,15 +2921,17 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
     const info = db
       .prepare(
         `INSERT INTO dm_group_messages
-          (group_id, sender_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, view_once)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (group_id, sender_id, body, media_url, media_type, media_mime, audio_duration, is_sensitive, sensitivity_reason, sensitivity_source, view_once)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(groupId, req.user.id, bodyText, mediaUrl, mediaType, mediaMime, isSensitive, sensitivityReason, sensitivitySource, viewOnce);
+      .run(groupId, req.user.id, bodyText, mediaUrl, mediaType, mediaMime, audioDuration, isSensitive, sensitivityReason, sensitivitySource, viewOnce);
 
     const shortMedia = hasFile
       ? viewOnce
         ? isSensitive
           ? '🛡️ ① Contenido protegido (1 vez)'
+          : mediaType === 'audio'
+          ? '① Nota de voz (1 vez)'
           : mediaType === 'video'
           ? '① Video (ver 1 vez)'
           : '① Foto (ver 1 vez)'
@@ -2705,6 +2939,8 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
         ? mediaType === 'video'
           ? '🛡️ Video protegido'
           : '🛡️ Foto protegida'
+        : mediaType === 'audio'
+        ? `🎤 Nota de voz${audioDuration > 0 ? ` (${Math.floor(audioDuration / 60)}:${String(audioDuration % 60).padStart(2, '0')})` : ''}`
         : mediaType === 'video'
         ? '🎥 Video'
         : '📷 Foto'
@@ -2737,6 +2973,7 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
         senderId: req.user.id,
         targetUserId: p.user_id,
         senderAlias: req.user.alias,
+        mediaType,
       });
     }
 
@@ -2824,7 +3061,9 @@ app.post('/api/chat/group-messages/:id/open-once', requireAuth, (req, res) => {
     }
 
     const fileBuf = fs.readFileSync(diskPath);
-    const mime = msg.media_mime || (msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
+    const mime =
+      msg.media_mime ||
+      (msg.media_type === 'audio' ? 'audio/webm' : msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
     const dataUrl = `data:${mime};base64,${fileBuf.toString('base64')}`;
 
     db.prepare(

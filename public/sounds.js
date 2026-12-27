@@ -59,6 +59,45 @@
     osc.stop(now + dur + 0.02);
   }
 
+  const NOTIF_SOUND_KEY = 'lati2_notif_sound';
+  const NOTIF_SOUNDS = ['cristal', 'latido', 'burbuja', 'campana', 'arpegio'];
+  let notifSound = 'cristal';
+  try {
+    const savedNotif = localStorage.getItem(NOTIF_SOUND_KEY);
+    if (savedNotif && NOTIF_SOUNDS.includes(savedNotif)) notifSound = savedNotif;
+  } catch { /* ok */ }
+
+  function playNotifPreset(c, preset, soft = false) {
+    const scale = soft ? 0.72 : 1;
+    if (preset === 'latido') {
+      tone(c, { freq: 88, endFreq: 52, start: 0, dur: 0.12, type: 'sine', gain: 0.15 * scale });
+      tone(c, { freq: 659.25, start: 0.04, dur: 0.16, type: 'sine', gain: 0.065 * scale });
+      tone(c, { freq: 987.77, start: 0.14, dur: 0.28, type: 'sine', gain: 0.075 * scale });
+      return;
+    }
+    if (preset === 'burbuja') {
+      tone(c, { freq: 440, endFreq: 880, start: 0, dur: 0.11, type: 'sine', gain: 0.075 * scale });
+      tone(c, { freq: 660, endFreq: 1320, start: 0.1, dur: 0.14, type: 'sine', gain: 0.07 * scale });
+      return;
+    }
+    if (preset === 'campana') {
+      tone(c, { freq: 1046.5, start: 0, dur: 0.42, type: 'sine', gain: 0.075 * scale });
+      tone(c, { freq: 2093, start: 0, dur: 0.24, type: 'sine', gain: 0.028 * scale });
+      tone(c, { freq: 1318.5, start: 0.13, dur: 0.45, type: 'sine', gain: 0.065 * scale });
+      return;
+    }
+    if (preset === 'arpegio') {
+      [587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
+        tone(c, { freq: f, start: idx * 0.065, dur: 0.26, type: 'sine', gain: 0.062 * scale });
+      });
+      return;
+    }
+    // Default 'cristal': clean modern iOS-inspired dual glass chime
+    tone(c, { freq: 783.99, start: 0, dur: 0.16, type: 'sine', gain: 0.078 * scale });
+    tone(c, { freq: 1174.66, start: 0.085, dur: 0.3, type: 'sine', gain: 0.082 * scale });
+    tone(c, { freq: 1567.98, start: 0.16, dur: 0.22, type: 'sine', gain: 0.032 * scale });
+  }
+
   const Lati2Sound = {
     isEnabled() {
       return enabled;
@@ -75,12 +114,60 @@
     toggle() {
       return this.setEnabled(!enabled);
     },
+    getNotifSound() {
+      return notifSound;
+    },
+    setNotifSound(preset, preview = true) {
+      if (!NOTIF_SOUNDS.includes(preset)) return notifSound;
+      notifSound = preset;
+      try { localStorage.setItem(NOTIF_SOUND_KEY, notifSound); } catch { /* ok */ }
+      if (preview) this.notification(notifSound);
+      return notifSound;
+    },
 
     // Delicate iOS frosted glass droplet tap
     tap() {
       const c = ensureContext();
       if (!c) return;
       tone(c, { freq: 740, endFreq: 980, dur: 0.06, type: 'sine', gain: 0.045 });
+    },
+
+    // Ultra-subtle tactile cue for native swipe/gesture transitions
+    swipe() {
+      const c = ensureContext();
+      if (!c) return;
+      tone(c, { freq: 420, endFreq: 680, dur: 0.055, type: 'sine', gain: 0.032 });
+    },
+
+    // Customizable crisp chime when a new notification arrives
+    notification(overridePreset) {
+      const c = ensureContext();
+      if (!c) return;
+      const preset = NOTIF_SOUNDS.includes(overridePreset) ? overridePreset : notifSound;
+      playNotifPreset(c, preset, false);
+    },
+
+    // Soft pop chime when an incoming chat message or voice note arrives
+    dmIncoming(overridePreset) {
+      const c = ensureContext();
+      if (!c) return;
+      const preset = NOTIF_SOUNDS.includes(overridePreset) ? overridePreset : notifSound;
+      playNotifPreset(c, preset, true);
+    },
+
+    // Short crisp pip when voice note recording starts
+    voiceStart() {
+      const c = ensureContext();
+      if (!c) return;
+      tone(c, { freq: 523.25, endFreq: 783.99, start: 0, dur: 0.09, type: 'sine', gain: 0.07 });
+    },
+
+    // Light upward confirmation whoosh when voice note is sent
+    voiceSend() {
+      const c = ensureContext();
+      if (!c) return;
+      tone(c, { freq: 587.33, endFreq: 880, start: 0, dur: 0.1, type: 'sine', gain: 0.06 });
+      tone(c, { freq: 880, endFreq: 1174.66, start: 0.06, dur: 0.16, type: 'sine', gain: 0.055 });
     },
 
     // Warm realistic double heartbeat ("lub-dub")
