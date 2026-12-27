@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=27">
+  <link rel="stylesheet" href="/styles.css?v=30">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -1251,49 +1251,46 @@
       </details>
     </section>
 
-    <!-- VIEW 5: CHATS PRIVADOS DM (V27 VIBRANT 2027 STUDIO + PERMISO PREVIO + ESCUDO IA) -->
+    <!-- VIEW 5: CHATS PRIVADOS DM (V30 ULTRA-FLUID 2027 NATIVE MESSENGER + ESCUDO IA NEURONAL + VER 1 VEZ) -->
     <section id="view-chat" class="view-section" aria-labelledby="dm-view-title">
-      <div class="dm-shell dm-v27">
-        <!-- PANE A: INBOX (CHATS + SOLICITUDES DE PERMISO) -->
+      <div class="dm-shell dm-v30">
+        <!-- PANE A: INBOX (CHATS + GRUPOS + SOLICITUDES) -->
         <div id="dm-inbox-pane" class="dm-inbox-pane">
-          <div class="dm-inbox-hero">
-            <div class="dm-inbox-head">
-              <div>
-                <div class="dm-inbox-title-row">
-                  <h1 id="dm-view-title">Mensajes</h1>
-                  <span class="dm-ia-mini-pill"><span class="svg-ico" data-ico="shield"></span>Escudo IA</span>
-                </div>
-                <p class="dm-inbox-sub">Chatea en privado con permiso mutuo</p>
+          <div class="dm-v30-top">
+            <div class="dm-v30-head">
+              <div class="dm-v30-title-group">
+                <h1 id="dm-view-title">Mensajes</h1>
+                <span class="dm-v30-shield-chip" title="Escudo IA neuronal activo">
+                  <span class="svg-ico" data-ico="shield"></span>
+                  <span>IA</span>
+                </span>
               </div>
-              <button type="button" class="dm-refresh-fab" id="btn-dm-refresh" title="Actualizar mensajes" aria-label="Actualizar mensajes">
-                <span class="svg-ico" data-ico="refresh"></span>
-              </button>
+              <div class="dm-v30-head-actions">
+                <button type="button" class="dm-v30-icon-btn" id="btn-dm-new-group" title="Crear grupo" aria-label="Crear grupo">
+                  <span class="svg-ico" data-ico="users"></span>
+                </button>
+                <button type="button" class="dm-v30-icon-btn" id="btn-dm-broadcast" title="Enviar a varias personas" aria-label="Enviar a varias personas">
+                  <span class="svg-ico" data-ico="send"></span>
+                </button>
+                <button type="button" class="dm-v30-icon-btn" id="btn-dm-refresh" title="Actualizar" aria-label="Actualizar mensajes">
+                  <span class="svg-ico" data-ico="refresh"></span>
+                </button>
+              </div>
             </div>
 
-            <div class="dm-search-box">
-              <input type="search" id="dm-user-search" placeholder="Buscar @alias o nombre..." autocomplete="off" aria-label="Buscar usuario para chatear">
-            </div>
-
-            <div class="dm-hero-actions-row">
-              <button type="button" class="dm-action-pill is-group" id="btn-dm-new-group">
-                <span class="svg-ico" data-ico="users"></span>
-                <span>Crear grupo</span>
-              </button>
-              <button type="button" class="dm-action-pill is-multi" id="btn-dm-broadcast">
-                <span class="svg-ico" data-ico="send"></span>
-                <span>Enviar a varios</span>
-              </button>
+            <div class="dm-v30-search">
+              <input type="search" id="dm-user-search" placeholder="Buscar personas o @alias..." autocomplete="off" aria-label="Buscar usuario para chatear">
             </div>
           </div>
 
           <div id="dm-search-results" class="dm-search-results" hidden></div>
 
-          <!-- Playful Quick-Chat People Rail (Instagram Notes/Active vibe) -->
+          <!-- Active People Horizontal Rail -->
           <div class="dm-quick-rail-wrap" id="dm-quick-rail-wrap">
-            <div class="dm-quick-rail" id="dm-quick-people" aria-label="Personas disponibles para chatear"></div>
+            <div class="dm-quick-rail" id="dm-quick-people" aria-label="Personas activas para chatear"></div>
           </div>
 
-          <div class="dm-tabs" role="tablist" aria-label="Bandeja de mensajes">
+          <div class="dm-tabs dm-v30-tabs" role="tablist" aria-label="Bandeja de mensajes">
             <button type="button" class="dm-tab is-active" data-dm-tab="active" role="tab" aria-selected="true">
               <span>Chats</span>
             </button>
@@ -1306,13 +1303,13 @@
           <div id="dm-threads-list" class="dm-threads-list">
             <div class="dm-empty-state">
               <div class="dm-empty-ico"><span class="svg-ico" data-ico="send"></span></div>
-              <strong>¡Rompe el hielo en Lati2!</strong>
-              <p>Toca cualquier perfil arriba o busca un @alias para enviar tu primera solicitud de chat.</p>
+              <strong>Tus mensajes privados</strong>
+              <p>Toca cualquier perfil arriba, crea un grupo o envía un mensaje a varias personas a la vez.</p>
             </div>
           </div>
         </div>
 
-        <!-- PANE B: ACTIVE CONVERSATION THREAD -->
+        <!-- PANE B: FULL-HEIGHT NATIVE CONVERSATION THREAD -->
         <div id="dm-thread-pane" class="dm-thread-pane" hidden>
           <div class="dm-thread-head">
             <button type="button" class="dm-back-btn" id="btn-dm-back" aria-label="Volver a Mensajes">
@@ -1328,7 +1325,7 @@
               </span>
             </button>
             <div class="dm-head-right">
-              <button type="button" class="dm-head-shield-pill" id="btn-dm-shield-info" title="Escudo IA activo" aria-label="Información del Escudo IA">
+              <button type="button" class="dm-head-shield-pill" id="btn-dm-shield-info" title="Escudo IA automático activo" aria-label="Información del Escudo IA">
                 <span class="svg-ico" data-ico="shield"></span>
                 <span>IA</span>
               </button>
@@ -1341,17 +1338,17 @@
           <!-- Sleek Floating Status Pill (shown ONLY after sending intro request while waiting) -->
           <div id="dm-pending-out-banner" class="dm-wait-float-pill" hidden>
             <span class="dm-wait-dot" aria-hidden="true"></span>
-            <span id="dm-pending-out-text">Solicitud enviada · Esperando permiso para chatear</span>
+            <span id="dm-pending-out-text">Solicitud enviada · Esperando permiso</span>
           </div>
 
-          <!-- Vibrant Aurora Chat Messages Canvas -->
+          <!-- Crisp Native Message Stream -->
           <div id="dm-messages-scroll" class="dm-messages-scroll" aria-live="polite"></div>
 
-          <!-- Instagram-Style Permission Consent Gate (for Recipient of pending request) -->
+          <!-- Permission Consent Gate (for Recipient of pending DM / Group Invite) -->
           <div id="dm-permission-card" class="dm-permission-card" hidden>
-            <div class="dm-perm-badge">✨ Nueva solicitud de chat</div>
+            <div class="dm-perm-badge">Solicitud de chat</div>
             <strong id="dm-perm-title">¿Deseas permitir que @alias chatee contigo?</strong>
-            <p id="dm-perm-desc">Si aceptas podrán enviarse mensajes, fotos y videos. El Escudo IA difumina contenido sexualizado automáticamente.</p>
+            <p id="dm-perm-desc">Si aceptas podrán enviarse mensajes, fotos y videos. El Escudo IA bloquea automáticamente fotos explícitas hasta que decidas verlas.</p>
             <div class="dm-perm-actions">
               <button type="button" class="btn-rose" id="btn-dm-accept">Aceptar permiso</button>
               <button type="button" class="btn-glass-outline" id="btn-dm-decline">Rechazar</button>
@@ -1359,29 +1356,31 @@
             </div>
           </div>
 
-          <!-- Selected Photo / Video Preview Bar -->
-          <div id="dm-media-preview-bar" class="dm-media-preview-bar" hidden>
+          <!-- Selected Photo / Video Preview Bar with 1-Tap View-Once Toggle -->
+          <div id="dm-media-preview-bar" class="dm-media-preview-bar dm-v30-preview" hidden>
             <div class="dm-preview-thumb-wrap" id="dm-preview-thumb-wrap"></div>
             <div class="dm-preview-info">
               <strong id="dm-preview-filename">Archivo listo</strong>
-              <label class="dm-mark-sensitive-toggle">
-                <input type="checkbox" id="dm-mark-sensitive">
-                <span>Enviar difuminado con aviso previo</span>
-              </label>
+              <button type="button" class="dm-vo-toggle-pill" id="btn-dm-toggle-view-once" aria-pressed="false">
+                <span class="dm-vo-circle" aria-hidden="true">1</span>
+                <span id="dm-vo-toggle-label">Ver una sola vez: No</span>
+              </button>
             </div>
             <button type="button" class="dm-preview-clear" id="btn-dm-clear-media" aria-label="Quitar archivo">×</button>
           </div>
 
-          <!-- Vibrant Floating Glass Composer -->
-          <form id="dm-composer" class="dm-composer" novalidate>
+          <!-- Ultra-Fluid Native Single-Row Composer -->
+          <form id="dm-composer" class="dm-composer dm-v30-composer" novalidate>
             <input type="file" id="dm-media-input" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
-            <button type="button" class="dm-attach-btn" id="btn-dm-attach" title="Enviar foto o video" aria-label="Adjuntar foto o video">
-              <span class="svg-ico" data-ico="paperclip"></span>
-            </button>
-            <input type="text" id="dm-text-input" placeholder="Escribe un mensaje..." maxlength="1500" autocomplete="off">
-            <button type="submit" class="dm-send-btn" id="btn-dm-send" aria-label="Enviar mensaje">
-              <span class="svg-ico" data-ico="send"></span>
-            </button>
+            <div class="dm-v30-input-shell">
+              <button type="button" class="dm-attach-btn" id="btn-dm-attach" title="Enviar foto o video" aria-label="Adjuntar foto o video">
+                <span class="svg-ico" data-ico="paperclip"></span>
+              </button>
+              <input type="text" id="dm-text-input" placeholder="Mensaje..." maxlength="1500" autocomplete="off">
+              <button type="submit" class="dm-send-btn" id="btn-dm-send" aria-label="Enviar mensaje">
+                <span class="svg-ico" data-ico="send"></span>
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -2189,11 +2188,27 @@
     </form>
   </dialog>
 
+  <!-- DIALOG 13: VISOR DE UNA SOLA VISTA (VER 1 VEZ — SE DESTRUYE AL CERRAR) -->
+  <dialog id="dialog-view-once" class="vo-cinema-dialog" aria-labelledby="vo-cinema-title">
+    <div class="vo-cinema-bar">
+      <div class="vo-cinema-meta">
+        <span class="dm-vo-circle is-light" aria-hidden="true">1</span>
+        <div>
+          <strong id="vo-cinema-title">Vista única</strong>
+          <span id="vo-cinema-sub">Desaparece al cerrar</span>
+        </div>
+      </div>
+      <button type="button" class="vo-cinema-close" id="btn-vo-close" aria-label="Cerrar">×</button>
+    </div>
+    <div class="vo-cinema-stage" id="vo-media-stage"></div>
+    <div class="vo-cinema-foot">🛡️ Contenido de una sola vista · No se puede volver a abrir</div>
+  </dialog>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=17" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=29" defer></script>
+  <script src="/app.js?v=30" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

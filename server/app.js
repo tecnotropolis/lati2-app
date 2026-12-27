@@ -45,7 +45,7 @@ const {
 const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcvRate');
 const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
 const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
-const { analyzeChatMedia } = require('./mediaModeration');
+const { analyzeChatMedia, prewarmNsfwModel, isNsfwModelReady } = require('./mediaModeration');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -490,6 +490,7 @@ app.get('/api/health', (_req, res) => {
     onlineCount: getOnlineCount(),
     bcvRate: bcv.rate,
     bcvSource: bcv.source,
+    nsfwNeuralReady: isNsfwModelReady(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -1404,9 +1405,23 @@ function getDmUnreadSummary(userId) {
   };
 }
 
+function resolveUploadDiskPath(mediaUrl) {
+  if (!mediaUrl || !String(mediaUrl).startsWith('/assets/uploads/')) return '';
+  const filename = path.basename(String(mediaUrl).split('?')[0]);
+  if (!filename || filename.includes('..')) return '';
+  const primary = path.join(config.UPLOADS_DIR, filename);
+  if (fs.existsSync(primary)) return primary;
+  const legacy = path.join(PUBLIC_DIR, 'assets', 'uploads', filename);
+  if (fs.existsSync(legacy)) return legacy;
+  return '';
+}
+
 function serializeDmMessage(m, viewerId) {
   const isMine = Number(m.sender_id) === Number(viewerId);
-  const hasMedia = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const viewOnce = Boolean(m.view_once);
+  const viewedOnce = Boolean(m.viewed_once_at);
+  const fileExists = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const hasMedia = viewOnce ? fileExists || viewedOnce : fileExists;
   const isSensitive = Boolean(m.is_sensitive);
   const recipientRevealed = Boolean(m.recipient_revealed);
   return {
@@ -1416,14 +1431,18 @@ function serializeDmMessage(m, viewerId) {
     recipientId: m.recipient_id,
     isMine,
     body: m.body || '',
-    mediaUrl: hasMedia ? m.media_url : '',
+    // NEVER leak raw mediaUrl for View-Once messages — must be consumed via /open-once!
+    mediaUrl: viewOnce ? '' : fileExists ? m.media_url : '',
     mediaType: hasMedia ? m.media_type || 'image' : '',
     mediaMime: hasMedia ? m.media_mime || '' : '',
+    viewOnce,
+    viewedOnce,
+    canOpenOnce: Boolean(viewOnce && !viewedOnce && !isMine && fileExists),
     isSensitive,
     sensitivityReason: m.sensitivity_reason || '',
     sensitivitySource: m.sensitivity_source || '',
     recipientRevealed,
-    shouldBlurForViewer: Boolean(hasMedia && isSensitive && !isMine && !recipientRevealed),
+    shouldBlurForViewer: Boolean(!viewOnce && fileExists && isSensitive && !isMine && !recipientRevealed),
     isRead: Boolean(m.is_read),
     createdAt: m.created_at,
   };
@@ -1894,11 +1913,14 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
       sensitivitySource = verdict.source || 'normal';
     }
 
+    const viewOnce =
+      hasFile && (req.body?.viewOnce === 'true' || req.body?.viewOnce === true || req.body?.viewOnce === '1') ? 1 : 0;
+
     const info = db
       .prepare(
         `INSERT INTO dm_messages
-          (thread_id, sender_id, recipient_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, recipient_revealed, is_read)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`
+          (thread_id, sender_id, recipient_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, recipient_revealed, view_once, is_read)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0)`
       )
       .run(
         thread.id,
@@ -1910,11 +1932,18 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
         mediaMime,
         isSensitive,
         sensitivityReason,
-        sensitivitySource
+        sensitivitySource,
+        viewOnce
       );
 
     const previewText = hasFile
-      ? isSensitive
+      ? viewOnce
+        ? isSensitive
+          ? '🛡️ ① Contenido protegido (1 vez)'
+          : mediaType === 'video'
+          ? '① Video (ver 1 vez)'
+          : '① Foto (ver 1 vez)'
+        : isSensitive
         ? mediaType === 'video'
           ? '🛡️ Video protegido'
           : '🛡️ Foto protegida'
@@ -1983,6 +2012,67 @@ app.post('/api/chat/messages/:id/reveal', requireAuth, (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo actualizar la visibilidad del contenido.' });
+  }
+});
+
+app.post('/api/chat/messages/:id/open-once', requireAuth, (req, res) => {
+  try {
+    const msgId = Number(req.params.id);
+    const msg = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msgId);
+    if (!msg) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+    if (!msg.view_once) return res.status(400).json({ error: 'Este archivo no es de una sola vista.' });
+    if (Number(msg.recipient_id) !== Number(req.user.id)) {
+      return res.status(403).json({ error: 'Solo quien recibe este archivo puede abrirlo una vez.' });
+    }
+    if (msg.viewed_once_at) {
+      return res.status(410).json({
+        error: 'Este archivo de una sola vista ya fue abierto y expiró.',
+        expired: true,
+        message: serializeDmMessage(msg, req.user.id),
+      });
+    }
+
+    const diskPath = resolveUploadDiskPath(msg.media_url);
+    if (!diskPath) {
+      db.prepare("UPDATE dm_messages SET viewed_once_at = datetime('now'), media_url = '' WHERE id = ?").run(msg.id);
+      const expired = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msg.id);
+      return res.status(410).json({
+        error: 'Este archivo ya expiró y no está disponible.',
+        expired: true,
+        message: serializeDmMessage(expired, req.user.id),
+      });
+    }
+
+    const fileBuf = fs.readFileSync(diskPath);
+    const mime = msg.media_mime || (msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
+    const dataUrl = `data:${mime};base64,${fileBuf.toString('base64')}`;
+
+    // Immediately consume & destroy the file on disk so it can NEVER be opened a second time!
+    db.prepare(
+      "UPDATE dm_messages SET viewed_once_at = datetime('now'), recipient_revealed = 1, media_url = '' WHERE id = ?"
+    ).run(msg.id);
+    try {
+      fs.rmSync(diskPath, { force: true });
+    } catch { /* ok */ }
+
+    const updated = db.prepare('SELECT * FROM dm_messages WHERE id = ?').get(msg.id);
+    broadcast('dm_event', {
+      kind: 'viewed_once',
+      threadId: msg.thread_id,
+      messageId: msg.id,
+      senderId: msg.sender_id,
+      targetUserId: msg.sender_id,
+    });
+
+    res.json({
+      ok: true,
+      dataUrl,
+      mediaType: msg.media_type || 'image',
+      isSensitive: Boolean(msg.is_sensitive),
+      message: serializeDmMessage(updated, req.user.id),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo abrir el archivo de una sola vista.' });
   }
 });
 
@@ -2146,9 +2236,12 @@ function serializeGroup(g, viewerId) {
   };
 }
 
-function serializeGroupMessage(m, viewerId, revealedSet) {
+function serializeGroupMessage(m, viewerId, revealedSet, openedOnceSet = null) {
   const isMine = Number(m.sender_id) === Number(viewerId);
-  const hasMedia = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const viewOnce = Boolean(m.view_once);
+  const viewedOnce = openedOnceSet ? openedOnceSet.has(Number(m.id)) : false;
+  const fileExists = Boolean(m.media_url && uploadUrlExists(m.media_url));
+  const hasMedia = viewOnce ? fileExists || viewedOnce : fileExists;
   const isSensitive = Boolean(m.is_sensitive);
   const recipientRevealed = revealedSet ? revealedSet.has(Number(m.id)) : false;
   return {
@@ -2160,14 +2253,17 @@ function serializeGroupMessage(m, viewerId, revealedSet) {
     senderAvatar: m.sender_avatar && uploadUrlExists(m.sender_avatar) ? m.sender_avatar : '/assets/brand/app-icon.jpg',
     isMine,
     body: m.body || '',
-    mediaUrl: hasMedia ? m.media_url : '',
+    mediaUrl: viewOnce ? '' : fileExists ? m.media_url : '',
     mediaType: hasMedia ? m.media_type || 'image' : '',
     mediaMime: hasMedia ? m.media_mime || '' : '',
+    viewOnce,
+    viewedOnce,
+    canOpenOnce: Boolean(viewOnce && !viewedOnce && !isMine && fileExists),
     isSensitive,
     sensitivityReason: m.sensitivity_reason || '',
     sensitivitySource: m.sensitivity_source || '',
     recipientRevealed,
-    shouldBlurForViewer: Boolean(hasMedia && isSensitive && !isMine && !recipientRevealed),
+    shouldBlurForViewer: Boolean(!viewOnce && fileExists && isSensitive && !isMine && !recipientRevealed),
     createdAt: m.created_at,
   };
 }
@@ -2350,9 +2446,10 @@ app.get('/api/chat/groups/:id/messages', requireAuth, (req, res) => {
 
     const blockedIds = getBlockedUserIds(req.user.id);
     const revealRows = db
-      .prepare('SELECT message_id FROM dm_group_message_reveals WHERE user_id = ? AND revealed = 1')
+      .prepare('SELECT message_id, revealed, opened_once FROM dm_group_message_reveals WHERE user_id = ?')
       .all(req.user.id);
-    const revealedSet = new Set(revealRows.map((r) => Number(r.message_id)));
+    const revealedSet = new Set(revealRows.filter((r) => r.revealed).map((r) => Number(r.message_id)));
+    const openedOnceSet = new Set(revealRows.filter((r) => r.opened_once).map((r) => Number(r.message_id)));
 
     const rows = db
       .prepare(
@@ -2371,7 +2468,7 @@ app.get('/api/chat/groups/:id/messages', requireAuth, (req, res) => {
     res.json({
       ok: true,
       group: serializeGroup(groupRow, req.user.id),
-      messages: rows.map((m) => serializeGroupMessage(m, req.user.id, revealedSet)),
+      messages: rows.map((m) => serializeGroupMessage(m, req.user.id, revealedSet, openedOnceSet)),
       totalUnread: summary.unreadCount,
     });
   } catch (err) {
@@ -2429,16 +2526,25 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
       sensitivitySource = verdict.source || 'normal';
     }
 
+    const viewOnce =
+      hasFile && (req.body?.viewOnce === 'true' || req.body?.viewOnce === true || req.body?.viewOnce === '1') ? 1 : 0;
+
     const info = db
       .prepare(
         `INSERT INTO dm_group_messages
-          (group_id, sender_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          (group_id, sender_id, body, media_url, media_type, media_mime, is_sensitive, sensitivity_reason, sensitivity_source, view_once)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(groupId, req.user.id, bodyText, mediaUrl, mediaType, mediaMime, isSensitive, sensitivityReason, sensitivitySource);
+      .run(groupId, req.user.id, bodyText, mediaUrl, mediaType, mediaMime, isSensitive, sensitivityReason, sensitivitySource, viewOnce);
 
     const shortMedia = hasFile
-      ? isSensitive
+      ? viewOnce
+        ? isSensitive
+          ? '🛡️ ① Contenido protegido (1 vez)'
+          : mediaType === 'video'
+          ? '① Video (ver 1 vez)'
+          : '① Foto (ver 1 vez)'
+        : isSensitive
         ? mediaType === 'video'
           ? '🛡️ Video protegido'
           : '🛡️ Foto protegida'
@@ -2481,7 +2587,7 @@ app.post('/api/chat/groups/:id/messages', requireAuth, (req, res, next) => {
     res.status(201).json({
       ok: true,
       group: serializeGroup(groupRow, req.user.id),
-      message: serializeGroupMessage(msgRow, req.user.id, new Set()),
+      message: serializeGroupMessage(msgRow, req.user.id, new Set(), new Set()),
     });
   } catch (err) {
     if (req.file?.path) fs.rmSync(req.file.path, { force: true });
@@ -2516,10 +2622,69 @@ app.post('/api/chat/group-messages/:id/reveal', requireAuth, (req, res) => {
     const revealedSet = reveal ? new Set([msgId]) : new Set();
     res.json({
       ok: true,
-      message: serializeGroupMessage(msg, req.user.id, revealedSet),
+      message: serializeGroupMessage(msg, req.user.id, revealedSet, new Set()),
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo actualizar la visibilidad.' });
+  }
+});
+
+app.post('/api/chat/group-messages/:id/open-once', requireAuth, (req, res) => {
+  try {
+    const msgId = Number(req.params.id);
+    const msg = db
+      .prepare(
+        `SELECT gm.*, u.alias AS sender_alias, u.display_name AS sender_name, u.avatar_url AS sender_avatar
+         FROM dm_group_messages gm
+         JOIN users u ON u.id = gm.sender_id
+         WHERE gm.id = ?`
+      )
+      .get(msgId);
+    if (!msg) return res.status(404).json({ error: 'Mensaje de grupo no encontrado.' });
+    if (!msg.view_once) return res.status(400).json({ error: 'Este archivo no es de una sola vista.' });
+    const member = db
+      .prepare("SELECT * FROM dm_group_members WHERE group_id = ? AND user_id = ? AND status = 'accepted'")
+      .get(msg.group_id, req.user.id);
+    if (!member) return res.status(403).json({ error: 'No perteneces a este grupo.' });
+    if (Number(msg.sender_id) === Number(req.user.id)) {
+      return res.status(403).json({ error: 'Tú enviaste este archivo de una sola vista.' });
+    }
+
+    const prev = db
+      .prepare('SELECT opened_once FROM dm_group_message_reveals WHERE message_id = ? AND user_id = ?')
+      .get(msgId, req.user.id);
+    if (prev?.opened_once) {
+      return res.status(410).json({
+        error: 'Ya abriste este archivo de una sola vista.',
+        expired: true,
+        message: serializeGroupMessage(msg, req.user.id, new Set([msgId]), new Set([msgId])),
+      });
+    }
+
+    const diskPath = resolveUploadDiskPath(msg.media_url);
+    if (!diskPath) {
+      return res.status(410).json({ error: 'Este archivo ya expiró y no está disponible.', expired: true });
+    }
+
+    const fileBuf = fs.readFileSync(diskPath);
+    const mime = msg.media_mime || (msg.media_type === 'video' ? 'video/mp4' : 'image/jpeg');
+    const dataUrl = `data:${mime};base64,${fileBuf.toString('base64')}`;
+
+    db.prepare(
+      `INSERT INTO dm_group_message_reveals (message_id, user_id, revealed, opened_once)
+       VALUES (?, ?, 1, 1)
+       ON CONFLICT(message_id, user_id) DO UPDATE SET revealed = 1, opened_once = 1`
+    ).run(msgId, req.user.id);
+
+    res.json({
+      ok: true,
+      dataUrl,
+      mediaType: msg.media_type || 'image',
+      isSensitive: Boolean(msg.is_sensitive),
+      message: serializeGroupMessage(msg, req.user.id, new Set([msgId]), new Set([msgId])),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo abrir el archivo de una sola vista.' });
   }
 });
 
@@ -4251,4 +4416,5 @@ startSecurityWatchdogs();
 
 app.listen(config.PORT, '0.0.0.0', () => {
   console.log(`❤️  ${config.BRAND.name} corriendo con Centinela de Seguridad en http://localhost:${config.PORT}`);
+  prewarmNsfwModel();
 });

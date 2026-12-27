@@ -360,6 +360,10 @@ ensureColumn('payments', 'order_type', "TEXT NOT NULL DEFAULT 'gift'");
 ensureColumn('payments', 'package_slug', "TEXT DEFAULT ''");
 ensureColumn('payments', 'delivery_mode', "TEXT NOT NULL DEFAULT 'send_other'");
 ensureColumn('password_recovery_codes', 'attempts', 'INTEGER DEFAULT 0');
+ensureColumn('dm_messages', 'view_once', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_messages', 'viewed_once_at', 'TEXT');
+ensureColumn('dm_group_messages', 'view_once', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('dm_group_message_reveals', 'opened_once', 'INTEGER NOT NULL DEFAULT 0');
 
 // Security scrub: redact any historical password recovery codes from emails_log
 try {
