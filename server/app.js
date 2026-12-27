@@ -597,8 +597,9 @@ app.get('/api/bootstrap', (req, res) => {
   const inventoryTotal = inventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   const pendingInventory = req.user ? getPendingInventoryOrders(req.user.id) : [];
   const pendingInventoryTotal = pendingInventory.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  if (req.user) pruneReadDmNotifications(req.user.id);
   const unreadNotifications = req.user
-    ? db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(req.user.id).c
+    ? getUnreadNotificationCount(req.user.id)
     : 0;
   const blockedUsersCount = req.user
     ? db.prepare('SELECT COUNT(*) AS c FROM user_blocks WHERE blocker_id = ?').get(req.user.id).c
@@ -1405,6 +1406,128 @@ function getDmUnreadSummary(userId) {
   };
 }
 
+function getUnreadNotificationCount(userId) {
+  if (!userId) return 0;
+  return Number(
+    db.prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0').get(userId)?.c || 0
+  );
+}
+
+function clearDmNotificationsForPeer(userId, peerAlias) {
+  if (!userId || !peerAlias) return getUnreadNotificationCount(userId);
+  db.prepare(
+    `DELETE FROM notifications
+     WHERE user_id = ?
+       AND type IN ('dm_message', 'dm_request', 'dm_accepted')
+       AND lower(actor_alias) = lower(?)`
+  ).run(userId, String(peerAlias).trim());
+  return getUnreadNotificationCount(userId);
+}
+
+function clearGroupInviteNotifications(userId, groupName = '') {
+  if (!userId) return getUnreadNotificationCount(userId);
+  if (groupName) {
+    db.prepare(
+      `DELETE FROM notifications
+       WHERE user_id = ?
+         AND type IN ('dm_group_invite', 'dm_group_message')
+         AND title LIKE ?`
+    ).run(userId, `%${groupName}%`);
+  } else {
+    db.prepare(
+      `DELETE FROM notifications
+       WHERE user_id = ? AND type IN ('dm_group_invite', 'dm_group_message')`
+    ).run(userId);
+  }
+  return getUnreadNotificationCount(userId);
+}
+
+function upsertDmNotification({ userId, type, actorAlias, actorName, title, body }) {
+  if (!userId) return null;
+  // Collapse previous DM notifications from the same sender so the bell never stacks 10 duplicate cards
+  if (actorAlias && (type === 'dm_message' || type === 'dm_request')) {
+    db.prepare(
+      `DELETE FROM notifications
+       WHERE user_id = ?
+         AND type IN ('dm_message', 'dm_request')
+         AND lower(actor_alias) = lower(?)`
+    ).run(userId, String(actorAlias).trim());
+  }
+  return createUserNotification({ userId, type, actorAlias, actorName, title, body });
+}
+
+function pruneReadDmNotifications(userId) {
+  if (!userId) return;
+  try {
+    // 1. Delete any dm_message notifications whose sender currently has 0 unread messages to this user
+    const dmNotifs = db
+      .prepare(
+        `SELECT DISTINCT lower(actor_alias) AS alias
+         FROM notifications
+         WHERE user_id = ? AND type = 'dm_message' AND actor_alias != ''`
+      )
+      .all(userId);
+    for (const row of dmNotifs) {
+      const sender = db.prepare('SELECT id FROM users WHERE lower(alias) = ?').get(row.alias);
+      if (!sender) {
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND type = 'dm_message' AND lower(actor_alias) = ?").run(
+          userId,
+          row.alias
+        );
+        continue;
+      }
+      const unreadFromSender = Number(
+        db
+          .prepare('SELECT COUNT(*) AS c FROM dm_messages WHERE recipient_id = ? AND sender_id = ? AND is_read = 0')
+          .get(userId, sender.id)?.c || 0
+      );
+      if (unreadFromSender === 0) {
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND type = 'dm_message' AND lower(actor_alias) = ?").run(
+          userId,
+          row.alias
+        );
+      } else {
+        // Keep only the single most recent unread dm_message notification per sender (collapse historical spam)
+        const latest = db
+          .prepare(
+            "SELECT id FROM notifications WHERE user_id = ? AND type = 'dm_message' AND lower(actor_alias) = ? ORDER BY id DESC LIMIT 1"
+          )
+          .get(userId, row.alias);
+        if (latest) {
+          db.prepare(
+            "DELETE FROM notifications WHERE user_id = ? AND type = 'dm_message' AND lower(actor_alias) = ? AND id != ?"
+          ).run(userId, row.alias, latest.id);
+        }
+      }
+    }
+
+    // 2. Delete stale dm_request notifications where the thread is no longer pending incoming
+    const reqNotifs = db
+      .prepare(
+        `SELECT DISTINCT lower(actor_alias) AS alias
+         FROM notifications
+         WHERE user_id = ? AND type = 'dm_request' AND actor_alias != ''`
+      )
+      .all(userId);
+    for (const row of reqNotifs) {
+      const sender = db.prepare('SELECT id FROM users WHERE lower(alias) = ?').get(row.alias);
+      const stillPending = sender
+        ? db
+            .prepare(
+              "SELECT id FROM dm_threads WHERE recipient_id = ? AND initiator_id = ? AND status = 'pending' LIMIT 1"
+            )
+            .get(userId, sender.id)
+        : null;
+      if (!stillPending) {
+        db.prepare("DELETE FROM notifications WHERE user_id = ? AND type = 'dm_request' AND lower(actor_alias) = ?").run(
+          userId,
+          row.alias
+        );
+      }
+    }
+  } catch { /* ok */ }
+}
+
 function resolveUploadDiskPath(mediaUrl) {
   if (!mediaUrl || !String(mediaUrl).startsWith('/assets/uploads/')) return '';
   const filename = path.basename(String(mediaUrl).split('?')[0]);
@@ -1662,7 +1785,7 @@ app.post('/api/chat/start', requireAuth, (req, res) => {
     if (createdRequest || createdMessage) {
       const targetSummary = getDmUnreadSummary(target.id);
       if (thread.status === 'pending' && Number(thread.recipient_id) === Number(target.id)) {
-        createUserNotification({
+        upsertDmNotification({
           userId: target.id,
           type: 'dm_request',
           actorAlias: req.user.alias,
@@ -1684,16 +1807,29 @@ app.post('/api/chat/start', requireAuth, (req, res) => {
       });
     }
 
+    // If opening an existing accepted chat, mark incoming messages read & delete their bell notifications immediately
+    let unreadNotifications = getUnreadNotificationCount(req.user.id);
+    if (thread.status === 'accepted') {
+      db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').run(
+        thread.id,
+        req.user.id
+      );
+      unreadNotifications = clearDmNotificationsForPeer(req.user.id, target.alias);
+    }
+
     const messages = db
       .prepare('SELECT * FROM dm_messages WHERE thread_id = ? ORDER BY id ASC LIMIT 120')
       .all(thread.id)
       .map((m) => serializeDmMessage(m, req.user.id));
+    const mySummary = getDmUnreadSummary(req.user.id);
 
     res.status(createdRequest ? 201 : 200).json({
       ok: true,
       thread: serializeDmThread(thread, req.user.id),
       messages,
       createdMessage,
+      totalUnread: mySummary.unreadCount,
+      unreadNotifications,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudo iniciar el chat.' });
@@ -1716,12 +1852,14 @@ app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
       return res.status(404).json({ error: 'Esta solicitud ya fue rechazada.' });
     }
 
-    // Mark incoming messages read once accepted
+    const otherRow = db.prepare('SELECT alias FROM users WHERE id = ?').get(otherId);
+    // Mark incoming messages read & delete their bell notifications immediately so they don't linger!
     if (thread.status === 'accepted') {
       db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ? AND is_read = 0').run(
         thread.id,
         req.user.id
       );
+      if (otherRow?.alias) clearDmNotificationsForPeer(req.user.id, otherRow.alias);
     }
 
     const messages = db
@@ -1729,6 +1867,7 @@ app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
       .all(thread.id)
       .map((m) => serializeDmMessage(m, req.user.id));
     const summary = getDmUnreadSummary(req.user.id);
+    const unreadNotifications = getUnreadNotificationCount(req.user.id);
 
     res.setHeader('Cache-Control', 'no-store');
     res.json({
@@ -1737,6 +1876,7 @@ app.get('/api/chat/threads/:id/messages', requireAuth, (req, res) => {
       messages,
       totalUnread: summary.unreadCount,
       pendingRequestsCount: summary.pendingRequestsCount,
+      unreadNotifications,
       myMediaShieldMode: req.user.dm_media_shield === 'strict' ? 'strict' : 'auto',
     });
   } catch (err) {
@@ -1760,11 +1900,16 @@ app.post('/api/chat/threads/:id/respond', requireAuth, (req, res) => {
       return res.json({ ok: true, thread: serializeDmThread(thread, req.user.id) });
     }
 
+    const initiatorRow = db.prepare('SELECT alias FROM users WHERE id = ?').get(thread.initiator_id);
+
     if (action === 'accept') {
       db.prepare(
         "UPDATE dm_threads SET status = 'accepted', accepted_at = datetime('now') WHERE id = ?"
       ).run(thread.id);
       db.prepare('UPDATE dm_messages SET is_read = 1 WHERE thread_id = ? AND recipient_id = ?').run(thread.id, req.user.id);
+      const unreadNotifications = initiatorRow?.alias
+        ? clearDmNotificationsForPeer(req.user.id, initiatorRow.alias)
+        : getUnreadNotificationCount(req.user.id);
       const updated = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
 
       createUserNotification({
@@ -1794,6 +1939,7 @@ app.post('/api/chat/threads/:id/respond', requireAuth, (req, res) => {
         thread: serializeDmThread(updated, req.user.id),
         totalUnread: mySummary.unreadCount,
         pendingRequestsCount: mySummary.pendingRequestsCount,
+        unreadNotifications,
         message: 'Permiso aceptado. ¡Ya pueden chatear libremente!',
       });
     }
@@ -1801,6 +1947,9 @@ app.post('/api/chat/threads/:id/respond', requireAuth, (req, res) => {
     // Decline request cleanly
     db.prepare("UPDATE dm_threads SET status = 'declined', last_message_preview = '' WHERE id = ?").run(thread.id);
     db.prepare('DELETE FROM dm_messages WHERE thread_id = ?').run(thread.id);
+    const unreadNotifications = initiatorRow?.alias
+      ? clearDmNotificationsForPeer(req.user.id, initiatorRow.alias)
+      : getUnreadNotificationCount(req.user.id);
     const mySummary = getDmUnreadSummary(req.user.id);
     broadcast('dm_event', {
       kind: 'declined',
@@ -1813,6 +1962,7 @@ app.post('/api/chat/threads/:id/respond', requireAuth, (req, res) => {
       status: 'declined',
       totalUnread: mySummary.unreadCount,
       pendingRequestsCount: mySummary.pendingRequestsCount,
+      unreadNotifications,
       message: 'Solicitud de chat rechazada.',
     });
   } catch (err) {
@@ -1961,7 +2111,7 @@ app.post('/api/chat/threads/:id/messages', requireAuth, (req, res, next) => {
     const updatedThread = db.prepare('SELECT * FROM dm_threads WHERE id = ?').get(thread.id);
     const otherSummary = getDmUnreadSummary(otherId);
 
-    createUserNotification({
+    upsertDmNotification({
       userId: otherId,
       type: thread.status === 'pending' ? 'dm_request' : 'dm_message',
       actorAlias: req.user.alias,
@@ -2148,7 +2298,7 @@ app.post('/api/chat/broadcast', requireAuth, (req, res) => {
       sentCount += 1;
 
       const targetSummary = getDmUnreadSummary(target.id);
-      createUserNotification({
+      upsertDmNotification({
         userId: target.id,
         type: thread.status === 'pending' ? 'dm_request' : 'dm_message',
         actorAlias: req.user.alias,
@@ -2410,22 +2560,27 @@ app.post('/api/chat/groups/:id/respond', requireAuth, (req, res) => {
         req.user.id
       );
       const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
+      const unreadNotifications = clearGroupInviteNotifications(req.user.id, groupRow?.name || '');
       const summary = getDmUnreadSummary(req.user.id);
       return res.json({
         ok: true,
         status: 'accepted',
         group: serializeGroup(groupRow, req.user.id),
         totalUnread: summary.unreadCount,
+        unreadNotifications,
         message: `Te uniste al grupo «${groupRow?.name || 'Grupo'}».`,
       });
     }
 
+    const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
     db.prepare('DELETE FROM dm_group_members WHERE group_id = ? AND user_id = ?').run(groupId, req.user.id);
+    const unreadNotifications = clearGroupInviteNotifications(req.user.id, groupRow?.name || '');
     const summary = getDmUnreadSummary(req.user.id);
     res.json({
       ok: true,
       status: action,
       totalUnread: summary.unreadCount,
+      unreadNotifications,
       message: action === 'leave' ? 'Saliste del grupo.' : 'Invitación al grupo rechazada.',
     });
   } catch (err) {
@@ -2443,6 +2598,7 @@ app.get('/api/chat/groups/:id/messages', requireAuth, (req, res) => {
 
     const groupRow = db.prepare('SELECT * FROM dm_groups WHERE id = ?').get(groupId);
     if (!groupRow) return res.status(404).json({ error: 'Grupo no encontrado.' });
+    const unreadNotifications = clearGroupInviteNotifications(req.user.id, groupRow.name);
 
     const blockedIds = getBlockedUserIds(req.user.id);
     const revealRows = db
@@ -2470,6 +2626,7 @@ app.get('/api/chat/groups/:id/messages', requireAuth, (req, res) => {
       group: serializeGroup(groupRow, req.user.id),
       messages: rows.map((m) => serializeGroupMessage(m, req.user.id, revealedSet, openedOnceSet)),
       totalUnread: summary.unreadCount,
+      unreadNotifications,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'No se pudieron cargar los mensajes del grupo.' });
@@ -3064,16 +3221,17 @@ app.post('/api/inventory/use', requireAuth, async (req, res) => {
 
 // ---------- USER NOTIFICATIONS (FOLLOWS, GIFTS, LIKES, COMMENTS) ----------
 app.get('/api/notifications', requireAuth, (req, res) => {
+  pruneReadDmNotifications(req.user.id);
   const items = db
     .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 40')
     .all(req.user.id);
-  const unreadCount = db
-    .prepare('SELECT COUNT(*) AS c FROM notifications WHERE user_id = ? AND is_read = 0')
-    .get(req.user.id).c;
+  const unreadCount = getUnreadNotificationCount(req.user.id);
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ items, unreadCount });
 });
 
 app.post('/api/notifications/read-all', requireAuth, (req, res) => {
+  db.prepare("DELETE FROM notifications WHERE user_id = ? AND type IN ('dm_message', 'dm_accepted')").run(req.user.id);
   db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0').run(req.user.id);
   res.json({ ok: true, unreadCount: 0 });
 });

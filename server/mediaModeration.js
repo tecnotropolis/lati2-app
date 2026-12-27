@@ -29,7 +29,9 @@ const SEXUAL_TEXT_REGEX =
   /\b(nude|nudes|desnud[oa]s?|encuerad[oa]|sin\s*ropa|pack|packs|xxx|nsfw|porno?|er[oó]tic[oa]|lencer[ií]a|ropa\s*interior|tanga|hilo\s*dental|tetas|senos|pechos|culo|nalgas|pene|verga|pipi|vagina|cuca|sexo|sexual|caliente|cachond[oa]|hot\s*pic|onlyfans|\+18|contenido\s*adulto|foto\s*[ií]ntima|video\s*[ií]ntimo|morbo|fetiche)\b/i;
 
 function hasSexualizedTextCue(caption = '', originalName = '') {
-  const combined = `${String(caption || '')} ${String(originalName || '')}`.trim();
+  const combined = `${String(caption || '')} ${String(originalName || '')}`
+    .replace(/[_-]+/g, ' ')
+    .trim();
   if (!combined) return false;
   return SEXUAL_TEXT_REGEX.test(combined);
 }

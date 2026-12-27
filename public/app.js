@@ -2327,7 +2327,7 @@
             ? items
                 .map(
                   (n) => `
-                  <article class="notif-item ${n.is_read ? '' : 'is-unread'}" ${n.actor_alias ? `data-notif-goto="${escapeHtml(n.actor_alias)}"` : ''}>
+                  <article class="notif-item ${n.is_read ? '' : 'is-unread'}" data-notif-type="${escapeHtml(n.type || '')}" ${n.actor_alias ? `data-notif-goto="${escapeHtml(n.actor_alias)}"` : ''}>
                     ${n.is_read ? '' : '<span class="notif-dot-unread" aria-hidden="true"></span>'}
                     <div class="notif-item-body">
                       <strong>${escapeHtml(n.title)}</strong>
@@ -2696,11 +2696,20 @@
       try {
         await api('/api/notifications/read-all', { method: 'POST' });
         updateNotificationBadge(0);
-        $$('.notif-item.is-unread').forEach((el) => {
+        $$('.notif-item').forEach((el) => {
+          const t = el.dataset.notifType || '';
+          if (t === 'dm_message' || t === 'dm_accepted') {
+            el.remove();
+            return;
+          }
           el.classList.remove('is-unread');
           el.querySelector('.notif-dot-unread')?.remove();
         });
-        showToast('Notificaciones marcadas como leídas.');
+        const actList = $('#notif-pane-activity');
+        if (actList && !actList.querySelector('.notif-item')) {
+          actList.innerHTML = '<p class="muted-copy" style="padding:10px 2px;">Estás al día. Sin notificaciones pendientes.</p>';
+        }
+        showToast('Notificaciones al día.');
       } catch (err) {
         showToast(err.message);
       }
@@ -2728,8 +2737,19 @@
 
       const notifGoto = e.target.closest('[data-notif-goto]');
       if (notifGoto) {
+        const nType = notifGoto.dataset.notifType || '';
+        const alias = notifGoto.dataset.notifGoto;
         closeDialog('dialog-outbox');
-        loadProfileByAlias(notifGoto.dataset.notifGoto, true);
+        if (nType === 'dm_group_invite') {
+          if (typeof window.__lati2OpenDmRequests === 'function') window.__lati2OpenDmRequests();
+          else setActiveView('chat');
+          return;
+        }
+        if (nType.startsWith('dm_') && alias && typeof window.__lati2OpenDmWith === 'function') {
+          window.__lati2OpenDmWith(alias);
+          return;
+        }
+        loadProfileByAlias(alias, true);
         return;
       }
 
@@ -5337,7 +5357,11 @@
             : `<div class="dm-empty-state">
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
                 <strong>¡Rompe el hielo en Lati2!</strong>
-                <p>Toca cualquier perfil arriba, crea un grupo o envía un mensaje a varias personas a la vez.</p>
+                <p>Toca cualquier perfil arriba, arma un grupo privado o envía un mensaje a varias personas al instante.</p>
+                <div class="dm-empty-quick-btns">
+                  <button type="button" class="dm-empty-cta is-primary" data-dm-empty-action="group">👥 Crear grupo</button>
+                  <button type="button" class="dm-empty-cta" data-dm-empty-action="broadcast">✨ Enviar a varios</button>
+                </div>
               </div>`;
         return;
       }
@@ -5373,7 +5397,7 @@
             : t.isPendingOutgoing
             ? '<span class="dm-pill-tag is-wait">Esperando</span>'
             : t.unreadCount > 0
-            ? '<span class="dm-unread-dot" aria-label="No leído"></span>'
+            ? `<span class="dm-unread-count-pill" aria-label="${t.unreadCount} sin leer">${t.unreadCount > 9 ? '9+' : t.unreadCount}</span>`
             : '';
           return `
             <button type="button" class="dm-thread-row ${isUnread ? 'is-unread' : ''}" data-open-dm-thread="${t.id}">
@@ -5395,11 +5419,33 @@
         .join('');
     }
 
+    function formatDmDatePill(iso) {
+      if (!iso) return '';
+      try {
+        const normalized = String(iso).includes('T') ? iso : `${String(iso).replace(' ', 'T')}Z`;
+        const d = new Date(normalized);
+        if (Number.isNaN(d.getTime())) return '';
+        const now = new Date();
+        const sameDay = (a, b) =>
+          a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+        if (sameDay(d, now)) return 'Hoy';
+        const yest = new Date(now);
+        yest.setDate(now.getDate() - 1);
+        if (sameDay(d, yest)) return 'Ayer';
+        return d.toLocaleDateString('es-VE', { day: 'numeric', month: 'short' });
+      } catch {
+        return '';
+      }
+    }
+
     function buildDmMessageHtml(m, g, t) {
       const isViewOnce = Boolean(m.viewOnce);
       const hasMedia = Boolean(m.mediaUrl || isViewOnce);
       const senderAlias = g ? m.senderAlias || '' : t?.otherUser?.alias || '';
       const senderName = g ? m.senderName || 'Usuario' : t?.otherUser?.displayName || 'Usuario';
+      const senderAvatar = g
+        ? m.senderAvatar || '/assets/brand/app-icon.jpg'
+        : t?.otherUser?.avatarUrl || '/assets/brand/app-icon.jpg';
       const kindWord = m.mediaType === 'video' ? 'Video' : 'Foto';
       let mediaHtml = '';
 
@@ -5509,16 +5555,25 @@
         g && !m.isMine
           ? `<span class="dm-sender-mini-label">${escapeHtml(m.senderName || 'Usuario')} (@${escapeHtml(m.senderAlias || '')})</span>`
           : '';
+      const peerAvatarHtml = !m.isMine
+        ? `<img class="dm-msg-mini-avatar" src="${escapeHtml(senderAvatar)}" alt="${escapeHtml(senderName)}" loading="lazy">`
+        : '';
       const timeLabel = m.isPending ? 'Enviando…' : formatDmTime(m.createdAt);
+      const ticksHtml = m.isMine && !m.isPending
+        ? `<span class="dm-read-ticks ${m.isRead ? 'is-read' : ''}" aria-hidden="true">${m.isRead ? '✓✓' : '✓'}</span>`
+        : '';
 
       return `
         <div class="dm-msg-row ${m.isMine ? 'is-mine' : 'is-peer'} ${m.isPending ? 'is-pending' : ''}" data-dm-msg-id="${escapeHtml(String(m.id))}">
           ${groupSenderTag}
-          <div class="dm-bubble ${hasMedia ? 'has-media' : ''}">
-            ${mediaHtml}
-            ${bodyHtml}
+          <div class="dm-msg-cluster">
+            ${peerAvatarHtml}
+            <div class="dm-bubble ${hasMedia ? 'has-media' : ''}">
+              ${mediaHtml}
+              ${bodyHtml}
+            </div>
           </div>
-          <span class="dm-msg-time">${escapeHtml(timeLabel)}</span>
+          <span class="dm-msg-meta-inline"><span>${escapeHtml(timeLabel)}</span>${ticksHtml}</span>
         </div>`;
     }
 
@@ -5789,7 +5844,18 @@
         return;
       }
 
-      scroll.innerHTML = dmState.messages.map((m) => buildDmMessageHtml(m, g, t)).join('');
+      let lastDateLabel = '';
+      scroll.innerHTML = dmState.messages
+        .map((m) => {
+          const dLabel = formatDmDatePill(m.createdAt);
+          const dateHtml =
+            dLabel && dLabel !== lastDateLabel
+              ? `<div class="dm-date-pill">${escapeHtml(dLabel)}</div>`
+              : '';
+          if (dLabel) lastDateLabel = dLabel;
+          return `${dateHtml}${buildDmMessageHtml(m, g, t)}`;
+        })
+        .join('');
       scrollDmToBottom(false);
     }
 
@@ -5816,7 +5882,8 @@
         } else if (
           prev.viewedOnce !== m.viewedOnce ||
           prev.shouldBlurForViewer !== m.shouldBlurForViewer ||
-          prev.canOpenOnce !== m.canOpenOnce
+          prev.canOpenOnce !== m.canOpenOnce ||
+          prev.isRead !== m.isRead
         ) {
           patchDmMessageRow(m.id, m);
         }
@@ -5914,6 +5981,7 @@
         dmState.openGroup = null;
         dmState.openThread = res.thread;
         updateDmBadge(res.totalUnread || 0);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         if (incremental) {
           syncIncomingMessagesIncrementally(res.messages);
         } else {
@@ -5948,6 +6016,7 @@
         dmState.openThread = null;
         dmState.openGroup = res.group;
         updateDmBadge(res.totalUnread || 0);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         if (incremental) {
           syncIncomingMessagesIncrementally(res.messages);
         } else {
@@ -6009,6 +6078,8 @@
         dmState.openGroup = null;
         dmState.openThread = res.thread;
         dmState.messages = Array.isArray(res.messages) ? res.messages : [];
+        if (typeof res.totalUnread === 'number') updateDmBadge(res.totalUnread);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         renderDmThread();
         if (res.thread?.isPendingOutgoing && dmState.messages.length === 0) {
           showToast(`Envía un mensaje para pedirle permiso de chat a @${clean}.`);
@@ -6019,6 +6090,15 @@
         dmState.openingDirect = false;
       }
     }
+
+    window.__lati2OpenDmWith = (alias) => startDmWithAlias(alias);
+    window.__lati2OpenDmRequests = () => {
+      dmState.tab = 'requests';
+      dmState.openThread = null;
+      dmState.openGroup = null;
+      setActiveView('chat');
+      loadDmInbox({ keepOpenThread: false });
+    };
 
     window.__lati2RefreshDm = () => {
       if (dmState.openingDirect) return;
@@ -6418,6 +6498,7 @@
           });
           dmState.openGroup = res.group;
           updateDmBadge(res.totalUnread || 0);
+          if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
           window.Lati2Sound?.success();
           showToast(res.message || `Te uniste a «${g.name}».`);
           await openDmGroupById(g.id);
@@ -6437,6 +6518,7 @@
         });
         dmState.openThread = res.thread;
         updateDmBadge(res.totalUnread || 0);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         window.Lati2Sound?.success();
         showToast(res.message || 'Permiso aceptado. ¡Ya pueden chatear!');
         renderDmThreadHeaderAndComposer();
@@ -6457,6 +6539,7 @@
             body: JSON.stringify({ action: 'decline' }),
           });
           updateDmBadge(res.totalUnread || 0);
+          if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
           dmState.openGroup = null;
           showToast(res.message || 'Invitación al grupo rechazada.');
           await loadDmInbox({ keepOpenThread: false });
@@ -6475,6 +6558,7 @@
           body: JSON.stringify({ action: 'decline' }),
         });
         updateDmBadge(res.totalUnread || 0);
+        if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         dmState.openThread = null;
         showToast(res.message || 'Solicitud rechazada.');
         await loadDmInbox({ keepOpenThread: false });
@@ -6769,8 +6853,10 @@
           const titleEl = $('#vo-cinema-title');
           const subEl = $('#vo-cinema-sub');
           const stage = $('#vo-media-stage');
+          const foot = dlg?.querySelector('.vo-cinema-foot');
           if (titleEl) titleEl.textContent = res.mediaType === 'video' ? 'Video · Ver 1 sola vez' : 'Foto · Ver 1 sola vez';
           if (subEl) subEl.textContent = 'Se eliminó del servidor · Desaparece al cerrar';
+          if (foot) foot.textContent = '🛡️ Contenido de una sola vista · No se puede volver a abrir';
           if (stage) {
             stage.innerHTML =
               res.mediaType === 'video'
@@ -6852,11 +6938,31 @@
         return;
       }
 
-      // Click revealed DM photo to open full-screen preview
+      // Quick action pills inside empty inbox state (Crear grupo / Enviar a varios)
+      const emptyAct = e.target.closest('[data-dm-empty-action]');
+      if (emptyAct) {
+        window.Lati2Sound?.tap();
+        openMultiChatModal(emptyAct.dataset.dmEmptyAction === 'broadcast' ? 'broadcast' : 'group');
+        return;
+      }
+
+      // Click revealed DM photo to open sleek in-app full-screen cinema lightbox
       const zoomImg = e.target.closest('[data-dm-zoom-img]');
       if (zoomImg) {
+        window.Lati2Sound?.tap();
         const src = zoomImg.dataset.dmZoomImg;
-        if (src) window.open(src, '_blank', 'noopener');
+        const dlg = $('#dialog-view-once');
+        const titleEl = $('#vo-cinema-title');
+        const subEl = $('#vo-cinema-sub');
+        const stage = $('#vo-media-stage');
+        const foot = dlg?.querySelector('.vo-cinema-foot');
+        if (src && dlg && stage) {
+          if (titleEl) titleEl.textContent = 'Foto del chat';
+          if (subEl) subEl.textContent = dmState.openGroup?.name || dmState.openThread?.otherUser?.displayName || 'Lati2';
+          if (foot) foot.textContent = 'Toca × para volver a la conversación';
+          stage.innerHTML = `<img src="${escapeHtml(src)}" alt="Foto ampliada">`;
+          if (!dlg.open) dlg.showModal();
+        }
         return;
       }
 
@@ -6931,11 +7037,11 @@
       if ('caches' in window) {
         caches
           .keys()
-          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v30-native-chat').map((k) => caches.delete(k))))
+          .then((keys) => Promise.all(keys.filter((k) => k !== 'lati2-v31-luxury-chat').map((k) => caches.delete(k))))
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=30')
+        .register('/sw.js?v=31')
         .then((reg) => {
           reg.update().catch(() => {});
         })

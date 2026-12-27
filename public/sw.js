@@ -1,5 +1,5 @@
 /* Lati2 — Service Worker (v30 Ultra-Fluid Native Chat + Neural Shield + View-Once) */
-const CACHE_NAME = 'lati2-v30-native-chat';
+const CACHE_NAME = 'lati2-v31-luxury-chat';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
