@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v33 Flagship Full-Screen Chat + Voice Notes + Custom Themes + Gestures) */
-const CACHE_NAME = 'lati2-v33-flagship-chat';
+/* Lati2 — Service Worker (v34 Native Archive/Delete Sheets + Flagship Chat) */
+const CACHE_NAME = 'lati2-v34-archive-delete';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

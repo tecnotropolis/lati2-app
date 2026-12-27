@@ -5480,6 +5480,96 @@
       });
     }
 
+    let pendingConfirmResolve = null;
+    function askDmDeleteConfirm({ title, desc }) {
+      return new Promise((resolve) => {
+        const dlg = $('#dialog-dm-confirm');
+        if (!dlg) {
+          resolve(true);
+          return;
+        }
+        const titleEl = $('#dm-confirm-title');
+        const descEl = $('#dm-confirm-desc');
+        if (titleEl) titleEl.textContent = title || '¿Eliminar chat?';
+        if (descEl) descEl.textContent = desc || 'Esta conversación se eliminará de tu bandeja.';
+        pendingConfirmResolve = resolve;
+        if (!dlg.open) dlg.showModal();
+      });
+    }
+
+    $('#btn-dm-confirm-ok')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const dlg = $('#dialog-dm-confirm');
+      const fn = pendingConfirmResolve;
+      pendingConfirmResolve = null;
+      if (dlg?.open) dlg.close();
+      if (fn) fn(true);
+    });
+    $('#btn-dm-confirm-cancel')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const dlg = $('#dialog-dm-confirm');
+      const fn = pendingConfirmResolve;
+      pendingConfirmResolve = null;
+      if (dlg?.open) dlg.close();
+      if (fn) fn(false);
+    });
+    $('#dialog-dm-confirm')?.addEventListener('close', () => {
+      if (pendingConfirmResolve) {
+        const fn = pendingConfirmResolve;
+        pendingConfirmResolve = null;
+        fn(false);
+      }
+    });
+
+    let activeSheetTarget = null;
+    function openDmRowActionSheet(target) {
+      activeSheetTarget = target;
+      const dlg = $('#dialog-dm-row-actions');
+      if (!dlg) return;
+      const titleEl = $('#dm-sheet-title');
+      const subEl = $('#dm-sheet-sub');
+      const arcIco = $('#dm-sheet-archive-ico');
+      const arcLbl = $('#dm-sheet-archive-label');
+      const isArc = Boolean(target.isArchived);
+      if (titleEl) titleEl.textContent = target.label || 'Opciones del chat';
+      if (subEl) subEl.textContent = target.kind === 'group' ? 'Grupo privado en Lati2' : 'Conversación privada en Lati2';
+      if (arcIco) arcIco.textContent = isArc ? '📂' : '📦';
+      if (arcLbl) {
+        arcLbl.textContent = isArc
+          ? target.kind === 'group'
+            ? 'Sacar grupo de archivados'
+            : 'Sacar chat de archivados'
+          : target.kind === 'group'
+          ? 'Archivar grupo'
+          : 'Archivar chat';
+      }
+      if (!dlg.open) dlg.showModal();
+    }
+
+    $('#btn-dm-sheet-open')?.addEventListener('click', () => {
+      const target = activeSheetTarget;
+      const dlg = $('#dialog-dm-row-actions');
+      if (dlg?.open) dlg.close();
+      if (!target) return;
+      window.Lati2Sound?.tap();
+      if (target.kind === 'group') openDmGroupById(target.id);
+      else openDmThreadById(target.id);
+    });
+    $('#btn-dm-sheet-archive')?.addEventListener('click', () => {
+      const target = activeSheetTarget;
+      const dlg = $('#dialog-dm-row-actions');
+      if (dlg?.open) dlg.close();
+      if (!target) return;
+      archiveDmChat(target.kind, target.id, !target.isArchived);
+    });
+    $('#btn-dm-sheet-delete')?.addEventListener('click', () => {
+      const target = activeSheetTarget;
+      const dlg = $('#dialog-dm-row-actions');
+      if (dlg?.open) dlg.close();
+      if (!target) return;
+      deleteDmChat(target.kind, target.id, target.label);
+    });
+
     async function archiveDmChat(kind, id, archived) {
       try {
         const endpoint =
@@ -5491,27 +5581,32 @@
         });
         if (typeof res.totalUnread === 'number') updateDmBadge(res.totalUnread);
         window.Lati2Sound?.swipe?.();
-        showToast(res.message || (archived ? 'Chat archivado.' : 'Chat movido a tu bandeja.'));
+        showToast(res.message || (archived ? '📦 Chat archivado.' : '📂 Chat devuelto a tu bandeja.'));
         const isCurrentOpen =
           (kind === 'group' && dmState.openGroup && Number(dmState.openGroup.id) === Number(id)) ||
           (kind === 'dm' && dmState.openThread && Number(dmState.openThread.id) === Number(id));
         if (isCurrentOpen && archived) {
           dmState.openThread = null;
           dmState.openGroup = null;
+          clearPendingMedia();
+          clearReplyQuote();
+          renderDmThread();
         }
         await loadDmInbox({ keepOpenThread: Boolean(!archived && isCurrentOpen) });
       } catch (err) {
         window.Lati2Sound?.error?.();
-        showToast(err.message);
+        showToast(err.message || 'No se pudo archivar el chat.');
       }
     }
 
     async function deleteDmChat(kind, id, label = '') {
-      const ok = window.confirm(
-        kind === 'group'
-          ? `¿Eliminar el grupo «${label || 'este grupo'}» de tu bandeja? Saldrás del grupo.`
-          : `¿Eliminar la conversación con ${label || 'este usuario'} de tu bandeja? Se borrará tu historial.`
-      );
+      const ok = await askDmDeleteConfirm({
+        title: kind === 'group' ? `¿Eliminar «${label || 'este grupo'}»?` : `¿Eliminar chat con ${label || 'este usuario'}?`,
+        desc:
+          kind === 'group'
+            ? 'Saldrás de este grupo y desaparecerá de tu bandeja de mensajes.'
+            : 'Esta conversación y su historial se eliminarán de tu bandeja al instante.',
+      });
       if (!ok) return;
       try {
         const endpoint = kind === 'group' ? `/api/chat/groups/${id}` : `/api/chat/threads/${id}`;
@@ -5519,7 +5614,7 @@
         if (typeof res.totalUnread === 'number') updateDmBadge(res.totalUnread);
         if (typeof res.unreadNotifications === 'number') updateNotificationBadge(res.unreadNotifications);
         window.Lati2Sound?.success?.();
-        showToast(res.message || 'Chat eliminado.');
+        showToast(res.message || '🗑️ Chat eliminado.');
         const isCurrentOpen =
           (kind === 'group' && dmState.openGroup && Number(dmState.openGroup.id) === Number(id)) ||
           (kind === 'dm' && dmState.openThread && Number(dmState.openThread.id) === Number(id));
@@ -5528,11 +5623,23 @@
           dmState.openGroup = null;
           clearPendingMedia();
           clearReplyQuote();
+          renderDmThread();
         }
+        // Optimistic immediate removal from local arrays
+        if (kind === 'group') {
+          dmState.activeGroups = dmState.activeGroups.filter((x) => Number(x.id) !== Number(id));
+          dmState.inviteGroups = dmState.inviteGroups.filter((x) => Number(x.id) !== Number(id));
+          dmState.archivedGroups = dmState.archivedGroups.filter((x) => Number(x.id) !== Number(id));
+        } else {
+          dmState.activeThreads = dmState.activeThreads.filter((x) => Number(x.id) !== Number(id));
+          dmState.requestThreads = dmState.requestThreads.filter((x) => Number(x.id) !== Number(id));
+          dmState.archivedThreads = dmState.archivedThreads.filter((x) => Number(x.id) !== Number(id));
+        }
+        renderDmInbox();
         await loadDmInbox({ keepOpenThread: false });
       } catch (err) {
         window.Lati2Sound?.error?.();
-        showToast(err.message);
+        showToast(err.message || 'No se pudo eliminar el chat.');
       }
     }
 
@@ -5589,7 +5696,7 @@
             ? `<div class="dm-empty-state">
                 <div class="dm-empty-ico">📦</div>
                 <strong>Sin chats archivados</strong>
-                <p>Desliza cualquier chat hacia la izquierda o usa el menú ⋯ para archivarlo y mantener tu bandeja limpia.</p>
+                <p>Toca ⋯ en cualquier chat o deslízalo a la izquierda para archivarlo y mantener tu bandeja limpia.</p>
               </div>`
             : `<div class="dm-empty-state">
                 <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('send')}</span></div>
@@ -5641,7 +5748,7 @@
                       </span>
                     </span>
                   </button>
-                  <button type="button" class="dm-row-more-btn" data-dm-toggle-tray aria-label="Archivar o eliminar">⋯</button>
+                  <button type="button" class="dm-row-more-btn" data-dm-toggle-tray data-dm-row-kind="group" data-dm-row-id="${g.id}" data-dm-row-label="${escapeHtml(g.name)}" data-dm-row-archived="${isArchivedTab ? '1' : '0'}" aria-label="Archivar o eliminar">⋯</button>
                 </div>
               </div>`;
           }
@@ -5684,7 +5791,7 @@
                     </span>
                   </span>
                 </button>
-                <button type="button" class="dm-row-more-btn" data-dm-toggle-tray aria-label="Archivar o eliminar">⋯</button>
+                <button type="button" class="dm-row-more-btn" data-dm-toggle-tray data-dm-row-kind="dm" data-dm-row-id="${t.id}" data-dm-row-label="${escapeHtml(u.displayName)}" data-dm-row-archived="${isArchivedTab ? '1' : '0'}" aria-label="Archivar o eliminar">⋯</button>
               </div>
             </div>`;
         })
@@ -7489,6 +7596,7 @@
       inboxList?.addEventListener(
         'touchstart',
         (ev) => {
+          if (ev.target.closest('.dm-swipe-actions-tray, [data-dm-toggle-tray]')) return;
           const item = ev.target.closest('.dm-swipe-item');
           if (!item || ev.touches.length !== 1) return;
           swipeItem = item;
@@ -7687,18 +7795,18 @@
         return;
       }
 
-      // Inbox row "⋯" toggle for Archive / Delete tray
+      // Inbox row "⋯" opens native iOS-style bottom Action Sheet (Archive / Delete / Open)
       const trayToggle = e.target.closest('[data-dm-toggle-tray]');
       if (trayToggle) {
         e.stopPropagation();
         window.Lati2Sound?.tap();
-        const item = trayToggle.closest('.dm-swipe-item');
-        if (!item) return;
-        const willOpen = !item.classList.contains('is-tray-open');
-        closeAllSwipeTrays(willOpen ? item : null);
-        item.classList.toggle('is-tray-open', willOpen);
-        const fg = item.querySelector('.dm-swipe-foreground');
-        if (fg) fg.style.transform = willOpen ? 'translate3d(-148px, 0, 0)' : '';
+        closeAllSwipeTrays();
+        openDmRowActionSheet({
+          kind: trayToggle.dataset.dmRowKind || 'dm',
+          id: Number(trayToggle.dataset.dmRowId),
+          label: trayToggle.dataset.dmRowLabel || '',
+          isArchived: trayToggle.dataset.dmRowArchived === '1',
+        });
         return;
       }
 
@@ -8097,6 +8205,7 @@
 
         if (document.body.classList.contains('dm-thread-open')) return;
         if (ev.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (ev.target.closest('.dm-swipe-item, .dm-swipe-actions-tray, .dm-thread-popover')) return;
 
         // 3. Pull-to-Refresh when at top of window OR horizontal tab swipe
         if (window.scrollY <= 2 && !isRefreshing) {
@@ -8317,12 +8426,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v33-flagship-chat').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v34-archive-delete').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=33')
+        .register('/sw.js?v=34')
         .then((reg) => {
           reg.update().catch(() => {});
         })

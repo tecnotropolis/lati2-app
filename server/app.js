@@ -1756,10 +1756,10 @@ app.get('/api/chat/threads', requireAuth, (req, res) => {
       if (uState.deletedAt) continue;
       const serialized = serializeDmThread(row, req.user.id);
       if (!serialized) continue;
-      if (serialized.isPendingIncoming) {
-        requests.push(serialized);
-      } else if (uState.archived) {
+      if (uState.archived) {
         archived.push(serialized);
+      } else if (serialized.isPendingIncoming) {
+        requests.push(serialized);
       } else {
         active.push(serialized);
       }
