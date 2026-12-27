@@ -8482,8 +8482,26 @@ body.dm-thread-open .site-footer {
   display: none !important;
 }
 body.dm-thread-open .main-shell {
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+body.dm-thread-open #view-chat,
+body.dm-thread-open .dm-shell,
+body.dm-thread-open .dm-shell.dm-v30 {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  overflow: visible !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
 }
 
 .dm-v32 .dm-thread-pane:not([hidden]) {
@@ -8620,7 +8638,7 @@ body.dm-thread-open .main-shell {
   touch-action: pan-y;
 }
 .dm-v32 .dm-msg-row.is-grouped {
-  margin-top: -5px;
+  margin-top: -4px;
 }
 .dm-v32 .dm-msg-cluster {
   display: flex;
@@ -8649,11 +8667,14 @@ body.dm-thread-open .main-shell {
   padding: 9px 13px 8px;
   font-size: var(--dm-font-size, 14.8px);
   line-height: 1.42;
-  white-space: pre-wrap;
+  white-space: normal;
   word-break: normal !important;
   overflow-wrap: break-word;
   position: relative;
   transition: transform 0.14s ease;
+}
+.dm-msg-text {
+  white-space: pre-wrap;
 }
 .dm-v32 .dm-msg-row.is-mine .dm-bubble {
   background: var(--dm-mine-bg, var(--cta-grad));
@@ -9262,6 +9283,14 @@ body.dm-thread-open .main-shell {
   display: flex;
   align-items: stretch;
   z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.dm-swipe-item.is-swiping .dm-swipe-actions-tray,
+.dm-swipe-item.is-tray-open .dm-swipe-actions-tray {
+  opacity: 1;
+  pointer-events: auto;
 }
 .dm-swipe-act-btn {
   flex: 1 1 50%;
@@ -9285,7 +9314,7 @@ body.dm-thread-open .main-shell {
 .dm-swipe-foreground {
   position: relative;
   z-index: 2;
-  background: rgba(255, 255, 255, 0.96);
+  background: #FFFFFF;
   border-radius: 18px;
   display: flex;
   align-items: center;

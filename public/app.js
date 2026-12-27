@@ -5738,16 +5738,15 @@
     function formatBubbleBodyHtml(rawText) {
       const text = String(rawText || '');
       if (!text) return '';
-      // Format swipe-reply quote lines starting with "↩ "
       if (text.startsWith('↩ ')) {
         const nl = text.indexOf('\n');
         if (nl > 0) {
           const quotePart = text.slice(2, nl).trim();
           const mainPart = text.slice(nl + 1).trim();
-          return `<span class="dm-quoted-line">${escapeHtml(quotePart)}</span><span>${escapeHtml(mainPart)}</span>`;
+          return `<span class="dm-quoted-line">${escapeHtml(quotePart)}</span><span class="dm-msg-text">${escapeHtml(mainPart)}</span>`;
         }
       }
-      return `<span>${escapeHtml(text)}</span>`;
+      return `<span class="dm-msg-text">${escapeHtml(text)}</span>`;
     }
 
     function buildDmMessageHtml(m, g, t, { isGrouped = false, showAvatar = true } = {}) {
@@ -8318,12 +8317,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v32-voice-custom-gestures').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v33-flagship-chat').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=32')
+        .register('/sw.js?v=33')
         .then((reg) => {
           reg.update().catch(() => {});
         })

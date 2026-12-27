@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v32 Flagship Chat + Voice Notes + Custom Themes + Native Gestures) */
-const CACHE_NAME = 'lati2-v32-voice-custom-gestures';
+/* Lati2 — Service Worker (v33 Flagship Full-Screen Chat + Voice Notes + Custom Themes + Gestures) */
+const CACHE_NAME = 'lati2-v33-flagship-chat';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
