@@ -4027,7 +4027,7 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     const giftSlug = String(req.body.giftSlug || '');
     let quantity = Math.max(1, Math.min(5000, Math.floor(Number(req.body.quantity || 1))));
     const rawCustomUsd = Number(String(req.body.customAmountUsd || '').replace(',', '.'));
-    const hasCustomUsd = Number.isFinite(rawCustomUsd) && rawCustomUsd >= 0.2 && rawCustomUsd <= 50000;
+    const hasCustomUsd = Number.isFinite(rawCustomUsd) && rawCustomUsd >= 1 && rawCustomUsd <= 50000;
     const method = String(req.body.method || '');
     const network = String(req.body.network || '').trim();
     const referenceCode = String(req.body.referenceCode || '').trim().slice(0, 120);
@@ -4066,7 +4066,7 @@ app.post('/api/payments/checkout', upload.single('receipt'), async (req, res) =>
     let amountUsd = Math.round(gift.price_usd * quantity * 100) / 100;
     if (hasCustomUsd) {
       amountUsd = Math.round(rawCustomUsd * 100) / 100;
-      quantity = Math.max(1, Math.min(5000, Math.round(amountUsd / Math.max(0.2, Number(gift.price_usd || 0.2)))));
+      quantity = Math.max(1, Math.min(5000, Math.round(amountUsd / Math.max(1, Number(gift.price_usd || 1)))));
     }
     const exchangeRate = getCurrentBcvInfo().rate;
     const amountBs = Math.round(amountUsd * exchangeRate * 100) / 100;
@@ -4533,7 +4533,7 @@ app.post('/api/stripe/create-session', async (req, res) => {
     const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
     const origin = `${proto}://${req.get('host')}`;
     const exchangeRate = getCurrentBcvInfo().rate;
-    let amountUsd = 0.99;
+    let amountUsd = 1.00;
     let productName = 'Obsequio Lati2';
     let recipientId = null;
     let giftSlug = 'rosa-eterna';

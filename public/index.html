@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=34">
+  <link rel="stylesheet" href="/styles.css?v=35">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -677,7 +677,7 @@
       <div class="pagination-bar" id="ranking-pagination"></div>
     </section>
 
-    <!-- VIEW 3: FLAGSHIP BOUTIQUE STORE (100 Gifts $0.20-$5.00 | Clean Luxury Layout) -->
+    <!-- VIEW 3: FLAGSHIP BOUTIQUE STORE (100 Gifts $1.00-$5.00 | Clean Luxury Layout) -->
     <section id="view-store" class="view-section" aria-labelledby="store-title" hidden>
       <div class="boutique-head">
         <div>
@@ -705,7 +705,7 @@
         <div class="vip-showcase-wrap" aria-label="Colección VIP Lujo hasta $5">
           <div class="vip-showcase-head">
             <span class="vip-kicker">✦ Colección VIP · Hasta $5,00</span>
-            <button type="button" class="vip-see-all" data-price-range="3.00-5.00">Ver los 25 →</button>
+            <button type="button" class="vip-see-all" data-price-range="3.75-5.00">Ver los 25 →</button>
           </div>
           <div class="vip-showcase-rail" id="vip-showcase-rail"></div>
         </div>
@@ -725,10 +725,10 @@
 
           <div class="price-range-pills" id="store-price-pills" role="tablist" aria-label="Filtrar por rango de precio">
             <button type="button" role="tab" aria-selected="true" class="pr-pill is-active" data-price-range="all">Todos <span>100</span></button>
-            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.20-0.50">$0,20–0,50</button>
-            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="0.60-1.00">$0,60–1</button>
-            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.20-2.50">$1,20–2,50</button>
-            <button type="button" role="tab" aria-selected="false" class="pr-pill is-vip" data-price-range="3.00-5.00">VIP $3–5</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.00-1.50">$1–1,50</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="1.60-2.50">$1,60–2,50</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill" data-price-range="2.60-3.50">$2,60–3,50</button>
+            <button type="button" role="tab" aria-selected="false" class="pr-pill is-vip" data-price-range="3.75-5.00">VIP $3,75–5</button>
           </div>
 
           <div class="boutique-recipient-row">
@@ -1709,10 +1709,10 @@
       </div>
       <div class="chk-picker-ranges" id="chk-picker-ranges">
         <button type="button" class="pr-pill is-active" data-chk-range="all">Todos</button>
-        <button type="button" class="pr-pill" data-chk-range="0.20-0.50">$0,20–$0,50</button>
-        <button type="button" class="pr-pill" data-chk-range="0.60-1.00">$0,60–$1</button>
-        <button type="button" class="pr-pill" data-chk-range="1.20-2.50">$1,20–$2,50</button>
-        <button type="button" class="pr-pill is-vip" data-chk-range="3.00-5.00">VIP $3–$5</button>
+        <button type="button" class="pr-pill" data-chk-range="1.00-1.50">$1–$1,50</button>
+        <button type="button" class="pr-pill" data-chk-range="1.60-2.50">$1,60–$2,50</button>
+        <button type="button" class="pr-pill" data-chk-range="2.60-3.50">$2,60–$3,50</button>
+        <button type="button" class="pr-pill is-vip" data-chk-range="3.75-5.00">VIP $3,75–$5</button>
       </div>
       <div class="chk-picker-grid" id="chk-picker-grid"></div>
     </div>
@@ -1750,7 +1750,7 @@
               <label for="chk-custom-usd">Monto libre ($ USD)</label>
               <div class="chk-usd-input-wrap">
                 <span class="chk-usd-prefix">$</span>
-                <input type="number" id="chk-custom-usd" min="0.20" max="50000" step="0.05" inputmode="decimal" placeholder="0.20">
+                <input type="number" id="chk-custom-usd" min="1.00" max="50000" step="0.25" inputmode="decimal" placeholder="1.00">
               </div>
             </div>
           </div>
@@ -2073,7 +2073,7 @@
         <span aria-hidden="true">Der</span>
       </div>
       <button type="button" class="btn-glass-outline btn-sm" id="btn-enable-gyro" hidden>Activar sensor del celular</button>
-      <button type="button" class="btn-rose btn-full" id="btn-zoom-send-gift">Enviar Regalo ($0,99)</button>
+      <button type="button" class="btn-rose btn-full" id="btn-zoom-send-gift">Enviar Regalo ($1,00)</button>
     </div>
   </dialog>
 
@@ -2459,7 +2459,7 @@
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=34" defer></script>
+  <script src="/app.js?v=35" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

@@ -15,7 +15,7 @@
   const ICONS = window.LATI2_ICONS || { ui: () => '', gift: () => '' };
 
   const state = {
-    brand: { name: 'Lati2', heartGoal: 200, giftPriceUsd: 0.2, maxGalleryPhotos: 4, maxCapacityUsers: 100000 },
+    brand: { name: 'Lati2', heartGoal: 200, giftPriceUsd: 1.0, maxGalleryPhotos: 4, maxCapacityUsers: 100000 },
     packages: [],
     settings: null,
     bcvInfo: { rate: 948.9664, source: 'BCV Oficial', updatedAt: '' },
@@ -87,7 +87,7 @@
     const g = getGiftBySlug(giftOrSlug);
     const emoji = g?.emoji || '🎁';
     const accent = g?.accent || '#E11D48';
-    const isVip = Number(g?.price_usd || 0) >= 3.0;
+    const isVip = Number(g?.price_usd || 0) >= 3.75;
     const dim = size === 'sm' ? 'width:40px;height:40px;font-size:20px;border-radius:12px;' : 'width:44px;height:44px;font-size:22px;border-radius:14px;';
     const vipStyle = isVip
       ? 'background:radial-gradient(circle at 30% 25%,rgba(253,230,138,0.45),rgba(245,158,11,0.16) 70%,#1E1B2B);border:1.5px solid rgba(245,198,102,0.7);'
@@ -527,9 +527,9 @@
           </div>`;
       } else {
         const allGifts = state.gifts || [];
-        const pick1 = allGifts.find((g) => Number(g.price_usd) <= 0.3) || allGifts[0];
-        const pick2 = allGifts.find((g) => Number(g.price_usd) >= 0.9 && Number(g.price_usd) <= 1.2) || allGifts[Math.floor(allGifts.length / 2)];
-        const pick3 = [...allGifts].reverse().find((g) => Number(g.price_usd) >= 4.0) || allGifts[allGifts.length - 1];
+        const pick1 = allGifts.find((g) => Number(g.price_usd) <= 1.05) || allGifts[0];
+        const pick2 = allGifts.find((g) => Number(g.price_usd) >= 2.0 && Number(g.price_usd) <= 2.6) || allGifts[Math.floor(allGifts.length / 2)];
+        const pick3 = [...allGifts].reverse().find((g) => Number(g.price_usd) >= 4.5) || allGifts[allGifts.length - 1];
         const picks = [pick1, pick2, pick3].filter(Boolean);
         smartStrip.innerHTML = `
           <div class="sp-smart-head">
@@ -540,7 +540,7 @@
             ${picks
               .map((g) => {
                 const pr = Number(g.price_usd || 0);
-                const isVip = pr >= 3.0;
+                const isVip = pr >= 3.75;
                 return `
                   <button type="button" class="sp-express-tile${isVip ? ' is-vip' : ''}" data-express-gift="${escapeHtml(g.slug)}">
                     <span class="sp-express-emo" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
@@ -1124,10 +1124,10 @@
 
   function matchesPriceRange(priceUsd, rangeKey) {
     const p = Number(priceUsd || 0);
-    if (rangeKey === '0.20-0.50') return p >= 0.19 && p <= 0.505;
-    if (rangeKey === '0.60-1.00') return p >= 0.59 && p <= 1.005;
-    if (rangeKey === '1.20-2.50') return p >= 1.19 && p <= 2.505;
-    if (rangeKey === '3.00-5.00') return p >= 2.99 && p <= 5.05;
+    if (rangeKey === '1.00-1.50') return p >= 0.99 && p <= 1.505;
+    if (rangeKey === '1.60-2.50') return p >= 1.59 && p <= 2.505;
+    if (rangeKey === '2.60-3.50') return p >= 2.59 && p <= 3.505;
+    if (rangeKey === '3.75-5.00') return p >= 3.74 && p <= 5.05;
     return true;
   }
 
@@ -1137,8 +1137,8 @@
     if (bcvLbl) bcvLbl.textContent = `BCV ${formatBs(rate)}`;
 
     const allGifts = state.gifts || [];
-    const prices = allGifts.map((g) => Number(g.price_usd || 0.2));
-    const minPrice = prices.length ? Math.min(...prices) : 0.2;
+    const prices = allGifts.map((g) => Number(g.price_usd || 1.0));
+    const minPrice = prices.length ? Math.min(...prices) : 1.0;
     const maxPrice = prices.length ? Math.max(...prices) : 5.0;
     const storeRateBadge = $('#store-rate-badge');
     if (storeRateBadge) {
@@ -1151,7 +1151,7 @@
     const storePacks = $('#packages-grid');
     if (storePacks) storePacks.innerHTML = packsHtml;
 
-    // 1. Render Dark Obsidian & 24K Gold VIP Spotlight Rail (top 8 prestige $3.50–$5.00 gifts)
+    // 1. Render Dark Obsidian & 24K Gold VIP Spotlight Rail (top 3 prestige $3.75–$5.00 gifts)
     const vipRail = $('#vip-showcase-rail');
     if (vipRail) {
       const prioritySlugs = [
@@ -1168,7 +1168,7 @@
       let vipItems = prioritySlugs.map((s) => bySlug.get(s)).filter(Boolean);
       if (vipItems.length < 3) {
         vipItems = [...allGifts]
-          .filter((g) => Number(g.price_usd || 0) >= 3.0)
+          .filter((g) => Number(g.price_usd || 0) >= 3.75)
           .sort((a, b) => Number(b.price_usd || 0) - Number(a.price_usd || 0))
           .slice(0, 3);
       }
@@ -1222,7 +1222,7 @@
           .map((g) => {
             const p = Number(g.price_usd || 0);
             const bsPrice = formatBs(p * rate);
-            const tierClass = p >= 3.0 ? 'tier-vip' : p >= 1.2 ? 'tier-esp' : p >= 0.6 ? 'tier-rom' : '';
+            const tierClass = p >= 3.75 ? 'tier-vip' : p >= 2.6 ? 'tier-esp' : p >= 1.6 ? 'tier-rom' : '';
             return `
             <button type="button" class="bgift-tile ${tierClass}" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Comprar ${escapeHtml(g.name)} por $${formatUsd(p)}">
               <span class="bgift-medallion" style="--g-accent:${escapeHtml(g.accent || '#E11D48')};" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
@@ -1547,7 +1547,7 @@
     grid.innerHTML = list
       .map((g) => {
         const p = Number(g.price_usd || 0);
-        const isVip = p >= 3.0;
+        const isVip = p >= 3.75;
         const isSel = g.slug === currentSlug;
         return `
         <button type="button" class="chk-mini-tile ${isVip ? 'is-vip' : ''} ${isSel ? 'is-selected' : ''}" data-pick-chk-gift="${escapeHtml(g.slug)}">
@@ -1576,7 +1576,7 @@
     const targetAlias = explicitAlias || (state.featured && state.featured.alias !== state.me?.alias ? state.featured.alias : 'sofia_bqto');
     $('#chk-recipient').value = targetAlias;
 
-    const unitPrice = Number(state.checkoutGift?.price_usd || 0.2);
+    const unitPrice = Number(state.checkoutGift?.price_usd || 1.0);
     const qtyInput = $('#chk-qty');
     if (qtyInput) qtyInput.value = '1';
     const usdInput = $('#chk-custom-usd');
@@ -1640,13 +1640,13 @@
     } else {
       const gift = state.checkoutGift || state.gifts[0];
       if (!gift) return;
-      const unitPrice = Number(gift.price_usd || 0.2);
+      const unitPrice = Number(gift.price_usd || 1.0);
       const qtyInput = $('#chk-qty');
       const usdInput = $('#chk-custom-usd');
       let qty = Math.max(1, Math.min(5000, Math.floor(Number(qtyInput?.value || 1))));
-      if (state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 0.2) {
+      if (state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 1.0) {
         totalUsd = Math.round(state.checkoutCustomUsd * 100) / 100;
-        qty = Math.max(1, Math.min(5000, Math.round(totalUsd / Math.max(0.2, unitPrice))));
+        qty = Math.max(1, Math.min(5000, Math.round(totalUsd / Math.max(1.0, unitPrice))));
         if (qtyInput && document.activeElement !== qtyInput) qtyInput.value = String(qty);
       } else {
         totalUsd = Math.round(unitPrice * qty * 100) / 100;
@@ -2864,7 +2864,7 @@
           if (state.checkoutCustomUsd === null) {
             const qty = Math.max(1, Math.min(5000, Math.floor(Number($('#chk-qty')?.value || 1))));
             const usdIn = $('#chk-custom-usd');
-            if (usdIn) usdIn.value = (Number(g.price_usd || 0.2) * qty).toFixed(2);
+            if (usdIn) usdIn.value = (Number(g.price_usd || 1.0) * qty).toFixed(2);
           }
           const picker = $('#chk-gift-picker');
           if (picker) picker.hidden = true;
@@ -2877,7 +2877,7 @@
       if (presetUsdBtn) {
         window.Lati2Sound?.tap();
         const val = Number(presetUsdBtn.dataset.chkPresetUsd || 1);
-        if (Number.isFinite(val) && val >= 0.2) {
+        if (Number.isFinite(val) && val >= 1.0) {
           state.checkoutCustomUsd = val;
           const usdIn = $('#chk-custom-usd');
           if (usdIn) usdIn.value = val.toFixed(2);
@@ -3609,7 +3609,7 @@
 
     $('#chk-custom-usd')?.addEventListener('input', (e) => {
       const val = Number(String(e.target.value || '').replace(',', '.'));
-      if (Number.isFinite(val) && val >= 0.2 && val <= 50000) {
+      if (Number.isFinite(val) && val >= 1.0 && val <= 50000) {
         state.checkoutCustomUsd = Math.round(val * 100) / 100;
         updateCheckoutSummaryAndPayments();
       }
@@ -3708,9 +3708,9 @@
         const currentTotalUsd =
           state.checkoutMode === 'package' && state.checkoutPackage
             ? Number(state.checkoutPackage.priceUsd || 0)
-            : state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 0.2
+            : state.checkoutCustomUsd !== null && Number.isFinite(state.checkoutCustomUsd) && state.checkoutCustomUsd >= 1.0
             ? Math.round(state.checkoutCustomUsd * 100) / 100
-            : Math.round(Number(state.checkoutGift?.price_usd || 0.2) * Math.max(1, Number($('#chk-qty').value || 1)) * 100) / 100;
+            : Math.round(Number(state.checkoutGift?.price_usd || 1.0) * Math.max(1, Number($('#chk-qty').value || 1)) * 100) / 100;
         if (currentTotalUsd < binMinUsd) {
           window.Lati2Sound?.error();
           $('#checkout-feedback').textContent = `Los pagos por Binance USDT están disponibles desde $${formatUsd(binMinUsd)} USD. Sube el monto o usa Pago Móvil.`;
@@ -8426,12 +8426,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v34-archive-delete').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v35-gifts-1-5').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=34')
+        .register('/sw.js?v=35')
         .then((reg) => {
           reg.update().catch(() => {});
         })

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v34 Native Archive/Delete Sheets + Flagship Chat) */
-const CACHE_NAME = 'lati2-v34-archive-delete';
+/* Lati2 — Service Worker (v35 Gifts $1-$5 + Native Archive/Delete) */
+const CACHE_NAME = 'lati2-v35-gifts-1-5';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

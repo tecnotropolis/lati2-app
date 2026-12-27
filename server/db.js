@@ -81,7 +81,7 @@ db.exec(`
     emoji TEXT NOT NULL,
     accent TEXT NOT NULL,
     description TEXT NOT NULL,
-    price_usd REAL NOT NULL DEFAULT 0.99,
+    price_usd REAL NOT NULL DEFAULT 1.00,
     animation_type TEXT NOT NULL DEFAULT 'petals'
   );
 
