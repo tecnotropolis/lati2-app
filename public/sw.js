@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v35 Gifts $1-$5 + Native Archive/Delete) */
-const CACHE_NAME = 'lati2-v35-gifts-1-5';
+/* Lati2 — Service Worker (v36 Ultra-Clean Header + Gifts $1-$5) */
+const CACHE_NAME = 'lati2-v36-minimal-header';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

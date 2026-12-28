@@ -782,13 +782,13 @@
     if (!state.me) {
       authBtn.hidden = false;
       authBtn.textContent = 'Unirme';
-      greetingName.textContent = state.brand?.name || 'Lati2';
+      if (greetingName) greetingName.textContent = state.brand?.name || 'Lati2';
       if (greetingSub) greetingSub.innerHTML = '<em>Top Latidos</em> · Sin fronteras';
       creditsPill.hidden = true;
       ribbon.hidden = true;
     } else {
       authBtn.hidden = true;
-      greetingName.textContent = `Hola, ${state.me.displayName.split(' ')[0]}`;
+      if (greetingName) greetingName.textContent = `@${state.me.alias}`;
       if (greetingSub) greetingSub.textContent = `@${state.me.alias}`;
       creditsPill.hidden = false;
       $('#header-credits-count').textContent = String(state.me.giftCredits || 0);
@@ -8426,12 +8426,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v35-gifts-1-5').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v36-minimal-header').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=35')
+        .register('/sw.js?v=36')
         .then((reg) => {
           reg.update().catch(() => {});
         })
