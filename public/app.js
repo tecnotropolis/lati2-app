@@ -8426,12 +8426,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v36-minimal-header').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v37-minimal-icon').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=36')
+        .register('/sw.js?v=37')
         .then((reg) => {
           reg.update().catch(() => {});
         })

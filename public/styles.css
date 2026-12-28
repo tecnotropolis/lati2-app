@@ -6857,19 +6857,35 @@ dialog.modal-dialog {
 .greeting-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
   text-decoration: none;
   padding: 4px 0;
 }
 
-.min-brand-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--rose-deep, #E11D48);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rose-deep, #E11D48) 18%, transparent);
+.min-brand-icon-wrap {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+.min-brand-icon {
+  width: 34px;
+  height: 34px;
+  max-width: none;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.18s ease;
+}
+
+.greeting-brand:hover .min-brand-icon {
+  transform: scale(1.06);
 }
 
 .greeting-brand strong {
