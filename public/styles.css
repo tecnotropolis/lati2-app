@@ -13879,3 +13879,109 @@ html[data-dark-theme="1"] body.dm-thread-open .dm-shell.dm-v30 {
   border: none !important;
   box-shadow: none !important;
 }
+
+/* ============================================================================
+   V56: BULLETPROOF iOS SAFARI / PWA IN-FLOW FULL-SCREEN DM THREAD (ZERO FIXED CULLING)
+   Eliminates iPhone WebKit blank-wallpaper bug caused by position:fixed inside
+   0px-tall collapsed flex ancestors + overflow:hidden on body.
+   ============================================================================ */
+html.dm-thread-open,
+body.dm-thread-open {
+  height: 100% !important;
+  min-height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.dm-thread-open .main-shell {
+  position: relative !important;
+  z-index: 210 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: var(--dm-vvh, 100dvh) !important;
+  min-height: 100svh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+body.dm-thread-open #view-chat,
+body.dm-thread-open .dm-shell,
+body.dm-thread-open .dm-shell.dm-v30,
+html[data-dark-theme="1"] body.dm-thread-open .dm-shell,
+html[data-dark-theme="1"] body.dm-thread-open .dm-shell.dm-v30 {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  overflow: hidden !important;
+}
+
+/* Desktop (>= 640px): Crisp centered 540px floating chat card in normal flow (NO fixed + translate3d) */
+body.dm-thread-open .dm-v32 .dm-thread-pane:not([hidden]) {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  will-change: auto !important;
+  width: min(100%, 540px) !important;
+  max-width: 540px !important;
+  height: calc(100% - 28px) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 14px auto !important;
+  border-radius: 28px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  z-index: 220 !important;
+  background-color: #F7F5FC;
+}
+
+/* Mobile & iPhone PWA (<= 639px): Pure edge-to-edge in-flow 100% x 100dvh native screen */
+@media (max-width: 639px) {
+  body.dm-thread-open {
+    background: #F7F5FC !important;
+  }
+  body.dm-thread-open .aurora-backdrop {
+    display: none !important;
+  }
+  body.dm-thread-open .dm-v32 .dm-thread-pane:not([hidden]) {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body.dm-thread-open .dm-v32 .dm-thread-head {
+    padding-top: max(12px, env(safe-area-inset-top)) !important;
+  }
+  body.dm-thread-open .dm-v32 .dm-composer {
+    padding-bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  }
+}

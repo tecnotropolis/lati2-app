@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v55 Bulletproof DM Chat + Live Support + Store Logos) */
-const CACHE_NAME = 'lati2-v55-chat-support-fix';
+/* Lati2 — Service Worker (v56 Bulletproof In-Flow iOS Safari DM Thread) */
+const CACHE_NAME = 'lati2-v56-ios-dm-inflow';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

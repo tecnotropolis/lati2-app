@@ -376,6 +376,7 @@
     if (resolved === 'chat') {
       if (typeof window.__lati2RefreshDm === 'function') window.__lati2RefreshDm();
     } else {
+      document.documentElement.classList.remove('dm-thread-open');
       document.body.classList.remove('dm-thread-open');
       if (typeof window.__lati2ResetDmThreadState === 'function') window.__lati2ResetDmThreadState();
     }
@@ -6542,7 +6543,8 @@
         root.style.setProperty('--dm-vvh', `${Math.round(vv.height)}px`);
         root.style.setProperty('--dm-vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
       } else {
-        root.style.setProperty('--dm-vvh', '100dvh');
+        const pxH = Math.round(vv?.height || window.innerHeight || 0);
+        root.style.setProperty('--dm-vvh', pxH >= 320 ? `${pxH}px` : '100dvh');
         root.style.setProperty('--dm-vv-top', '0px');
       }
     }
@@ -6566,6 +6568,7 @@
     function syncDmThreadBodyClass() {
       const wasOpen = document.body.classList.contains('dm-thread-open');
       const isOpen = Boolean(state.activeView === 'chat' && (dmState.openThread || dmState.openGroup));
+      document.documentElement.classList.toggle('dm-thread-open', isOpen);
       document.body.classList.toggle('dm-thread-open', isOpen);
       const pane = $('#dm-thread-pane');
       if (pane) {
@@ -7920,6 +7923,8 @@
         dmState.openGroup = null;
         dmState.openThread = knownThread;
         renderDmThreadHeaderAndComposer();
+        const sc = $('#dm-messages-scroll');
+        if (sc) sc.innerHTML = '<div class="dm-loading-state" style="margin:auto;"><div class="dm-loading-spinner" aria-hidden="true"></div><span>Abriendo chat…</span></div>';
       } else {
         const knownUser = dmState.quickPeople.find((u) => String(u.alias || '').toLowerCase() === clean);
         if (knownUser) {
@@ -7935,6 +7940,8 @@
           };
           dmState.messages = [];
           renderDmThreadHeaderAndComposer();
+          const sc = $('#dm-messages-scroll');
+          if (sc) sc.innerHTML = '<div class="dm-loading-state" style="margin:auto;"><div class="dm-loading-spinner" aria-hidden="true"></div><span>Abriendo chat…</span></div>';
         }
       }
 
@@ -7955,6 +7962,10 @@
         }
       } catch (err) {
         showToast(err.message);
+        dmState.openThread = null;
+        dmState.openGroup = null;
+        renderDmThread();
+        loadDmInbox({ keepOpenThread: false });
       } finally {
         dmState.openingDirect = false;
       }
@@ -10543,12 +10554,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v55-chat-support-fix').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v56-ios-dm-inflow').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=55')
+        .register('/sw.js?v=56')
         .then((reg) => {
           reg.update().catch(() => {});
         })
