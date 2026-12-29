@@ -44,8 +44,10 @@ const {
 } = require('./securitySentinel');
 const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcvRate');
 const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
+const sharp = require('sharp');
 const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
-const { analyzeChatMedia, prewarmNsfwModel, isNsfwModelReady } = require('./mediaModeration');
+const { analyzeChatMedia, extractVideoPoster9x16, prewarmNsfwModel, isNsfwModelReady } = require('./mediaModeration');
+const { renderUserOgCardJpeg } = require('./ogCard');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -151,7 +153,7 @@ const chatMediaStorage = multer.diskStorage({
 
 const uploadChatMedia = multer({
   storage: chatMediaStorage,
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
     if (
@@ -163,7 +165,42 @@ const uploadChatMedia = multer({
     ) {
       cb(null, true);
     } else {
-      cb(new Error('Solo se permiten fotos, videos o notas de voz de hasta 25 MB.'));
+      cb(new Error('Solo se permiten fotos, videos o notas de voz de hasta 50 MB.'));
+    }
+  },
+});
+
+const profileMediaStorage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    fs.mkdirSync(config.UPLOADS_DIR, { recursive: true });
+    cb(null, config.UPLOADS_DIR);
+  },
+  filename: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+    const isVideo = mime.startsWith('video/');
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    const validExts = isVideo
+      ? ['.mp4', '.webm', '.mov', '.m4v', '.3gp']
+      : ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif', '.avif'];
+    const safeExt = validExts.includes(rawExt) ? rawExt : isVideo ? '.mp4' : '.jpg';
+    cb(null, `${isVideo ? 'reel' : 'post'}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`);
+  },
+});
+
+const uploadProfileMedia = multer({
+  storage: profileMediaStorage,
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+    if (
+      ALLOWED_MIMES.has(mime) ||
+      mime.startsWith('image/') ||
+      ALLOWED_CHAT_VIDEO_MIMES.has(mime) ||
+      mime.startsWith('video/')
+    ) {
+      cb(null, true);
+    } else {
+      cb(new Error('Solo se permiten fotos (Post 1080×1200) o videos (Reel 9:16) de hasta 50 MB.'));
     }
   },
 });
@@ -539,10 +576,22 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+function isVideoGalleryUrl(url) {
+  return /\.(mp4|webm|mov|m4v|3gp)(\?|$)/i.test(String(url || ''));
+}
+
+function getGalleryMediaMetaMap(ownerId) {
+  const rows = db.prepare('SELECT * FROM gallery_media_meta WHERE user_id = ?').all(ownerId);
+  const map = new Map();
+  for (const r of rows) map.set(r.photo_url, r);
+  return map;
+}
+
 function buildPhotosMeta(ownerRow, viewerUser) {
   if (!ownerRow) return {};
   let gallery = [];
   try { gallery = JSON.parse(ownerRow.gallery_json || '[]'); } catch { gallery = []; }
+  const mediaMap = getGalleryMediaMetaMap(ownerRow.id);
   const meta = {};
   for (const url of gallery) {
     const likeCount = db
@@ -558,7 +607,21 @@ function buildPhotosMeta(ownerRow, viewerUser) {
             .get(ownerRow.id, url, viewerUser.id)
         )
       : false;
-    meta[url] = { likeCount, commentCount, likedByMe };
+    const mm = mediaMap.get(url);
+    const mediaType = mm?.media_type || (isVideoGalleryUrl(url) ? 'reel' : 'photo');
+    meta[url] = {
+      likeCount,
+      commentCount,
+      likedByMe,
+      mediaType,
+      caption: mm?.caption || '',
+      location: mm?.location || '',
+      filterName: mm?.filter_name || 'normal',
+      allowComments: mm ? Boolean(mm.allow_comments) : true,
+      posterUrl: mm?.poster_url || '',
+      width: Number(mm?.width || (mediaType === 'reel' ? 1080 : 1080)),
+      height: Number(mm?.height || (mediaType === 'reel' ? 1920 : 1200)),
+    };
   }
   return meta;
 }
@@ -3219,45 +3282,115 @@ app.post('/api/profile/avatar', requireAuth, upload.single('photo'), (req, res) 
   res.json({ avatarUrl: url, user: pub });
 });
 
-app.post('/api/profile/gallery', requireAuth, upload.single('photo'), (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Selecciona una foto para tu galería.' });
-  let gallery = [];
+app.post('/api/profile/gallery', requireAuth, (req, res, next) => {
+  uploadProfileMedia.single('photo')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Archivo no válido (máx. 50 MB).' });
+    next();
+  });
+}, async (req, res) => {
   try {
-    gallery = JSON.parse(req.user.gallery_json || '[]');
-  } catch {
-    gallery = [];
-  }
-  if (!Array.isArray(gallery)) gallery = [];
-  gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
+    if (!req.file) return res.status(400).json({ error: 'Selecciona una foto o video para publicar.' });
+    let gallery = [];
+    try {
+      gallery = JSON.parse(req.user.gallery_json || '[]');
+    } catch {
+      gallery = [];
+    }
+    if (!Array.isArray(gallery)) gallery = [];
+    gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
 
-  const maxTotal = config.BRAND.maxGalleryTotalPhotos || 240;
-  if (gallery.length >= maxTotal) {
-    fs.rmSync(req.file.path, { force: true });
-    return res
-      .status(400)
-      .json({ error: `Has alcanzado el límite máximo de ${maxTotal} fotos almacenadas en tu galería.` });
-  }
+    const maxTotal = config.BRAND.maxGalleryTotalPhotos || 1000;
+    if (gallery.length >= maxTotal) {
+      fs.rmSync(req.file.path, { force: true });
+      return res
+        .status(400)
+        .json({ error: `Has alcanzado el límite máximo de ${maxTotal} publicaciones en tu perfil.` });
+    }
 
-  const quota = getGalleryQuota(req.user.id, gallery);
-  if (quota.remainingThisMonth <= 0) {
-    fs.rmSync(req.file.path, { force: true });
-    return res.status(400).json({
-      error: `Ya subiste tus ${quota.monthlyLimit} fotos de ${quota.monthLabel}. Podrás agregar ${quota.monthlyLimit} fotos nuevas a partir del ${quota.nextResetLabel} (o eliminar una foto de este mes para cambiarla).`,
+    const mime = String(req.file.mimetype || '').toLowerCase().split(';')[0].trim();
+    const isVideo = mime.startsWith('video/') || isVideoGalleryUrl(req.file.filename);
+    const caption = String(req.body?.caption || '').trim().slice(0, 400);
+    const location = String(req.body?.location || '').trim().slice(0, 80);
+    const rawFilter = String(req.body?.filterName || 'normal').trim().toLowerCase();
+    const allowedFilters = new Set(['normal', 'clarendon', 'juno', 'lark', 'warm', 'noir', 'vintage', 'vivid']);
+    const filterName = allowedFilters.has(rawFilter) ? rawFilter : 'normal';
+    const allowComments = !(req.body?.allowComments === '0' || req.body?.allowComments === 'false' || req.body?.allowComments === false);
+    const rawPos = String(req.body?.cropPosition || 'centre').trim().toLowerCase();
+    const cropPosition = ['top', 'bottom', 'left', 'right', 'centre', 'center', 'attention'].includes(rawPos)
+      ? rawPos === 'center'
+        ? 'centre'
+        : rawPos
+      : 'centre';
+
+    let finalUrl = `/assets/uploads/${req.file.filename}`;
+    let posterUrl = '';
+    let mediaType = isVideo ? 'reel' : 'photo';
+    let width = 1080;
+    let height = isVideo ? 1920 : 1200;
+
+    if (!isVideo) {
+      // Standardize EVERY uploaded profile photo to exact 1080x1200 Instagram Post resolution
+      const outName = `post-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.jpg`;
+      const outPath = path.join(config.UPLOADS_DIR, outName);
+      try {
+        await sharp(req.file.path)
+          .rotate()
+          .resize(1080, 1200, { fit: 'cover', position: cropPosition })
+          .jpeg({ quality: 90, mozjpeg: true })
+          .toFile(outPath);
+        fs.rmSync(req.file.path, { force: true });
+        finalUrl = `/assets/uploads/${outName}`;
+      } catch (imgErr) {
+        // If sharp cannot process an exotic format, keep original file safely
+        console.warn('[Gallery Post] Sharp resize fallback:', imgErr?.message || imgErr);
+      }
+    } else {
+      // Generate a crisp 9:16 Reel poster thumbnail via FFmpeg
+      const posterName = `reel-poster-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.jpg`;
+      const posterPath = path.join(config.UPLOADS_DIR, posterName);
+      const okPoster = await extractVideoPoster9x16(req.file.path, posterPath);
+      if (okPoster) {
+        posterUrl = `/assets/uploads/${posterName}`;
+      }
+    }
+
+    gallery.unshift(finalUrl);
+    db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
+    db.prepare(
+      `INSERT INTO gallery_media_meta (user_id, photo_url, media_type, caption, location, filter_name, allow_comments, poster_url, width, height)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, photo_url) DO UPDATE SET
+         media_type = excluded.media_type,
+         caption = excluded.caption,
+         location = excluded.location,
+         filter_name = excluded.filter_name,
+         allow_comments = excluded.allow_comments,
+         poster_url = excluded.poster_url,
+         width = excluded.width,
+         height = excluded.height`
+    ).run(req.user.id, finalUrl, mediaType, caption, location, filterName, allowComments ? 1 : 0, posterUrl, width, height);
+
+    const quota = getGalleryQuota(req.user.id, gallery);
+    db.prepare('INSERT INTO gallery_photo_uploads (user_id, photo_url, month_key) VALUES (?, ?, ?)').run(
+      req.user.id,
+      finalUrl,
+      quota.monthKey
+    );
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const photoMeta = buildPhotosMeta(updated, req.user);
+    res.json({
+      gallery,
       galleryQuota: quota,
+      photoMeta,
+      mediaType,
+      url: finalUrl,
+      posterUrl,
+      user: sanitizeUser(updated, { includePrivate: true }),
     });
+  } catch (err) {
+    if (req.file?.path) fs.rmSync(req.file.path, { force: true });
+    res.status(500).json({ error: err.message || 'No se pudo publicar tu foto o Reel.' });
   }
-
-  const url = `/assets/uploads/${req.file.filename}`;
-  gallery.push(url);
-  db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
-  db.prepare('INSERT INTO gallery_photo_uploads (user_id, photo_url, month_key) VALUES (?, ?, ?)').run(
-    req.user.id,
-    url,
-    quota.monthKey
-  );
-  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  const nextQuota = getGalleryQuota(req.user.id, gallery);
-  res.json({ gallery, galleryQuota: nextQuota, user: sanitizeUser(updated, { includePrivate: true }) });
 });
 
 app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
@@ -3272,22 +3405,29 @@ app.delete('/api/profile/gallery/:index', requireAuth, (req, res) => {
   gallery = gallery.filter((u) => typeof u === 'string' && uploadUrlExists(u));
 
   if (!Number.isInteger(idx) || idx < 0 || idx >= gallery.length) {
-    return res.status(400).json({ error: 'Índice de foto inválido.' });
+    return res.status(400).json({ error: 'Índice de publicación inválido.' });
   }
   const [removedUrl] = gallery.splice(idx, 1);
+  const removedMeta = removedUrl
+    ? db.prepare('SELECT poster_url FROM gallery_media_meta WHERE user_id = ? AND photo_url = ?').get(req.user.id, removedUrl)
+    : null;
   db.prepare('UPDATE users SET gallery_json = ? WHERE id = ?').run(JSON.stringify(gallery), req.user.id);
   if (removedUrl) {
     db.prepare('DELETE FROM gallery_photo_uploads WHERE user_id = ? AND photo_url = ?').run(req.user.id, removedUrl);
+    db.prepare('DELETE FROM gallery_media_meta WHERE user_id = ? AND photo_url = ?').run(req.user.id, removedUrl);
   }
-  if (removedUrl && removedUrl.startsWith('/assets/uploads/')) {
-    const filename = path.basename(removedUrl.split('?')[0]);
-    if (filename && !filename.includes('..')) {
-      fs.rmSync(path.join(config.UPLOADS_DIR, filename), { force: true });
+  for (const targetUrl of [removedUrl, removedMeta?.poster_url]) {
+    if (targetUrl && targetUrl.startsWith('/assets/uploads/')) {
+      const filename = path.basename(targetUrl.split('?')[0]);
+      if (filename && !filename.includes('..')) {
+        fs.rmSync(path.join(config.UPLOADS_DIR, filename), { force: true });
+      }
     }
   }
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const nextQuota = getGalleryQuota(req.user.id, gallery);
-  res.json({ gallery, galleryQuota: nextQuota, user: sanitizeUser(updated, { includePrivate: true }) });
+  const photoMeta = buildPhotosMeta(updated, req.user);
+  res.json({ gallery, galleryQuota: nextQuota, photoMeta, user: sanitizeUser(updated, { includePrivate: true }) });
 });
 
 app.post('/api/profiles/:alias/follow', requireAuth, (req, res) => {
@@ -3505,7 +3645,7 @@ app.get('/api/profiles/:alias/photos-meta', (req, res) => {
 app.get('/api/photos/comments', (req, res) => {
   const owner = db.prepare('SELECT id, alias, display_name, avatar_url FROM users WHERE alias = ?').get(normalizeAlias(req.query.alias));
   const photoUrl = String(req.query.photoUrl || '').trim();
-  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto no especificada.' });
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Publicación no especificada.' });
 
   const likeCount = db
     .prepare('SELECT COUNT(*) AS c FROM photo_likes WHERE owner_user_id = ? AND photo_url = ?')
@@ -3525,14 +3665,28 @@ app.get('/api/photos/comments', (req, res) => {
        ORDER BY id ASC LIMIT 100`
     )
     .all(owner.id, photoUrl);
+  const mm = db
+    .prepare('SELECT * FROM gallery_media_meta WHERE user_id = ? AND photo_url = ?')
+    .get(owner.id, photoUrl);
+  const mediaType = mm?.media_type || (isVideoGalleryUrl(photoUrl) ? 'reel' : 'photo');
+  const mediaMeta = {
+    mediaType,
+    caption: mm?.caption || '',
+    location: mm?.location || '',
+    filterName: mm?.filter_name || 'normal',
+    allowComments: mm ? Boolean(mm.allow_comments) : true,
+    posterUrl: mm?.poster_url || '',
+    width: Number(mm?.width || 1080),
+    height: Number(mm?.height || (mediaType === 'reel' ? 1920 : 1200)),
+  };
 
-  res.json({ likeCount, likedByMe, comments });
+  res.json({ likeCount, likedByMe, comments, mediaMeta });
 });
 
 app.post('/api/photos/like', requireAuth, (req, res) => {
   const owner = db.prepare('SELECT id, alias, display_name FROM users WHERE alias = ?').get(normalizeAlias(req.body.alias));
   const photoUrl = String(req.body.photoUrl || '').trim();
-  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Publicación inválida.' });
   if (isBlockedBetween(req.user.id, owner.id)) {
     return res.status(403).json({ error: 'No puedes interactuar con este perfil.' });
   }
@@ -3557,8 +3711,8 @@ app.post('/api/photos/like', requireAuth, (req, res) => {
         type: 'like',
         actorAlias: req.user.alias,
         actorName: req.user.display_name,
-        title: 'Nuevo me gusta en tu foto',
-        body: `A ${req.user.display_name} (@${req.user.alias}) le gustó una foto de tu galería.`,
+        title: 'Nuevo me gusta en tu publicación',
+        body: `A ${req.user.display_name} (@${req.user.alias}) le gustó una publicación de tu perfil.`,
       });
     }
   }
@@ -3575,9 +3729,15 @@ app.post('/api/photos/comment', requireAuth, (req, res) => {
   const owner = db.prepare('SELECT id, alias, display_name FROM users WHERE alias = ?').get(normalizeAlias(req.body.alias));
   const photoUrl = String(req.body.photoUrl || '').trim();
   const content = String(req.body.content || '').trim().slice(0, 260);
-  if (!owner || !photoUrl) return res.status(400).json({ error: 'Foto inválida.' });
+  if (!owner || !photoUrl) return res.status(400).json({ error: 'Publicación inválida.' });
   if (isBlockedBetween(req.user.id, owner.id)) {
     return res.status(403).json({ error: 'No puedes comentar en este perfil.' });
+  }
+  const mm = db
+    .prepare('SELECT allow_comments FROM gallery_media_meta WHERE user_id = ? AND photo_url = ?')
+    .get(owner.id, photoUrl);
+  if (mm && !mm.allow_comments && Number(owner.id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'Los comentarios están desactivados en esta publicación.' });
   }
   if (!content) return res.status(400).json({ error: 'Escribe un comentario antes de enviar.' });
 
@@ -3727,6 +3887,10 @@ app.get('/api/feed', (req, res) => {
     }
     const feedPhotos = chosen.map((url) => ({
       url,
+      mediaType: meta[url]?.mediaType || (isVideoGalleryUrl(url) ? 'reel' : 'photo'),
+      posterUrl: meta[url]?.posterUrl || '',
+      filterName: meta[url]?.filterName || 'normal',
+      caption: meta[url]?.caption || '',
       likeCount: meta[url]?.likeCount || 0,
       commentCount: meta[url]?.commentCount || 0,
       likedByMe: Boolean(meta[url]?.likedByMe),
@@ -4760,6 +4924,48 @@ app.get(['/terminos', '/privacidad', '/normas'], (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'terminos.html'));
 });
 
+function getPublicOrigin(req) {
+  const host = String(req.get('host') || '').trim();
+  const xfProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const isRailway = /\.railway\.app$/i.test(host) || /\.up\.railway\.app$/i.test(host);
+  const proto = xfProto || (isRailway ? 'https' : req.protocol || 'https');
+  if (host) return `${proto}://${host}`;
+  return String(config.APP_URL || 'https://lati2-production.up.railway.app').replace(/\/+$/, '');
+}
+
+app.get(['/og/card/:alias.jpg', '/og/card/:alias.jpeg', '/og/card/:alias'], async (req, res) => {
+  try {
+    const rawAlias = String(req.params.alias || '').replace(/\.(jpg|jpeg|png)$/i, '');
+    const alias = normalizeAlias(rawAlias);
+    const user = db.prepare('SELECT * FROM users WHERE alias = ?').get(alias);
+    const settings = getAllSettings();
+    const origin = getPublicOrigin(req);
+    const subject = user
+      ? sanitizeUser(user)
+      : {
+          alias: alias || 'lati2',
+          displayName: settings.brandName || 'Lati2',
+          city: 'Sin fronteras',
+          giftsReceived: 200,
+          isRanked: true,
+          rankPosition: 1,
+          avatarUrl: '/assets/brand/app-icon.jpg',
+          theme: 'femenino',
+        };
+    const jpeg = await renderUserOgCardJpeg(subject, {
+      origin,
+      brandName: settings.brandName || 'Lati2',
+    });
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.send(jpeg);
+  } catch (err) {
+    console.error('[OG Card] Error rendering card:', err?.message || err);
+    res.sendFile(path.join(PUBLIC_DIR, 'assets', 'brand', 'app-icon.jpg'));
+  }
+});
+
 app.get('/u/:alias', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   const alias = normalizeAlias(req.params.alias);
@@ -4770,20 +4976,50 @@ app.get('/u/:alias', (req, res) => {
   if (user) {
     const settings = getAllSettings();
     const s = sanitizeUser(user);
+    const origin = getPublicOrigin(req);
+    const profileUrl = `${origin}/u/${encodeURIComponent(s.alias)}`;
+    const avHash = crypto.createHash('md5').update(`${s.avatarUrl || ''}|${s.displayName}|${s.theme || ''}`).digest('hex').slice(0, 8);
+    const cardImageUrl = `${origin}/og/card/${encodeURIComponent(s.alias)}.jpg?v=${s.giftsReceived}_${avHash}`;
     const title = `❤️ Llena el corazón de ${s.displayName} (@${s.alias}) — ${settings.brandName}`;
+    const g = String(s.gender || '').toLowerCase();
+    const helpPhrase =
+      g === 'female' || g === 'mujer' || g === 'femenino'
+        ? `¡Ayúdala en ${settings.brandName}!`
+        : g === 'male' || g === 'hombre' || g === 'masculino'
+        ? `¡Ayúdalo en ${settings.brandName}!`
+        : `¡Impulsa su corazón en ${settings.brandName}!`;
     const desc = s.isRanked
-      ? `¡Puesto #${s.rankPosition} en Top Latidos con ${s.giftsReceived} regalos! Envíale un obsequio en ${settings.brandName}.`
-      : `Lleva ${s.giftsReceived} de 200 regalos para entrar al Top Latidos sin fronteras. ¡Ayúdalo en ${settings.brandName}!`;
+      ? `¡Puesto #${s.rankPosition} en Top Latidos con ${s.giftsReceived} regalos! Toca esta tarjeta para ir directo a su perfil en ${settings.brandName}.`
+      : `Lleva ${s.giftsReceived} de 200 regalos para entrar al Top Latidos sin fronteras. Toca esta tarjeta para ir directo a su perfil. ${helpPhrase}`;
+    const escAttr = (v) => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    const richOgTags = [
+      `<meta property="og:site_name" content="${escAttr(settings.brandName || 'Lati2')}">`,
+      `<meta property="og:url" content="${escAttr(profileUrl)}">`,
+      `<meta property="og:image" content="${escAttr(cardImageUrl)}">`,
+      `<meta property="og:image:secure_url" content="${escAttr(cardImageUrl)}">`,
+      `<meta property="og:image:type" content="image/jpeg">`,
+      `<meta property="og:image:width" content="1200">`,
+      `<meta property="og:image:height" content="630">`,
+      `<meta property="og:image:alt" content="${escAttr(`Tarjeta de contacto de ${s.displayName} (@${s.alias}) en Lati2`)}">`,
+      `<meta name="twitter:card" content="summary_large_image">`,
+      `<meta name="twitter:title" content="${escAttr(title)}">`,
+      `<meta name="twitter:description" content="${escAttr(desc)}">`,
+      `<meta name="twitter:image" content="${escAttr(cardImageUrl)}">`,
+      `<link rel="canonical" href="${escAttr(profileUrl)}">`,
+    ].join('\n  ');
+
     html = html
       .replace(/<title>.*?<\/title>/, `<title>${title.replace(/</g, '&lt;')}</title>`)
       .replace(
         /<meta property="og:title" content="[^"]*">/,
-        `<meta property="og:title" content="${title.replace(/"/g, '&quot;')}">`
+        `<meta property="og:title" content="${escAttr(title)}">`
       )
       .replace(
         /<meta property="og:description" content="[^"]*">/,
-        `<meta property="og:description" content="${desc.replace(/"/g, '&quot;')}">`
-      );
+        `<meta property="og:description" content="${escAttr(desc)}">`
+      )
+      .replace(/<meta property="og:image" content="[^"]*">/, richOgTags);
   }
   res.send(html);
 });
@@ -4793,6 +5029,7 @@ app.use((req, res, next) => {
     req.method === 'GET' &&
     !req.path.startsWith('/api/') &&
     !req.path.startsWith('/assets/') &&
+    !req.path.startsWith('/og/') &&
     !/\.(jpg|jpeg|png|webp|gif|svg|ico|js|css|map|json|woff2?|ttf|mp3|wav)$/i.test(req.path)
   ) {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -4803,7 +5040,7 @@ app.use((req, res, next) => {
 
 app.use((err, _req, res, _next) => {
   if (err && err.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'La imagen pesa demasiado (máx. 15 MB). Intenta con otra foto.' });
+    return res.status(400).json({ error: 'El archivo pesa demasiado (máx. 50 MB). Intenta con un archivo más ligero.' });
   }
   res.status(400).json({ error: err.message || 'Solicitud inválida.' });
 });

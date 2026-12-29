@@ -9656,3 +9656,598 @@ body.dm-thread-open .dm-shell.dm-v30 {
   opacity: 1;
 }
 
+/* ==========================================================================
+   V35: POST 1080x1200 + REELS 9:16 + INSTAGRAM UPLOAD STUDIO + DM LIVE CAMERA
+   ========================================================================== */
+
+/* 1. Profile Gallery & Explore Feed: Post 1080x1200 (9:10) & Reel 9:16 Badges */
+.sp-photo-tile {
+  aspect-ratio: 9 / 10;
+  background: #0F172A;
+}
+.sp-photo-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+}
+.sp-reel-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(8px);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.ig-photo-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gallery-slot video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+}
+
+/* 2. Instagram-Style Creative Filters (8 Presets) */
+.ig-fx-normal { filter: none; }
+.ig-fx-clarendon { filter: contrast(1.22) saturate(1.28) brightness(1.04); }
+.ig-fx-juno { filter: sepia(0.14) contrast(1.14) brightness(1.06) saturate(1.32); }
+.ig-fx-lark { filter: brightness(1.1) contrast(0.95) saturate(1.12); }
+.ig-fx-warm { filter: sepia(0.28) saturate(1.26) brightness(1.03); }
+.ig-fx-vivid { filter: saturate(1.52) contrast(1.12); }
+.ig-fx-vintage { filter: sepia(0.42) contrast(1.06) brightness(0.96) saturate(0.88); }
+.ig-fx-noir { filter: grayscale(1) contrast(1.28) brightness(0.98); }
+
+/* 3. Upgraded Lightbox for Post 1080x1200 & Reel 9:16 */
+.pv-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pv-format-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--ink-soft, #475569);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pv-format-pill.is-reel {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.14), rgba(168, 85, 247, 0.14));
+  color: var(--rose-deep, #BE123C);
+}
+.pv-image-stage {
+  background: #0B0F1A;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 58vh;
+}
+.pv-image-stage img {
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  display: block;
+}
+.pv-image-stage video {
+  width: 100%;
+  max-height: 58vh;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  background: #000000;
+  display: block;
+}
+.pv-post-meta {
+  padding: 10px 4px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pv-post-location {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rose-deep, #BE123C);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pv-post-caption {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink, #1C1926);
+  word-break: break-word;
+}
+
+/* 4. Dialog 17: Instagram Upload Studio (Post 1080x1200 + Reel 9:16) */
+.ig-studio-dialog {
+  max-width: 480px;
+  padding: 18px;
+}
+.ig-studio-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.055);
+  margin: 10px 0 12px;
+}
+.ig-studio-tab {
+  border: 0;
+  border-radius: 11px;
+  padding: 9px 10px;
+  background: transparent;
+  color: var(--ink-soft, #475569);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.ig-studio-tab.is-active {
+  background: #FFFFFF;
+  color: var(--ink, #1C1926);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+}
+.ig-studio-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ig-studio-stage {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 9 / 10;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(150deg, #120B1C 0%, #241236 60%, #171B2C 100%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  transition: aspect-ratio 0.22s ease, max-width 0.22s ease;
+}
+.ig-studio-stage.is-reel {
+  aspect-ratio: 9 / 16;
+  max-width: 224px;
+}
+.ig-studio-stage img,
+.ig-studio-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ig-studio-empty {
+  padding: 20px 16px;
+  text-align: center;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.ig-studio-empty-ico {
+  font-size: 32px;
+  line-height: 1;
+}
+.ig-studio-empty strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ig-studio-empty p {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.76);
+  line-height: 1.4;
+}
+.ig-studio-pick-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.ig-studio-empty .btn-glass-outline {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+}
+.ig-studio-ratio-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+}
+.ig-studio-rechoose {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ig-studio-crop-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ig-crop-pill {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #FFFFFF;
+  color: var(--ink-soft, #475569);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ig-crop-pill.is-active {
+  background: var(--cta-grad);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+.ig-studio-filters-wrap {
+  margin-bottom: 12px;
+}
+.ig-studio-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-soft, #475569);
+  margin-bottom: 6px;
+}
+.ig-filters-rail {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.ig-filters-rail::-webkit-scrollbar { display: none; }
+.ig-filter-chip {
+  flex: 0 0 auto;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #FFFFFF;
+  color: var(--ink, #1C1926);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.ig-filter-chip.is-active {
+  background: var(--cta-grad);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 5px 14px var(--rose-glow);
+}
+.ig-studio-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ig-studio-form textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 58px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--ink, #1C1926);
+  background: rgba(255, 255, 255, 0.92);
+}
+.ig-studio-row-2 {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+@media (max-width: 440px) {
+  .ig-studio-row-2 {
+    grid-template-columns: 1fr;
+  }
+}
+.ig-studio-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+}
+.ig-studio-toggle-card strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink, #1C1926);
+}
+.ig-studio-toggle-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-soft, #64748B);
+}
+.ig-studio-toggle-card input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--rose, #E11D48);
+}
+
+/* 5. DM Composer Live Camera Trigger + Reinforced Explicit Content Blur Shield */
+.dm-cam-trigger-btn {
+  color: var(--rose-deep, #BE123C);
+}
+.dm-sensitive-backdrop {
+  filter: blur(36px) brightness(0.32) saturate(0.4) !important;
+  transform: scale(1.18);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 6. Dialog 18: Real-Time DM Camera (Photo & Video) */
+.dm-camera-dialog {
+  max-width: 440px;
+  width: min(96vw, 440px);
+  padding: 0;
+  overflow: hidden;
+  background: #090C15;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.dm-cam-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(9, 12, 21, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.dm-cam-topbar strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.dm-cam-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dm-cam-pill-btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dm-cam-pill-btn[aria-pressed="true"] {
+  background: var(--cta-grad);
+  border-color: transparent;
+}
+.dm-cam-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 62vh;
+  background: #000000;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dm-cam-stage video,
+.dm-cam-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.dm-cam-rec-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.9);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.45);
+}
+.dm-cam-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  animation: pulseDot 1s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.dm-cam-fallback-box {
+  position: absolute;
+  inset: 0;
+  padding: 24px 18px;
+  background: rgba(9, 12, 21, 0.9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+.dm-cam-fallback-box[hidden] {
+  display: none;
+}
+.dm-cam-fallback-box p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
+}
+.dm-cam-fallback-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.dm-cam-fallback-box .btn-glass-outline {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+}
+.dm-cam-controls {
+  padding: 14px 16px 18px;
+  background: #090C15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.dm-cam-controls[hidden] {
+  display: none;
+}
+.dm-cam-mode-switch {
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.dm-cam-mode-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 14px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dm-cam-mode-btn.is-active {
+  background: #FFFFFF;
+  color: #0F172A;
+}
+.dm-cam-shutter-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+.dm-cam-native-mini {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dm-cam-shield-mini {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.78);
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.36);
+}
+.dm-cam-shutter-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 4px solid #FFFFFF;
+  background: transparent;
+  padding: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+.dm-cam-shutter-btn:active {
+  transform: scale(0.93);
+}
+.dm-cam-shutter-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #FFFFFF;
+  transition: border-radius 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+.dm-cam-shutter-btn.is-video .dm-cam-shutter-inner {
+  background: #EF4444;
+}
+.dm-cam-shutter-btn.is-recording .dm-cam-shutter-inner {
+  background: #EF4444;
+  border-radius: 10px;
+  transform: scale(0.56);
+}
+.dm-cam-review-bar {
+  padding: 14px 16px 18px;
+  background: #090C15;
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+.dm-cam-review-bar[hidden] {
+  display: none;
+}
+.dm-cam-review-bar .btn-glass-outline {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+

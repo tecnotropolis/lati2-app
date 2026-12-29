@@ -213,7 +213,18 @@
   }
 
   function getProfileShareUrl(alias) {
-    return `${window.location.origin}/u/${encodeURIComponent(alias)}?regalar=1`;
+    return `${window.location.origin}/u/${encodeURIComponent(alias)}`;
+  }
+
+  function isReelMediaUrl(url, meta) {
+    if (meta?.mediaType === 'reel') return true;
+    return /\.(mp4|webm|mov|m4v|3gp|ogv)(\?|$)/i.test(String(url || ''));
+  }
+
+  function getFilterCssClass(filterName) {
+    const allowed = new Set(['normal', 'clarendon', 'juno', 'lark', 'warm', 'vivid', 'vintage', 'noir']);
+    const clean = String(filterName || 'normal').toLowerCase();
+    return `ig-fx-${allowed.has(clean) ? clean : 'normal'}`;
   }
 
   function openDialog(id) {
@@ -390,8 +401,7 @@
 
     const inlineUploadBtn = $('#btn-gallery-upload-inline');
     if (inlineUploadBtn) {
-      const q = getMyGalleryQuota();
-      inlineUploadBtn.hidden = !(isOwnProfile && q.remainingThisMonth > 0);
+      inlineUploadBtn.hidden = !isOwnProfile;
     }
 
     const crown = $('#heart-crown');
@@ -489,12 +499,7 @@
 
     renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
     const totalPhotos = (p.gallery || []).length;
-    if (isOwnProfile) {
-      const q = getMyGalleryQuota();
-      $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'} · ${q.uploadedThisMonth}/${q.monthlyLimit} este mes`;
-    } else {
-      $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'foto' : 'fotos'}`;
-    }
+    $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'publicación' : 'publicaciones'} · Post 1080×1200 y Reels 9:16`;
 
     // Smart Productive Strip (Owner: Viral QR + Boost Heart | Visitor: 1-Tap Express Gifts)
     const smartStrip = $('#sp-smart-strip');
@@ -590,15 +595,13 @@
 
   function getMyGalleryQuota() {
     const q = state.me?.galleryQuota;
-    const monthlyLimit = Number(q?.monthlyLimit || state.brand.maxGalleryPhotosPerMonth || state.brand.maxGalleryPhotos || 4);
-    const uploadedThisMonth = Number(q?.uploadedThisMonth || 0);
-    const remainingThisMonth = q ? Number(q.remainingThisMonth ?? Math.max(0, monthlyLimit - uploadedThisMonth)) : monthlyLimit;
     return {
-      uploadedThisMonth,
-      monthlyLimit,
-      remainingThisMonth: Math.max(0, remainingThisMonth),
-      monthLabel: q?.monthLabel || 'este mes',
-      nextResetLabel: q?.nextResetLabel || 'el 1 del próximo mes',
+      unlimited: true,
+      uploadedThisMonth: Number(q?.uploadedThisMonth || 0),
+      monthlyLimit: 999,
+      remainingThisMonth: 999,
+      monthLabel: q?.monthLabel || 'ilimitado',
+      nextResetLabel: '',
     };
   }
 
@@ -606,86 +609,136 @@
     const container = $(selector);
     if (!container) return;
     const isSocialFeed = selector === '#owner-gallery-grid';
-    const q = getMyGalleryQuota();
-    const photos = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
+    const items = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
+    const safeAlias = ownerAlias || state.featured?.alias || state.me?.alias || '';
+
+    const renderMediaEl = (url, idx, meta) => {
+      const isReel = isReelMediaUrl(url, meta);
+      const fxClass = getFilterCssClass(meta?.filterName);
+      const commonAttrs = `data-photo-viewer-src="${escapeHtml(url)}" data-photo-viewer-alias="${escapeHtml(safeAlias)}" data-photo-viewer-name="${escapeHtml(ownerName || '')}"`;
+      if (isReel) {
+        if (meta?.posterUrl) {
+          return `<img src="${escapeHtml(meta.posterUrl)}" alt="Reel ${idx + 1} de ${escapeHtml(ownerName || '')}" class="${fxClass}" loading="lazy" ${commonAttrs}>`;
+        }
+        return `<video src="${escapeHtml(url)}" muted playsinline preload="metadata" class="${fxClass}" ${commonAttrs}></video>`;
+      }
+      return `<img src="${escapeHtml(url)}" alt="Post ${idx + 1} de ${escapeHtml(ownerName || '')}" class="${fxClass}" loading="lazy" ${commonAttrs}>`;
+    };
 
     if (isSocialFeed) {
-      if (!photos.length && !editable) {
-        container.innerHTML = '<div class="sp-photo-empty">Aún no ha publicado fotos en su galería.</div>';
+      if (!items.length && !editable) {
+        container.innerHTML = '<div class="sp-photo-empty">Aún no ha publicado fotos ni Reels en su perfil.</div>';
         return;
       }
-      let html = photos
+      let html = items
         .map((url, i) => {
           const meta = state.photoMeta?.[url] || { likeCount: 0, commentCount: 0, likedByMe: false };
           const likesNum = Number(meta.likeCount ?? meta.likesCount ?? 0);
           const commentsNum = Number(meta.commentCount ?? meta.commentsCount ?? 0);
+          const isReel = isReelMediaUrl(url, meta);
           return `
-            <div class="sp-photo-tile">
-              <img src="${escapeHtml(url)}" alt="Foto ${i + 1} de ${escapeHtml(ownerName || '')}"
-                data-photo-viewer-src="${escapeHtml(url)}"
-                data-photo-viewer-alias="${escapeHtml(ownerAlias || state.featured?.alias || '')}"
-                data-photo-viewer-name="${escapeHtml(ownerName || '')}">
+            <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}">
+              ${renderMediaEl(url, i, meta)}
+              ${isReel ? '<span class="sp-reel-badge" aria-label="Reel 9:16">▶ Reel</span>' : ''}
               <div class="sp-photo-overlay">
                 <span class="${meta.likedByMe ? 'is-liked-ico' : ''}"><span class="svg-ico">${ICONS.ui(meta.likedByMe ? 'heartSolid' : 'heart')}</span>${likesNum}</span>
                 <span><span class="svg-ico">${ICONS.ui('comment')}</span>${commentsNum}</span>
               </div>
-              ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
+              ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar publicación">×</button>` : ''}
             </div>`;
         })
         .join('');
 
-      if (editable && q.remainingThisMonth > 0) {
+      if (editable) {
         html += `
           <div class="sp-photo-tile">
             <button type="button" class="sp-photo-add-btn" data-add-gallery="1">
               <span class="svg-ico">${ICONS.ui('plus')}</span>
-              <span>Subir foto (${q.uploadedThisMonth}/${q.monthlyLimit} este mes)</span>
+              <span>Publicar Post / Reel</span>
             </button>
-          </div>`;
-      } else if (editable && q.remainingThisMonth === 0) {
-        html += `
-          <div class="sp-photo-tile">
-            <div class="sp-photo-add-btn" style="cursor:default;opacity:0.82;">
-              <span>✨ ${q.monthlyLimit}/${q.monthlyLimit} en ${escapeHtml(q.monthLabel)}</span>
-              <small style="font-size:11px;opacity:0.85;">+${q.monthlyLimit} fotos el ${escapeHtml(q.nextResetLabel)}</small>
-            </div>
           </div>`;
       }
       container.innerHTML = html;
       return;
     }
 
-    // Compact manage grid inside Mi Cuenta (shows all accumulated photos + remaining slots this month)
+    // Compact manage grid inside Mi Cuenta (unlimited Posts & Reels)
     const quotaSub = $('#acct-gallery-quota-sub');
     if (quotaSub && editable) {
-      quotaSub.textContent =
-        q.remainingThisMonth > 0
-          ? `${photos.length} en galería · ${q.uploadedThisMonth}/${q.monthlyLimit} usadas en ${q.monthLabel} (te quedan ${q.remainingThisMonth} este mes)`
-          : `${photos.length} en galería · Cupo de ${q.monthLabel} completo (${q.monthlyLimit}/${q.monthlyLimit}) · Renueva el ${q.nextResetLabel}`;
+      quotaSub.textContent = `${items.length} ${items.length === 1 ? 'publicación' : 'publicaciones'} · Sube fotos Post 1080×1200 y Reels 9:16 ilimitados`;
     }
 
-    let html = photos
-      .map(
-        (url, i) => `
+    let html = items
+      .map((url, i) => {
+        const meta = state.photoMeta?.[url] || {};
+        const isReel = isReelMediaUrl(url, meta);
+        return `
         <div class="gallery-slot">
-          <img src="${escapeHtml(url)}" alt="Foto ${i + 1}"
-            data-photo-viewer-src="${escapeHtml(url)}"
-            data-photo-viewer-alias="${escapeHtml(ownerAlias || state.me?.alias || '')}"
-            data-photo-viewer-name="${escapeHtml(ownerName || '')}">
-          ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar foto">×</button>` : ''}
-        </div>`
-      )
+          ${renderMediaEl(url, i, meta)}
+          ${isReel ? '<span class="sp-reel-badge">▶ Reel</span>' : ''}
+          ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar publicación">×</button>` : ''}
+        </div>`;
+      })
       .join('');
 
     if (editable) {
-      for (let s = 0; s < q.remainingThisMonth; s++) {
-        html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:18px;">+</span><span>Mes ${q.uploadedThisMonth + s + 1}/${q.monthlyLimit}</span></button></div>`;
-      }
+      html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:20px;">+</span><span>Post / Reel</span></button></div>`;
     }
     container.innerHTML = html;
   }
 
-  // ---- INTERACTIVE PHOTO LIGHTBOX (ENLARGE + LIKE ❤️ + COMMENTS 💬) ----
+  function applyLightboxMediaDisplay(photoUrl, meta) {
+    const imgEl = $('#lightbox-img');
+    const vidEl = $('#lightbox-video');
+    const pillEl = $('#pv-format-pill');
+    const metaBox = $('#pv-post-meta');
+    const locEl = $('#pv-post-location');
+    const capEl = $('#pv-post-caption');
+    const isReel = isReelMediaUrl(photoUrl, meta);
+    const fxClass = getFilterCssClass(meta?.filterName);
+
+    if (imgEl && vidEl) {
+      imgEl.className = fxClass;
+      vidEl.className = fxClass;
+      if (isReel) {
+        imgEl.hidden = true;
+        imgEl.removeAttribute('src');
+        vidEl.hidden = false;
+        if (meta?.posterUrl) vidEl.poster = meta.posterUrl;
+        else vidEl.removeAttribute('poster');
+        if (vidEl.getAttribute('src') !== photoUrl) {
+          vidEl.src = photoUrl;
+        }
+        vidEl.play().catch(() => {});
+      } else {
+        try { vidEl.pause(); } catch { /* ok */ }
+        vidEl.hidden = true;
+        vidEl.removeAttribute('src');
+        imgEl.hidden = false;
+        imgEl.src = photoUrl;
+      }
+    }
+
+    if (pillEl) {
+      pillEl.hidden = false;
+      pillEl.textContent = isReel ? '🎬 Reel 9:16' : '🖼️ Post 1080×1200';
+      pillEl.classList.toggle('is-reel', isReel);
+    }
+
+    const loc = String(meta?.location || '').trim();
+    const cap = String(meta?.caption || '').trim();
+    if (metaBox) metaBox.hidden = !loc && !cap;
+    if (locEl) {
+      locEl.hidden = !loc;
+      locEl.textContent = loc ? `📍 ${loc}` : '';
+    }
+    if (capEl) {
+      capEl.hidden = !cap;
+      capEl.textContent = cap;
+    }
+  }
+
+  // ---- INTERACTIVE POST & REEL LIGHTBOX (ENLARGE + LIKE ❤️ + COMMENTS 💬) ----
   async function openPhotoViewer(ownerAlias, photoUrl, ownerName) {
     if (!ownerAlias || !photoUrl) return;
     state.activePhoto = { ownerAlias, photoUrl, ownerName: ownerName || `@${ownerAlias}` };
@@ -700,7 +753,7 @@
     $('#pv-owner-avatar').src = avatarSrc || '/assets/demo/camila.jpg';
     $('#lightbox-caption').textContent = state.activePhoto.ownerName;
     $('#pv-owner-alias').textContent = `@${ownerAlias}`;
-    $('#lightbox-img').src = photoUrl;
+    applyLightboxMediaDisplay(photoUrl, state.photoMeta?.[photoUrl] || {});
     $('#pv-comment-input').value = '';
     $('#pv-comments-list').innerHTML = '<p class="muted-copy">Cargando comentarios...</p>';
 
@@ -717,6 +770,7 @@
       );
       const likesNum = Number(res.likeCount ?? res.likesCount ?? 0);
       const commentsArr = res.comments || [];
+      const mMeta = res.mediaMeta || state.photoMeta?.[photoUrl] || {};
       const likeBtn = $('#pv-like-btn');
       const likeIco = $('#pv-like-ico');
       likeBtn.classList.toggle('is-liked', Boolean(res.likedByMe));
@@ -726,14 +780,25 @@
       $('#pv-comment-count').textContent = String(commentsArr.length);
 
       state.photoMeta[photoUrl] = {
+        ...mMeta,
         likeCount: likesNum,
         commentCount: commentsArr.length,
         likedByMe: Boolean(res.likedByMe),
       };
+      applyLightboxMediaDisplay(photoUrl, state.photoMeta[photoUrl]);
+
+      const commentForm = $('#pv-comment-form');
+      const allowComments = mMeta.allowComments !== false;
+      const isOwnPhoto = Boolean(state.me && state.me.alias === ownerAlias);
+      if (commentForm) {
+        commentForm.hidden = !allowComments && !isOwnPhoto;
+      }
 
       const list = $('#pv-comments-list');
-      if (!commentsArr.length) {
-        list.innerHTML = '<p class="muted-copy">Sé la primera persona en comentar esta foto.</p>';
+      if (!allowComments && !commentsArr.length) {
+        list.innerHTML = '<p class="muted-copy">Los comentarios están desactivados en esta publicación.</p>';
+      } else if (!commentsArr.length) {
+        list.innerHTML = '<p class="muted-copy">Sé la primera persona en comentar esta publicación.</p>';
       } else {
         list.innerHTML = commentsArr
           .map(
@@ -1321,14 +1386,22 @@
           : '¡Corazón lleno!';
 
         const photosHtml = photos
-          .map(
-            (p, pIdx) => `
-            <button type="button" class="ig-photo-tile" data-photo-viewer-alias="${escapeHtml(u.alias)}" data-photo-viewer-src="${escapeHtml(p.url)}" data-photo-viewer-name="${escapeHtml(u.displayName)}" aria-label="Ver foto ${pIdx + 1} de ${escapeHtml(u.displayName)}">
-              <img src="${escapeHtml(p.url)}" alt="Foto de ${escapeHtml(u.displayName)}" loading="lazy">
+          .map((p, pIdx) => {
+            const isReel = isReelMediaUrl(p.url, p);
+            const fxClass = getFilterCssClass(p.filterName);
+            const mediaHtml = isReel
+              ? p.posterUrl
+                ? `<img src="${escapeHtml(p.posterUrl)}" alt="Reel de ${escapeHtml(u.displayName)}" class="${fxClass}" loading="lazy">`
+                : `<video src="${escapeHtml(p.url)}" muted playsinline preload="metadata" class="${fxClass}"></video>`
+              : `<img src="${escapeHtml(p.url)}" alt="Post de ${escapeHtml(u.displayName)}" class="${fxClass}" loading="lazy">`;
+            return `
+            <button type="button" class="ig-photo-tile" data-photo-viewer-alias="${escapeHtml(u.alias)}" data-photo-viewer-src="${escapeHtml(p.url)}" data-photo-viewer-name="${escapeHtml(u.displayName)}" aria-label="Ver publicación ${pIdx + 1} de ${escapeHtml(u.displayName)}">
+              ${mediaHtml}
+              ${isReel ? '<span class="sp-reel-badge">▶ Reel</span>' : ''}
               <span class="ig-photo-overlay">♥ ${Number(p.likeCount || 0)} · 💬 ${Number(p.commentCount || 0)}</span>
-              ${pIdx === photos.length - 1 && extraPhotos > 0 ? `<span class="ig-photo-more-tag">+${extraPhotos} fotos</span>` : ''}
-            </button>`
-          )
+              ${pIdx === photos.length - 1 && extraPhotos > 0 ? `<span class="ig-photo-more-tag">+${extraPhotos} más</span>` : ''}
+            </button>`;
+          })
           .join('');
 
         return `
@@ -1905,11 +1978,12 @@
   }
 
   // 9:16 Shareable Story Card with Liquid Glass Aesthetic + Lati2 Mascot + Real Scannable Direct-Gift QR!
-  async function generateStoryCard() {
+  async function generateStoryCard({ silent = false } = {}) {
     const p = state.featured;
     if (!p) return;
-    openDialog('dialog-story');
+    if (!silent) openDialog('dialog-story');
     const canvas = $('#story-canvas');
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const W = canvas.width;
     const H = canvas.height;
@@ -2293,9 +2367,11 @@
     ctx.font = '800 18px "DM Sans", -apple-system, sans-serif';
     ctx.fillText(`❤️  Enviar Regalo a @${p.alias}`, W / 2, 876);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    ctx.font = '600 12.5px "DM Sans", -apple-system, sans-serif';
-    ctx.fillText('Comparte tu corazón con todos · Lati2', W / 2, 922);
+    const cleanHost = window.location.host || 'lati2-production.up.railway.app';
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '700 12.5px "DM Sans", -apple-system, sans-serif';
+    ctx.fillText(`${cleanHost}/u/${p.alias}`, W / 2, 922);
+    canvas.dataset.renderedAlias = p.alias;
   }
 
   function setNotifTab(tabName) {
@@ -2610,7 +2686,15 @@
     $('#btn-gallery-upload-inline')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
       if (!state.me) { openAuthDialog('register'); return; }
-      $('#input-gallery-file').click();
+      openMediaComposer('photo');
+    });
+
+    $('#dialog-lightbox')?.addEventListener('close', () => {
+      const vid = $('#lightbox-video');
+      if (vid) {
+        try { vid.pause(); } catch { /* ok */ }
+        vid.currentTime = 0;
+      }
     });
 
     // Interactive Photo Viewer: Like ❤️ toggle & Comment 💬 post
@@ -2964,7 +3048,8 @@
 
       if (e.target.closest('[data-add-gallery]')) {
         if (!state.me) { openAuthDialog('register'); return; }
-        $('#input-gallery-file').click();
+        window.Lati2Sound?.tap();
+        openMediaComposer('photo');
         return;
       }
 
@@ -2975,7 +3060,7 @@
             state.me = res.user;
             if (state.featured?.alias === state.me.alias) { state.featured.gallery = res.gallery; renderHeartProfile(); }
             renderAuthChrome();
-            showToast('Foto eliminada.');
+            showToast('Publicación eliminada.');
           })
           .catch((err) => showToast(err.message));
         return;
@@ -3033,7 +3118,7 @@
     $('#btn-quick-avatar').addEventListener('click', () => {
       window.Lati2Sound?.tap();
       if (!state.me) {
-        showToast('Regístrate gratis para subir tu foto de perfil y hasta 4 fotos nuevas cada mes.');
+        showToast('Regístrate gratis para subir tu foto de perfil, Posts 1080×1200 y Reels 9:16.');
         openAuthDialog('register');
         return;
       }
@@ -3047,12 +3132,9 @@
 
     $('#btn-upload-avatar-profile').addEventListener('click', () => $('#input-avatar-file').click());
     $('#btn-upload-gallery-profile').addEventListener('click', () => {
-      const q = getMyGalleryQuota();
-      if (q.remainingThisMonth <= 0) {
-        showToast(`Ya subiste tus ${q.monthlyLimit} fotos de ${q.monthLabel}. Podrás agregar ${q.monthlyLimit} fotos nuevas el ${q.nextResetLabel}.`);
-        return;
-      }
-      $('#input-gallery-file').click();
+      window.Lati2Sound?.tap();
+      if (!state.me) { openAuthDialog('register'); return; }
+      openMediaComposer('photo');
     });
 
     async function compressImageForUpload(file, { maxDim = 1000, quality = 0.86 } = {}) {
@@ -3139,23 +3221,24 @@
     $('#input-gallery-file').addEventListener('change', async (e) => {
       const rawFile = e.target.files?.[0];
       if (!rawFile) return;
-      showToast('Subiendo foto a tu galería...');
+      const isVid = String(rawFile.type || '').startsWith('video/');
+      showToast(isVid ? 'Subiendo Reel 9:16...' : 'Subiendo Post 1080×1200...');
       try {
-        const prepared = await compressImageForUpload(rawFile, { maxDim: 1400, quality: 0.86 });
+        const prepared = isVid ? rawFile : await compressImageForUpload(rawFile, { maxDim: 1600, quality: 0.9 });
         const fd = new FormData();
-        fd.append('photo', prepared, prepared.name || 'gallery.jpg');
-        const res = await api('/api/profile/gallery', { method: 'POST', body: fd, timeoutMs: 25000 });
+        fd.append('photo', prepared, prepared.name || (isVid ? 'reel.mp4' : 'post.jpg'));
+        const res = await api('/api/profile/gallery', { method: 'POST', body: fd, timeoutMs: 60000 });
         state.me = res.user;
         try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
         if (state.featured?.alias === state.me.alias) {
           state.featured.gallery = res.gallery;
+          if (res.photoMeta) state.photoMeta = res.photoMeta;
           renderHeartProfile();
           fetchPhotoMetaForFeatured();
         }
         renderAuthChrome();
         window.Lati2Sound?.success();
-        const q = res.galleryQuota || getMyGalleryQuota();
-        showToast(`Foto guardada (${q.uploadedThisMonth}/${q.monthlyLimit} este mes · ${res.gallery.length} en tu galería).`);
+        showToast(isVid ? '🎬 Reel 9:16 publicado en tu perfil.' : '🖼️ Post 1080×1200 publicado en tu perfil.');
       } catch (err) { showToast(err.message); } finally { e.target.value = ''; }
     });
 
@@ -3200,33 +3283,56 @@
 
     const buildShareCopy = () => {
       const alias = state.featured?.alias || state.me?.alias || 'lati2';
+      const displayName = state.featured?.displayName || state.me?.displayName || `@${alias}`;
       const url = getProfileShareUrl(alias);
       const giftsCount = state.featured?.giftsReceived ?? 0;
-      const text = `Envíame un regalo en Lati2 y ayúdame a llegar a 200 regalos para entrar al Top Latidos (${giftsCount}/200). Toca aquí para ir directo a mi perfil: ${url}`;
-      return { alias, url, text };
+      const text = `💖 ${displayName} (@${alias}) en Lati2 (${giftsCount}/200 regalos para el Top Latidos). Toca para ver mi perfil y enviarme un regalo:\n${url}`;
+      return { alias, displayName, url, text };
+    };
+
+    const ensureStoryCanvasReady = async () => {
+      const canvas = $('#story-canvas');
+      const alias = state.featured?.alias || '';
+      if (!canvas || !alias) return null;
+      if (canvas.dataset.renderedAlias !== alias) {
+        await generateStoryCard({ silent: true });
+      }
+      return canvas;
     };
 
     const getStoryPngFile = async () => {
-      const canvas = $('#story-canvas');
+      const canvas = await ensureStoryCanvasReady();
       if (!canvas) return null;
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) return null;
-      return new File([blob], `lati2-${state.featured?.alias || 'corazon'}-qr.png`, { type: 'image/png' });
+      return new File([blob], `lati2-${state.featured?.alias || 'corazon'}-tarjeta.png`, { type: 'image/png' });
     };
 
-    const triggerStoryPngDownload = () => {
-      const canvas = $('#story-canvas');
+    const triggerStoryPngDownload = async () => {
+      const canvas = await ensureStoryCanvasReady();
       if (!canvas) return;
       const a = document.createElement('a');
-      a.download = `lati2-${state.featured?.alias || 'corazon'}-qr.png`;
+      a.download = `lati2-${state.featured?.alias || 'corazon'}-tarjeta.png`;
       a.href = canvas.toDataURL('image/png');
       a.click();
     };
 
-    const openWhatsAppShare = () => {
+    const openWhatsAppShare = async () => {
       window.Lati2Sound?.tap();
       if (!state.featured) return;
-      const { text } = buildShareCopy();
+      const { url, text } = buildShareCopy();
+      try { await navigator.clipboard.writeText(url); } catch { /* ok */ }
+      try {
+        const file = await getStoryPngFile();
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          // Omit separate `url` when `files` is attached so mobile WhatsApp sends BOTH the contact card AND the clickable profile link in text!
+          await navigator.share({ title: 'Lati2 · Tarjeta de contacto', text, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+      // Desktop / web fallback: WhatsApp automatically fetches our 1200x630 Open Graph Contact Card from /u/:alias!
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     };
 
@@ -3234,34 +3340,36 @@
       window.Lati2Sound?.tap();
       if (!state.featured) return;
       const { url, text } = buildShareCopy();
+      try { await navigator.clipboard.writeText(url); } catch { /* ok */ }
       try {
         const file = await getStoryPngFile();
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, url, files: [file] });
+          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, files: [file] });
           return;
         }
       } catch (err) {
         if (err?.name === 'AbortError') return;
       }
-      triggerStoryPngDownload();
-      try { await navigator.clipboard.writeText(url); } catch { /* ok */ }
+      await triggerStoryPngDownload();
       window.Lati2Sound?.success();
-      showToast('Tarjeta descargada y enlace copiado. Súbela a tu Historia o publicación en Instagram.');
+      showToast('Tarjeta descargada y enlace directo copiado. Pega el sticker de enlace en tu Historia de Instagram.');
     };
 
     const shareStoryFacebook = async () => {
       window.Lati2Sound?.tap();
       if (!state.featured) return;
       const { url, text } = buildShareCopy();
+      try { await navigator.clipboard.writeText(url); } catch { /* ok */ }
       try {
         const file = await getStoryPngFile();
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, url, files: [file] });
+          await navigator.share({ title: 'Lati2 · Comparte tu corazón', text, files: [file] });
           return;
         }
       } catch (err) {
         if (err?.name === 'AbortError') return;
       }
+      // Facebook unfurls our server-generated 1200x630 Open Graph Contact Card linked to /u/:alias!
       window.open(
         `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(text)}`,
         '_blank',
@@ -3279,9 +3387,9 @@
     });
     $('#btn-generate-story').addEventListener('click', () => { window.Lati2Sound?.tap(); generateStoryCard(); });
 
-    $('#btn-download-story').addEventListener('click', () => {
+    $('#btn-download-story').addEventListener('click', async () => {
       window.Lati2Sound?.success();
-      triggerStoryPngDownload();
+      await triggerStoryPngDownload();
       if (state.featured) {
         copyText(getProfileShareUrl(state.featured.alias), 'Tarjeta descargada y enlace directo copiado');
       }
@@ -3290,10 +3398,18 @@
     $('#btn-share-native')?.addEventListener('click', async () => {
       window.Lati2Sound?.tap();
       if (!state.featured) return;
-      const url = getProfileShareUrl(state.featured.alias);
-      const text = `Toca para enviar un regalo directo a @${state.featured.alias} en ${state.brand.name}`;
+      const { url, text } = buildShareCopy();
+      try {
+        const file = await getStoryPngFile();
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: state.brand.name, text, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
       if (navigator.share) { try { await navigator.share({ title: state.brand.name, text, url }); } catch { /* ok */ } }
-      else copyText(`${text} ${url}`, 'Enlace directo copiado');
+      else copyText(text, 'Tarjeta y enlace copiados');
     });
 
     $('#btn-change-recipient').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('ranking'); });
@@ -6126,6 +6242,7 @@
       const composer = $('#dm-composer');
       const textInput = $('#dm-text-input');
       const attachBtn = $('#btn-dm-attach');
+      const camBtn = $('#btn-dm-camera');
       const sendBtn = $('#btn-dm-send');
 
       if (g) {
@@ -6152,7 +6269,7 @@
           if (permTitle) permTitle.textContent = `¿Deseas unirte al grupo «${g.name}»?`;
           if (permDesc) {
             permDesc.textContent =
-              'Al unirte podrás enviar mensajes, notas de voz, fotos, videos y contenido de una sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
+              'Al unirte podrás enviar mensajes, notas de voz, fotos, videos y contenido de una sola vista. El Escudo IA bloquea automáticamente fotos y videos explícitos.';
           }
           if (btnAccept) btnAccept.textContent = 'Unirme al grupo';
           if (btnDecline) btnDecline.textContent = 'Rechazar';
@@ -6164,6 +6281,7 @@
           textInput.placeholder = g.canSendMessages ? `Mensaje en ${g.name}...` : 'Acepta la invitación...';
         }
         if (attachBtn) attachBtn.disabled = !g.canSendMedia || dmState.sendingMedia;
+        if (camBtn) camBtn.disabled = !g.canSendMedia || dmState.sendingMedia;
         if (sendBtn) sendBtn.disabled = !g.canSendMessages || dmState.sendingMedia;
       } else if (t) {
         const peer = t.otherUser;
@@ -6201,7 +6319,7 @@
           if (permTitle) permTitle.textContent = `¿Permitir que @${peer.alias} chatee contigo?`;
           if (permDesc) {
             permDesc.textContent =
-              'Si aceptas podrán enviarse mensajes, notas de voz, fotos y archivos de 1 sola vista. El Escudo IA bloquea automáticamente fotos explícitas.';
+              'Si aceptas podrán enviarse mensajes, notas de voz, fotos, videos y archivos de 1 sola vista. El Escudo IA bloquea automáticamente fotos y videos explícitos.';
           }
           if (btnAccept) btnAccept.textContent = 'Aceptar permiso';
           if (btnDecline) btnDecline.textContent = 'Rechazar';
@@ -6217,6 +6335,7 @@
             : 'Mensaje...';
         }
         if (attachBtn) attachBtn.disabled = !t.canSendMedia || dmState.sendingMedia;
+        if (camBtn) camBtn.disabled = !t.canSendMedia || dmState.sendingMedia;
         if (sendBtn) sendBtn.disabled = !t.canSendMessages || dmState.sendingMedia;
       }
       syncComposerActionButton();
@@ -7101,27 +7220,16 @@
       }, 180);
     });
 
-    // Photo & Video attachment picker (0ms instant preview — server neural net auto-classifies photos!)
-    $('#btn-dm-attach')?.addEventListener('click', () => {
-      window.Lati2Sound?.tap();
-      const canMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
-      if (!canMedia) {
-        showToast('Primero se necesita permiso aceptado para enviar fotos o videos.');
-        return;
-      }
-      $('#dm-media-input')?.click();
-    });
-
-    $('#dm-media-input')?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
+    function stageDmMediaFile(file, { viewOnce = false, autoSend = false } = {}) {
       if (!file) return;
-      if (file.size > 25 * 1024 * 1024) {
-        showToast('El archivo supera el límite máximo de 25 MB.');
+      if (file.size > 50 * 1024 * 1024) {
+        showToast('El archivo supera el límite máximo de 50 MB.');
         clearPendingMedia();
         return;
       }
       clearPendingMedia();
       dmState.pendingFile = file;
+      dmState.pendingViewOnce = Boolean(viewOnce);
       const previewUrl = URL.createObjectURL(file);
       dmState.pendingPreviewUrl = previewUrl;
       const isVideo = String(file.type || '').startsWith('video/');
@@ -7139,12 +7247,363 @@
       syncViewOnceToggleUi();
       syncComposerActionButton();
 
-      // For videos only, grab a fast 224x224 frame in background so the server neural net can analyze videos too!
+      // For videos, grab a quick frame too (server ALSO inspects 5 timeline keyframes via FFmpeg!)
       if (isVideo) {
         extractVideoFrameForNeuralNet(previewUrl).then((frame) => {
           if (dmState.pendingFile === file) dmState.pendingVideoFrame = frame;
         });
       }
+
+      if (autoSend) {
+        setTimeout(() => {
+          const form = $('#dm-composer');
+          if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }, 60);
+      }
+    }
+
+    // Photo & Video gallery attachment picker (server AI Explicit Shield scans every photo & video!)
+    $('#btn-dm-attach')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const canMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
+      if (!canMedia) {
+        showToast('Primero se necesita permiso aceptado para enviar fotos o videos.');
+        return;
+      }
+      $('#dm-media-input')?.click();
+    });
+
+    $('#dm-media-input')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      stageDmMediaFile(file);
+    });
+
+    // Native mobile camera fallback inputs (work even if WebRTC camera permissions are denied)
+    $('#dm-native-cam-photo')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      closeDialog('dialog-dm-camera');
+      stageDmMediaFile(file);
+    });
+    $('#dm-native-cam-video')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      closeDialog('dialog-dm-camera');
+      stageDmMediaFile(file);
+    });
+
+    // ---- DIALOG 18: REAL-TIME LIVE CAMERA FOR DM PHOTOS & VIDEOS ----
+    const dmCam = {
+      stream: null,
+      mode: 'photo', // 'photo' | 'video'
+      facingMode: 'user', // 'user' | 'environment'
+      viewOnce: false,
+      recorder: null,
+      chunks: [],
+      isRecording: false,
+      recTimerId: null,
+      recStartAt: 0,
+      capturedFile: null,
+      capturedUrl: '',
+    };
+
+    function pickSupportedVideoMime() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const list = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      for (const m of list) {
+        try {
+          if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) return m;
+        } catch { /* ok */ }
+      }
+      return '';
+    }
+
+    function stopDmCamStream() {
+      clearInterval(dmCam.recTimerId);
+      dmCam.recTimerId = null;
+      if (dmCam.recorder && dmCam.isRecording) {
+        try { dmCam.recorder.stop(); } catch { /* ok */ }
+      }
+      dmCam.isRecording = false;
+      dmCam.recorder = null;
+      if (dmCam.stream) {
+        try { dmCam.stream.getTracks().forEach((tr) => tr.stop()); } catch { /* ok */ }
+        dmCam.stream = null;
+      }
+      const liveVid = $('#dm-cam-live-video');
+      if (liveVid) liveVid.srcObject = null;
+      const recPill = $('#dm-cam-rec-pill');
+      if (recPill) recPill.hidden = true;
+      const shutter = $('#btn-dm-cam-shutter');
+      if (shutter) shutter.classList.remove('is-recording');
+    }
+
+    function clearDmCamCaptured() {
+      if (dmCam.capturedUrl) {
+        try { URL.revokeObjectURL(dmCam.capturedUrl); } catch { /* ok */ }
+        dmCam.capturedUrl = '';
+      }
+      dmCam.capturedFile = null;
+      const capImg = $('#dm-cam-captured-img');
+      const capVid = $('#dm-cam-captured-video');
+      if (capImg) { capImg.hidden = true; capImg.removeAttribute('src'); }
+      if (capVid) {
+        try { capVid.pause(); } catch { /* ok */ }
+        capVid.hidden = true;
+        capVid.removeAttribute('src');
+      }
+      const liveVid = $('#dm-cam-live-video');
+      if (liveVid) liveVid.hidden = false;
+      const captureBar = $('#dm-cam-capture-bar');
+      const reviewBar = $('#dm-cam-review-bar');
+      if (captureBar) captureBar.hidden = false;
+      if (reviewBar) reviewBar.hidden = true;
+    }
+
+    function syncDmCamModeUi() {
+      $$('[data-cam-mode]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.camMode === dmCam.mode);
+      });
+      const shutter = $('#btn-dm-cam-shutter');
+      if (shutter) {
+        shutter.classList.toggle('is-video', dmCam.mode === 'video');
+        shutter.classList.toggle('is-recording', dmCam.isRecording);
+      }
+      const voBtn = $('#btn-dm-cam-vo');
+      if (voBtn) voBtn.setAttribute('aria-pressed', String(dmCam.viewOnce));
+    }
+
+    async function startDmCamStream() {
+      stopDmCamStream();
+      clearDmCamCaptured();
+      const fb = $('#dm-cam-fallback');
+      const fbMsg = $('#dm-cam-fallback-msg');
+      const liveVid = $('#dm-cam-live-video');
+      if (fb) fb.hidden = true;
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (fb) fb.hidden = false;
+        if (fbMsg) fbMsg.textContent = 'Usa la cámara nativa de tu teléfono para tomar una foto o grabar un video al instante:';
+        return;
+      }
+
+      try {
+        const constraints = {
+          video: {
+            facingMode: { ideal: dmCam.facingMode },
+            width: { ideal: 1080 },
+            height: { ideal: 1440 },
+          },
+          audio: dmCam.mode === 'video',
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        dmCam.stream = stream;
+        if (liveVid) {
+          liveVid.hidden = false;
+          liveVid.srcObject = stream;
+          liveVid.style.transform = dmCam.facingMode === 'user' ? 'scaleX(-1)' : 'none';
+          await liveVid.play().catch(() => {});
+        }
+      } catch {
+        // Fallback: retry video-only if audio permission failed in video mode, else show native buttons
+        if (dmCam.mode === 'video') {
+          try {
+            const videoOnly = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: dmCam.facingMode } }, audio: false });
+            dmCam.stream = videoOnly;
+            if (liveVid) {
+              liveVid.hidden = false;
+              liveVid.srcObject = videoOnly;
+              liveVid.style.transform = dmCam.facingMode === 'user' ? 'scaleX(-1)' : 'none';
+              await liveVid.play().catch(() => {});
+            }
+            return;
+          } catch { /* fall through */ }
+        }
+        if (fb) fb.hidden = false;
+        if (fbMsg) fbMsg.textContent = 'No pudimos acceder a la cámara en vivo aquí. Permite el acceso o usa tu cámara nativa:';
+      }
+    }
+
+    function showDmCamReview(file, isVideo) {
+      dmCam.capturedFile = file;
+      dmCam.capturedUrl = URL.createObjectURL(file);
+      const liveVid = $('#dm-cam-live-video');
+      const capImg = $('#dm-cam-captured-img');
+      const capVid = $('#dm-cam-captured-video');
+      const captureBar = $('#dm-cam-capture-bar');
+      const reviewBar = $('#dm-cam-review-bar');
+
+      if (liveVid) liveVid.hidden = true;
+      if (isVideo) {
+        if (capImg) capImg.hidden = true;
+        if (capVid) {
+          capVid.hidden = false;
+          capVid.src = dmCam.capturedUrl;
+          capVid.play().catch(() => {});
+        }
+      } else {
+        if (capVid) capVid.hidden = true;
+        if (capImg) {
+          capImg.hidden = false;
+          capImg.src = dmCam.capturedUrl;
+        }
+      }
+      if (captureBar) captureBar.hidden = true;
+      if (reviewBar) reviewBar.hidden = false;
+      stopDmCamStream();
+    }
+
+    async function captureLivePhotoFromStream() {
+      const liveVid = $('#dm-cam-live-video');
+      if (!liveVid || !liveVid.videoWidth || !liveVid.videoHeight) {
+        $('#dm-native-cam-photo')?.click();
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = liveVid.videoWidth;
+      canvas.height = liveVid.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (dmCam.facingMode === 'user') {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(liveVid, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      if (!blob) return;
+      window.Lati2Sound?.success?.();
+      const file = new File([blob], `lati2-cam-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      showDmCamReview(file, false);
+    }
+
+    function toggleLiveVideoRecording() {
+      if (!dmCam.stream || typeof MediaRecorder === 'undefined') {
+        $('#dm-native-cam-video')?.click();
+        return;
+      }
+      if (dmCam.isRecording && dmCam.recorder) {
+        try { dmCam.recorder.stop(); } catch { /* ok */ }
+        return;
+      }
+      const mimeType = pickSupportedVideoMime();
+      try {
+        const mr = mimeType ? new MediaRecorder(dmCam.stream, { mimeType }) : new MediaRecorder(dmCam.stream);
+        dmCam.recorder = mr;
+        dmCam.chunks = [];
+        dmCam.isRecording = true;
+        dmCam.recStartAt = Date.now();
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) dmCam.chunks.push(ev.data);
+        };
+        mr.onstop = () => {
+          clearInterval(dmCam.recTimerId);
+          dmCam.recTimerId = null;
+          dmCam.isRecording = false;
+          syncDmCamModeUi();
+          const recPill = $('#dm-cam-rec-pill');
+          if (recPill) recPill.hidden = true;
+          const outMime = String(mr.mimeType || mimeType || 'video/webm').split(';')[0];
+          const ext = outMime.includes('mp4') ? '.mp4' : '.webm';
+          const blob = new Blob(dmCam.chunks, { type: outMime });
+          if (blob.size > 200) {
+            const file = new File([blob], `lati2-video-${Date.now()}${ext}`, { type: outMime });
+            showDmCamReview(file, true);
+          }
+        };
+        mr.start(250);
+        window.Lati2Sound?.voiceStart?.();
+        syncDmCamModeUi();
+        const recPill = $('#dm-cam-rec-pill');
+        const recTimer = $('#dm-cam-rec-timer');
+        if (recPill) recPill.hidden = false;
+        if (recTimer) recTimer.textContent = '0:00';
+        dmCam.recTimerId = setInterval(() => {
+          const sec = Math.floor((Date.now() - dmCam.recStartAt) / 1000);
+          if (recTimer) recTimer.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+          if (sec >= 45 && dmCam.isRecording) {
+            try { dmCam.recorder?.stop(); } catch { /* ok */ }
+          }
+        }, 250);
+      } catch {
+        $('#dm-native-cam-video')?.click();
+      }
+    }
+
+    $('#btn-dm-camera')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      const canMedia = dmState.openGroup ? dmState.openGroup.canSendMedia : dmState.openThread?.canSendMedia;
+      if (!canMedia) {
+        showToast('Primero se necesita permiso aceptado para usar la cámara en este chat.');
+        return;
+      }
+      dmCam.mode = 'photo';
+      dmCam.viewOnce = false;
+      syncDmCamModeUi();
+      openDialog('dialog-dm-camera');
+      startDmCamStream();
+    });
+
+    $$('[data-cam-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (dmCam.isRecording) return;
+        window.Lati2Sound?.tap();
+        dmCam.mode = btn.dataset.camMode === 'video' ? 'video' : 'photo';
+        syncDmCamModeUi();
+        startDmCamStream();
+      });
+    });
+
+    $('#btn-dm-cam-flip')?.addEventListener('click', () => {
+      if (dmCam.isRecording) return;
+      window.Lati2Sound?.tap();
+      dmCam.facingMode = dmCam.facingMode === 'user' ? 'environment' : 'user';
+      startDmCamStream();
+    });
+
+    $('#btn-dm-cam-vo')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      dmCam.viewOnce = !dmCam.viewOnce;
+      syncDmCamModeUi();
+      showToast(dmCam.viewOnce ? '① Ver una sola vez activado.' : 'Modo normal.');
+    });
+
+    $('#btn-dm-cam-shutter')?.addEventListener('click', () => {
+      if (dmCam.mode === 'video') toggleLiveVideoRecording();
+      else captureLivePhotoFromStream();
+    });
+
+    $('#btn-dm-cam-retake')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      startDmCamStream();
+    });
+
+    $('#btn-dm-cam-send')?.addEventListener('click', () => {
+      const file = dmCam.capturedFile;
+      const vo = dmCam.viewOnce;
+      if (!file) return;
+      window.Lati2Sound?.tap();
+      closeDialog('dialog-dm-camera');
+      stageDmMediaFile(file, { viewOnce: vo, autoSend: true });
+    });
+
+    $('#btn-dm-cam-close')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      closeDialog('dialog-dm-camera');
+    });
+
+    $('#btn-dm-cam-native-alt')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (dmCam.mode === 'video') $('#dm-native-cam-video')?.click();
+      else $('#dm-native-cam-photo')?.click();
+    });
+    $('#btn-dm-native-photo')?.addEventListener('click', () => $('#dm-native-cam-photo')?.click());
+    $('#btn-dm-native-video')?.addEventListener('click', () => $('#dm-native-cam-video')?.click());
+
+    $('#dialog-dm-camera')?.addEventListener('close', () => {
+      stopDmCamStream();
+      clearDmCamCaptured();
     });
 
     $('#dm-text-input')?.addEventListener('input', syncComposerActionButton);
@@ -8420,18 +8879,348 @@
     true
   );
 
+  // ---- DIALOG 17: ESTUDIO DE PUBLICACIÓN ESTILO INSTAGRAM (POST 1080×1200 + REEL 9:16) ----
+  const STUDIO_FILTER_CSS = {
+    normal: 'none',
+    clarendon: 'contrast(1.22) saturate(1.28) brightness(1.04)',
+    juno: 'sepia(0.14) contrast(1.14) brightness(1.06) saturate(1.32)',
+    lark: 'brightness(1.1) contrast(0.95) saturate(1.12)',
+    warm: 'sepia(0.28) saturate(1.26) brightness(1.03)',
+    vivid: 'saturate(1.52) contrast(1.12)',
+    vintage: 'sepia(0.42) contrast(1.06) brightness(0.96) saturate(0.88)',
+    noir: 'grayscale(1) contrast(1.28) brightness(0.98)',
+  };
+
+  const mediaStudio = {
+    mode: 'photo', // 'photo' | 'reel'
+    file: null,
+    previewUrl: '',
+    filterName: 'normal',
+    cropPosition: 'centre',
+    uploading: false,
+  };
+
+  function resetMediaStudioFile() {
+    if (mediaStudio.previewUrl) {
+      try { URL.revokeObjectURL(mediaStudio.previewUrl); } catch { /* ok */ }
+      mediaStudio.previewUrl = '';
+    }
+    mediaStudio.file = null;
+    mediaStudio.filterName = 'normal';
+    mediaStudio.cropPosition = 'centre';
+    const img = $('#ig-studio-preview-img');
+    const vid = $('#ig-studio-preview-video');
+    if (img) { img.hidden = true; img.removeAttribute('src'); img.className = 'ig-fx-normal'; img.style.objectPosition = 'center center'; }
+    if (vid) {
+      try { vid.pause(); } catch { /* ok */ }
+      vid.hidden = true;
+      vid.removeAttribute('src');
+      vid.className = 'ig-fx-normal';
+    }
+    const empty = $('#ig-studio-empty');
+    if (empty) empty.hidden = false;
+    const rechoose = $('#ig-studio-rechoose');
+    if (rechoose) rechoose.hidden = true;
+    const filtersWrap = $('#ig-studio-filters-wrap');
+    if (filtersWrap) filtersWrap.hidden = true;
+    const pubBtn = $('#btn-studio-publish');
+    if (pubBtn) {
+      pubBtn.disabled = true;
+      pubBtn.textContent = 'Publicar en mi perfil';
+    }
+    const fb = $('#studio-feedback');
+    if (fb) fb.textContent = '';
+    $$('[data-studio-filter]').forEach((b) => b.classList.toggle('is-active', b.dataset.studioFilter === 'normal'));
+    $$('[data-studio-crop]').forEach((b) => b.classList.toggle('is-active', b.dataset.studioCrop === 'centre'));
+  }
+
+  function syncMediaStudioMode(mode) {
+    mediaStudio.mode = mode === 'reel' ? 'reel' : 'photo';
+    const isReel = mediaStudio.mode === 'reel';
+    $$('[data-studio-mode]').forEach((tab) => {
+      const act = tab.dataset.studioMode === mediaStudio.mode;
+      tab.classList.toggle('is-active', act);
+      tab.setAttribute('aria-selected', String(act));
+    });
+    const stage = $('#ig-studio-stage');
+    if (stage) {
+      stage.classList.toggle('is-reel', isReel);
+      stage.classList.toggle('is-photo', !isReel);
+    }
+    const emptyTitle = $('#ig-studio-empty-title');
+    if (emptyTitle) {
+      emptyTitle.textContent = isReel
+        ? 'Elige un video en formato Reel 9:16'
+        : 'Elige una foto en formato Post 1080×1200';
+    }
+    const badge = $('#ig-studio-ratio-badge');
+    if (badge) badge.textContent = isReel ? '9:16 · REEL VIDEO' : '1080 × 1200 · POST';
+    const cropPills = $('#ig-studio-crop-pills');
+    if (cropPills) cropPills.hidden = isReel;
+  }
+
+  function openMediaComposer(initialMode = 'photo') {
+    if (!state.me) {
+      openAuthDialog('register');
+      return;
+    }
+    resetMediaStudioFile();
+    const cap = $('#studio-caption');
+    const loc = $('#studio-location');
+    const allowC = $('#studio-allow-comments');
+    if (cap) cap.value = '';
+    if (loc) loc.value = state.me.city || '';
+    if (allowC) allowC.checked = true;
+    syncMediaStudioMode(initialMode);
+    openDialog('dialog-media-composer');
+  }
+
+  async function bakePost1080x1200WithFilter(file, filterName, cropPos) {
+    if (!file || file.type === 'image/gif') return { file, bakedFilter: false };
+    try {
+      const objUrl = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objUrl;
+      });
+      const W = 1080;
+      const H = 1200;
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      URL.revokeObjectURL(objUrl);
+      if (!iw || !ih) return { file, bakedFilter: false };
+
+      const scale = Math.max(W / iw, H / ih);
+      const drawW = iw * scale;
+      const drawH = ih * scale;
+      const dx = (W - drawW) / 2;
+      let dy = (H - drawH) / 2;
+      if (cropPos === 'top') dy = 0;
+      else if (cropPos === 'bottom') dy = H - drawH;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(0, 0, W, H);
+      const cssFilter = STUDIO_FILTER_CSS[filterName] || 'none';
+      const supportsFilter = typeof ctx.filter === 'string';
+      if (supportsFilter && cssFilter !== 'none') {
+        ctx.filter = cssFilter;
+      }
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+      ctx.filter = 'none';
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.91));
+      if (!blob || blob.size === 0) return { file, bakedFilter: false };
+      const base = String(file.name || 'post').replace(/\.[^.]+$/, '');
+      return {
+        file: new File([blob], `${base}-1080x1200.jpg`, { type: 'image/jpeg' }),
+        bakedFilter: supportsFilter && cssFilter !== 'none',
+      };
+    } catch {
+      return { file, bakedFilter: false };
+    }
+  }
+
+  function bindMediaComposer() {
+    const dlg = $('#dialog-media-composer');
+    if (!dlg) return;
+
+    const loadSelectedStudioFile = (file) => {
+      if (!file) return;
+      if (file.size > 50 * 1024 * 1024) {
+        showToast('El archivo supera el límite máximo de 50 MB.');
+        return;
+      }
+      const isVid = String(file.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name || '');
+      syncMediaStudioMode(isVid ? 'reel' : 'photo');
+      if (mediaStudio.previewUrl) {
+        try { URL.revokeObjectURL(mediaStudio.previewUrl); } catch { /* ok */ }
+      }
+      mediaStudio.file = file;
+      mediaStudio.previewUrl = URL.createObjectURL(file);
+
+      const empty = $('#ig-studio-empty');
+      const img = $('#ig-studio-preview-img');
+      const vid = $('#ig-studio-preview-video');
+      const rechoose = $('#ig-studio-rechoose');
+      const filtersWrap = $('#ig-studio-filters-wrap');
+      const pubBtn = $('#btn-studio-publish');
+
+      if (empty) empty.hidden = true;
+      if (isVid) {
+        if (img) { img.hidden = true; img.removeAttribute('src'); }
+        if (vid) {
+          vid.hidden = false;
+          vid.src = mediaStudio.previewUrl;
+          vid.className = getFilterCssClass(mediaStudio.filterName);
+          vid.play().catch(() => {});
+        }
+      } else {
+        if (vid) {
+          try { vid.pause(); } catch { /* ok */ }
+          vid.hidden = true;
+          vid.removeAttribute('src');
+        }
+        if (img) {
+          img.hidden = false;
+          img.src = mediaStudio.previewUrl;
+          img.className = getFilterCssClass(mediaStudio.filterName);
+          img.style.objectPosition = mediaStudio.cropPosition === 'top' ? 'center top' : mediaStudio.cropPosition === 'bottom' ? 'center bottom' : 'center center';
+        }
+      }
+      if (rechoose) rechoose.hidden = false;
+      if (filtersWrap) filtersWrap.hidden = false;
+      if (pubBtn) {
+        pubBtn.disabled = false;
+        pubBtn.textContent = isVid ? 'Publicar Reel 9:16' : 'Publicar Post 1080×1200';
+      }
+    };
+
+    $$('[data-studio-mode]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        const nextMode = tab.dataset.studioMode;
+        if (nextMode !== mediaStudio.mode) {
+          resetMediaStudioFile();
+          syncMediaStudioMode(nextMode);
+        }
+      });
+    });
+
+    $('#btn-studio-pick-gallery')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (mediaStudio.mode === 'reel') $('#studio-file-reel')?.click();
+      else $('#studio-file-photo')?.click();
+    });
+
+    $('#btn-studio-pick-camera')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (mediaStudio.mode === 'reel') $('#studio-file-reel-cam')?.click();
+      else $('#studio-file-photo-cam')?.click();
+    });
+
+    $('#btn-studio-change-file')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (mediaStudio.mode === 'reel') $('#studio-file-reel')?.click();
+      else $('#studio-file-photo')?.click();
+    });
+
+    ['#studio-file-photo', '#studio-file-photo-cam', '#studio-file-reel', '#studio-file-reel-cam'].forEach((sel) => {
+      $(sel)?.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (f) loadSelectedStudioFile(f);
+      });
+    });
+
+    $$('[data-studio-crop]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        mediaStudio.cropPosition = btn.dataset.studioCrop || 'centre';
+        $$('[data-studio-crop]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        const img = $('#ig-studio-preview-img');
+        if (img) {
+          img.style.objectPosition =
+            mediaStudio.cropPosition === 'top'
+              ? 'center top'
+              : mediaStudio.cropPosition === 'bottom'
+              ? 'center bottom'
+              : 'center center';
+        }
+      });
+    });
+
+    $$('[data-studio-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.Lati2Sound?.tap();
+        mediaStudio.filterName = btn.dataset.studioFilter || 'normal';
+        $$('[data-studio-filter]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        const fxClass = getFilterCssClass(mediaStudio.filterName);
+        const img = $('#ig-studio-preview-img');
+        const vid = $('#ig-studio-preview-video');
+        if (img && !img.hidden) img.className = fxClass;
+        if (vid && !vid.hidden) vid.className = fxClass;
+      });
+    });
+
+    $('#form-media-composer')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (mediaStudio.uploading || !mediaStudio.file) return;
+      mediaStudio.uploading = true;
+      const isReel = mediaStudio.mode === 'reel';
+      const pubBtn = $('#btn-studio-publish');
+      const fb = $('#studio-feedback');
+      if (pubBtn) {
+        pubBtn.disabled = true;
+        pubBtn.textContent = isReel ? 'Subiendo Reel 9:16...' : 'Optimizando Post 1080×1200...';
+      }
+      if (fb) fb.textContent = '';
+
+      try {
+        let uploadFile = mediaStudio.file;
+        let sendFilterName = mediaStudio.filterName;
+        if (!isReel) {
+          const baked = await bakePost1080x1200WithFilter(mediaStudio.file, mediaStudio.filterName, mediaStudio.cropPosition);
+          uploadFile = baked.file;
+          // If the filter was baked into pixels, store 'normal' so CSS doesn't double-apply it!
+          if (baked.bakedFilter) sendFilterName = 'normal';
+        }
+
+        const fd = new FormData();
+        fd.append('photo', uploadFile, uploadFile.name || (isReel ? 'reel.mp4' : 'post-1080x1200.jpg'));
+        fd.append('caption', ($('#studio-caption')?.value || '').trim());
+        fd.append('location', ($('#studio-location')?.value || '').trim());
+        fd.append('filterName', sendFilterName);
+        fd.append('cropPosition', mediaStudio.cropPosition);
+        fd.append('allowComments', $('#studio-allow-comments')?.checked ? '1' : '0');
+
+        const res = await api('/api/profile/gallery', { method: 'POST', body: fd, timeoutMs: 90000 });
+        state.me = res.user;
+        try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+        if (state.featured?.alias === state.me.alias) {
+          state.featured.gallery = res.gallery;
+          if (res.photoMeta) state.photoMeta = res.photoMeta;
+          renderHeartProfile();
+          fetchPhotoMetaForFeatured();
+        }
+        renderAuthChrome();
+        window.Lati2Sound?.success();
+        closeDialog('dialog-media-composer');
+        showToast(isReel ? '🎬 ¡Reel 9:16 publicado en tu perfil!' : '🖼️ ¡Post 1080×1200 publicado en tu perfil!');
+      } catch (err) {
+        window.Lati2Sound?.error();
+        if (fb) fb.textContent = err.message || 'No se pudo publicar el contenido.';
+        if (pubBtn) {
+          pubBtn.disabled = false;
+          pubBtn.textContent = isReel ? 'Publicar Reel 9:16' : 'Publicar Post 1080×1200';
+        }
+      } finally {
+        mediaStudio.uploading = false;
+      }
+    });
+
+    dlg.addEventListener('close', () => {
+      resetMediaStudioFile();
+    });
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       if ('caches' in window) {
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v37-minimal-icon').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v38-reels-og-ai').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=37')
+        .register('/sw.js?v=38')
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -8450,6 +9239,7 @@
   hydrateIcons(document);
   initModernWebProgressiveEnhancements();
   bindEvents();
+  bindMediaComposer();
   bindV6Controls();
   bindV20FeedAndOptions();
   bindV25DmAndBioLinks();

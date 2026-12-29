@@ -17,11 +17,12 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/brand/app-icon.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="/assets/brand/app-icon.jpg">
-  <meta property="og:image" content="/assets/brand/app-icon.jpg">
+  <meta property="og:image" content="https://lati2-production.up.railway.app/assets/brand/app-icon.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=37">
+  <link rel="stylesheet" href="/styles.css?v=38">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -560,21 +561,21 @@
           </div>
         </div>
 
-        <!-- LARGE 2x2 INSTAGRAM-STYLE PHOTO GALLERY (Click to enlarge, Like ❤️ & Comment 💬) -->
+        <!-- UNLIMITED INSTAGRAM-STYLE POSTS (1080x1200) & REELS (9:16) GALLERY -->
         <div class="sp-gallery-section">
           <div class="sp-section-bar">
             <div class="sp-section-title">
               <span class="svg-ico" data-ico="grid"></span>
-              <span>Fotos</span>
-              <span class="sp-count-pill" id="gallery-counter">2 / 4</span>
+              <span>Publicaciones y Reels</span>
+              <span class="sp-count-pill" id="gallery-counter">0</span>
             </div>
             <button type="button" class="sp-add-photo-btn" id="btn-gallery-upload-inline" hidden>
               <span class="svg-ico" data-ico="plus"></span>
-              <span>Subir foto</span>
+              <span>Publicar</span>
             </button>
           </div>
           <div class="sp-photo-grid" id="owner-gallery-grid"></div>
-          <input type="file" id="input-gallery-file" accept="image/*" hidden>
+          <input type="file" id="input-gallery-file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
         </div>
 
         <!-- Smart Productive Strip: Express 1-Tap Gifts (Visitors) / Viral QR & Boost (Owner) -->
@@ -1455,8 +1456,13 @@
           <!-- Ultra-Fluid Native Single-Row Composer (Fixed above iOS/Android keyboard!) -->
           <form id="dm-composer" class="dm-composer dm-v30-composer" novalidate>
             <input type="file" id="dm-media-input" accept="image/*,video/mp4,video/webm,video/quicktime" hidden>
+            <input type="file" id="dm-native-cam-photo" accept="image/*" capture="environment" hidden>
+            <input type="file" id="dm-native-cam-video" accept="video/*" capture="camcorder" hidden>
             <div class="dm-v30-input-shell">
-              <button type="button" class="dm-attach-btn" id="btn-dm-attach" title="Enviar foto o video" aria-label="Adjuntar foto o video">
+              <button type="button" class="dm-attach-btn dm-cam-trigger-btn" id="btn-dm-camera" title="Cámara en vivo (foto o video)" aria-label="Tomar foto o grabar video en vivo">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.2"/></svg>
+              </button>
+              <button type="button" class="dm-attach-btn" id="btn-dm-attach" title="Galería (foto o video)" aria-label="Adjuntar foto o video de galería">
                 <span class="svg-ico" data-ico="paperclip"></span>
               </button>
               <input type="text" id="dm-text-input" placeholder="Mensaje..." maxlength="1500" autocomplete="off" enterkeyhint="send">
@@ -1899,21 +1905,30 @@
     </div>
   </dialog>
 
-  <!-- DIALOG 4: INTERACTIVE PHOTO LIGHTBOX WITH LIKES ❤️ & COMMENTS 💬 -->
+  <!-- DIALOG 4: INTERACTIVE POST (1080x1200) & REEL (9:16) LIGHTBOX WITH LIKES ❤️ & COMMENTS 💬 -->
   <dialog id="dialog-lightbox" class="modal-dialog photo-viewer-dialog" closedby="any" aria-labelledby="lightbox-caption">
     <div class="pv-header">
       <div class="pv-owner-row">
         <img id="pv-owner-avatar" src="/assets/demo/camila.jpg" alt="" class="pv-owner-avatar" width="32" height="32">
         <div>
-          <h1 id="lightbox-caption" class="pv-owner-name">Foto</h1>
+          <h1 id="lightbox-caption" class="pv-owner-name">Publicación</h1>
           <span id="pv-owner-alias" class="pv-owner-alias">@alias</span>
         </div>
       </div>
-      <button type="button" class="dialog-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar foto">×</button>
+      <div class="pv-header-right">
+        <span id="pv-format-pill" class="pv-format-pill" hidden>Post 1080×1200</span>
+        <button type="button" class="dialog-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar publicación">×</button>
+      </div>
     </div>
 
-    <div class="pv-image-stage">
-      <img id="lightbox-img" src="" alt="Foto ampliada">
+    <div class="pv-image-stage" id="pv-media-stage">
+      <img id="lightbox-img" src="" alt="Publicación ampliada">
+      <video id="lightbox-video" controls playsinline loop preload="metadata" hidden></video>
+    </div>
+
+    <div class="pv-post-meta" id="pv-post-meta" hidden>
+      <div class="pv-post-location" id="pv-post-location" hidden></div>
+      <p class="pv-post-caption" id="pv-post-caption" hidden></p>
     </div>
 
     <div class="pv-social-bar">
@@ -1930,7 +1945,7 @@
     </div>
 
     <div class="pv-comments-list" id="pv-comments-list">
-      <p class="muted-copy">Sé la primera persona en comentar esta foto.</p>
+      <p class="muted-copy">Sé la primera persona en comentar esta publicación.</p>
     </div>
 
     <form id="pv-comment-form" class="pv-comment-form">
@@ -2452,11 +2467,151 @@
     </div>
   </dialog>
 
+  <!-- DIALOG 17: ESTUDIO DE PUBLICACIÓN ESTILO INSTAGRAM (POST 1080×1200 + REEL 9:16) -->
+  <dialog id="dialog-media-composer" class="modal-dialog modal-wide ig-studio-dialog" closedby="any" aria-labelledby="ig-studio-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="ig-studio-title">Crear publicación</h1>
+        <p class="auth-subtitle" id="ig-studio-sub">Post 1080×1200 px o Reel vertical 9:16</p>
+      </div>
+      <button type="button" class="dialog-close" data-close-dialog="dialog-media-composer" aria-label="Cerrar estudio">×</button>
+    </div>
+
+    <div class="ig-studio-tabs" role="tablist" aria-label="Formato de publicación">
+      <button type="button" role="tab" class="ig-studio-tab is-active" data-studio-mode="photo" aria-selected="true">
+        <span>🖼️ Post (1080×1200)</span>
+      </button>
+      <button type="button" role="tab" class="ig-studio-tab" data-studio-mode="reel" aria-selected="false">
+        <span>🎬 Reel (9:16)</span>
+      </button>
+    </div>
+
+    <div class="ig-studio-stage-wrap">
+      <div class="ig-studio-stage is-photo" id="ig-studio-stage">
+        <div class="ig-studio-empty" id="ig-studio-empty">
+          <span class="ig-studio-empty-ico" aria-hidden="true">✨</span>
+          <strong id="ig-studio-empty-title">Elige una foto en formato Post 1080×1200</strong>
+          <p>Se ajustará automáticamente en alta resolución para tu perfil.</p>
+          <div class="ig-studio-pick-btns">
+            <button type="button" class="btn-rose btn-sm" id="btn-studio-pick-gallery">Elegir de galería</button>
+            <button type="button" class="btn-glass-outline btn-sm" id="btn-studio-pick-camera">Usar cámara</button>
+          </div>
+        </div>
+        <img id="ig-studio-preview-img" alt="Vista previa del post" hidden>
+        <video id="ig-studio-preview-video" controls playsinline muted loop hidden></video>
+        <span class="ig-studio-ratio-badge" id="ig-studio-ratio-badge">1080 × 1200 · POST</span>
+      </div>
+
+      <div class="ig-studio-rechoose" id="ig-studio-rechoose" hidden>
+        <button type="button" class="link-btn" id="btn-studio-change-file">Cambiar archivo</button>
+        <div class="ig-studio-crop-pills" id="ig-studio-crop-pills">
+          <span class="muted-copy" style="font-size:11.5px;">Encuadre:</span>
+          <button type="button" class="ig-crop-pill" data-studio-crop="top">Arriba</button>
+          <button type="button" class="ig-crop-pill is-active" data-studio-crop="centre">Centro</button>
+          <button type="button" class="ig-crop-pill" data-studio-crop="bottom">Abajo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Instagram Creative Filters Rail -->
+    <div class="ig-studio-filters-wrap" id="ig-studio-filters-wrap" hidden>
+      <span class="ig-studio-label">Filtros creativos</span>
+      <div class="ig-filters-rail" id="ig-filters-rail">
+        <button type="button" class="ig-filter-chip is-active" data-studio-filter="normal">Original</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="clarendon">Clarendon</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="juno">Juno</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="lark">Lark</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="warm">Cálido</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="vivid">Vívido</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="vintage">Vintage</button>
+        <button type="button" class="ig-filter-chip" data-studio-filter="noir">Noir B&amp;N</button>
+      </div>
+    </div>
+
+    <!-- Instagram Post Details Form -->
+    <form id="form-media-composer" class="ig-studio-form" novalidate>
+      <input type="file" id="studio-file-photo" accept="image/*" hidden>
+      <input type="file" id="studio-file-photo-cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="studio-file-reel" accept="video/mp4,video/webm,video/quicktime,video/*" hidden>
+      <input type="file" id="studio-file-reel-cam" accept="video/*" capture="camcorder" hidden>
+
+      <div class="field">
+        <label for="studio-caption">Descripción</label>
+        <textarea id="studio-caption" rows="2" maxlength="400" placeholder="Escribe una descripción, menciona amigos o agrega #hashtags..."></textarea>
+      </div>
+
+      <div class="ig-studio-row-2">
+        <div class="field">
+          <label for="studio-location">Ubicación (opcional)</label>
+          <input type="text" id="studio-location" maxlength="80" placeholder="Ej. Caracas, Venezuela">
+        </div>
+        <label class="ig-studio-toggle-card">
+          <div>
+            <strong>Permitir comentarios</strong>
+            <span>En esta publicación</span>
+          </div>
+          <input type="checkbox" id="studio-allow-comments" checked>
+        </label>
+      </div>
+
+      <p class="form-feedback" id="studio-feedback" aria-live="polite"></p>
+      <button type="submit" class="btn-rose btn-full" id="btn-studio-publish" disabled>Publicar en mi perfil</button>
+    </form>
+  </dialog>
+
+  <!-- DIALOG 18: CÁMARA EN TIEMPO REAL PARA MENSAJES DM (FOTO Y VIDEO) -->
+  <dialog id="dialog-dm-camera" class="modal-dialog dm-camera-dialog" closedby="any" aria-labelledby="dm-cam-title">
+    <div class="dm-cam-topbar">
+      <strong id="dm-cam-title">Cámara en vivo</strong>
+      <div class="dm-cam-top-actions">
+        <button type="button" class="dm-cam-pill-btn" id="btn-dm-cam-vo" aria-pressed="false" title="Ver una sola vez">① 1 vez</button>
+        <button type="button" class="dm-cam-pill-btn" id="btn-dm-cam-flip" title="Voltear cámara">🔄</button>
+        <button type="button" class="dm-cam-pill-btn" id="btn-dm-cam-close" aria-label="Cerrar cámara">×</button>
+      </div>
+    </div>
+
+    <div class="dm-cam-stage">
+      <video id="dm-cam-live-video" autoplay playsinline muted></video>
+      <img id="dm-cam-captured-img" alt="Foto capturada" hidden>
+      <video id="dm-cam-captured-video" controls playsinline loop hidden></video>
+      <div class="dm-cam-rec-pill" id="dm-cam-rec-pill" hidden>
+        <span class="dm-cam-rec-dot"></span>
+        <span id="dm-cam-rec-timer">0:00</span>
+      </div>
+      <div class="dm-cam-fallback-box" id="dm-cam-fallback" hidden>
+        <p id="dm-cam-fallback-msg">Activa el permiso de cámara o usa la cámara nativa de tu teléfono:</p>
+        <div class="dm-cam-fallback-btns">
+          <button type="button" class="btn-rose btn-sm" id="btn-dm-native-photo">📸 Tomar foto</button>
+          <button type="button" class="btn-glass-outline btn-sm" id="btn-dm-native-video">🎬 Grabar video</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dm-cam-controls" id="dm-cam-capture-bar">
+      <div class="dm-cam-mode-switch" role="tablist" aria-label="Modo de cámara">
+        <button type="button" class="dm-cam-mode-btn is-active" data-cam-mode="photo">Foto</button>
+        <button type="button" class="dm-cam-mode-btn" data-cam-mode="video">Video</button>
+      </div>
+      <div class="dm-cam-shutter-row">
+        <button type="button" class="dm-cam-native-mini" id="btn-dm-cam-native-alt" title="Usar cámara nativa del sistema">📱 Nativa</button>
+        <button type="button" class="dm-cam-shutter-btn" id="btn-dm-cam-shutter" aria-label="Capturar foto o video">
+          <span class="dm-cam-shutter-inner"></span>
+        </button>
+        <span class="dm-cam-shield-mini" title="Protegido por Escudo IA">🛡️ IA</span>
+      </div>
+    </div>
+
+    <div class="dm-cam-review-bar" id="dm-cam-review-bar" hidden>
+      <button type="button" class="btn-glass-outline" id="btn-dm-cam-retake">Retomar</button>
+      <button type="button" class="btn-rose" id="btn-dm-cam-send">Enviar al chat →</button>
+    </div>
+  </dialog>
+
   <div class="toast-host" id="toast-host" aria-live="polite"></div>
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=37" defer></script>
+  <script src="/app.js?v=38" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

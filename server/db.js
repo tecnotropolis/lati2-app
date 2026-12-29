@@ -229,6 +229,23 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_photo_comments_lookup ON photo_comments(owner_user_id, photo_url, created_at DESC);
 
+  CREATE TABLE IF NOT EXISTS gallery_media_meta (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    photo_url TEXT NOT NULL,
+    media_type TEXT NOT NULL DEFAULT 'photo',
+    caption TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    filter_name TEXT NOT NULL DEFAULT 'normal',
+    allow_comments INTEGER NOT NULL DEFAULT 1,
+    poster_url TEXT NOT NULL DEFAULT '',
+    width INTEGER NOT NULL DEFAULT 1080,
+    height INTEGER NOT NULL DEFAULT 1200,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id, photo_url)
+  );
+  CREATE INDEX IF NOT EXISTS idx_gallery_media_meta_user ON gallery_media_meta(user_id, created_at DESC);
+
   CREATE TABLE IF NOT EXISTS password_recovery_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -507,26 +524,15 @@ function getCurrentGalleryMonthInfo(nowDate = new Date()) {
 }
 
 function getGalleryQuota(userId, activeGalleryUrls = null) {
-  const monthlyLimit = config.BRAND.maxGalleryPhotosPerMonth || config.BRAND.maxGalleryPhotos || 4;
-  const maxTotal = config.BRAND.maxGalleryTotalPhotos || 240;
+  const monthlyLimit = 999;
+  const maxTotal = config.BRAND.maxGalleryTotalPhotos || 1000;
   const info = getCurrentGalleryMonthInfo();
-  let uploadedThisMonth = 0;
-  if (userId) {
-    const rows = db
-      .prepare('SELECT photo_url FROM gallery_photo_uploads WHERE user_id = ? AND month_key = ?')
-      .all(userId, info.monthKey);
-    if (Array.isArray(activeGalleryUrls)) {
-      const activeSet = new Set(activeGalleryUrls);
-      uploadedThisMonth = rows.filter((r) => activeSet.has(r.photo_url)).length;
-    } else {
-      uploadedThisMonth = rows.length;
-    }
-  }
-  const remainingThisMonth = Math.max(0, monthlyLimit - uploadedThisMonth);
+  const totalCount = Array.isArray(activeGalleryUrls) ? activeGalleryUrls.length : 0;
   return {
-    uploadedThisMonth,
+    unlimited: true,
+    uploadedThisMonth: totalCount,
     monthlyLimit,
-    remainingThisMonth,
+    remainingThisMonth: Math.max(0, maxTotal - totalCount),
     maxTotal,
     monthKey: info.monthKey,
     monthLabel: info.monthLabel,

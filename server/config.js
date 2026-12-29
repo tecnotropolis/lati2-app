@@ -76,9 +76,9 @@ module.exports = {
     country: 'Global · Sin fronteras',
     heartGoal: 200,
     giftPriceUsd: 1.0,
-    maxGalleryPhotos: 4,
-    maxGalleryPhotosPerMonth: 4,
-    maxGalleryTotalPhotos: 240,
+    maxGalleryPhotos: 1000,
+    maxGalleryPhotosPerMonth: 999,
+    maxGalleryTotalPhotos: 1000,
     maxCapacityUsers: 100000,
   },
 

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v37 Ultra-Minimal Header Icon) */
-const CACHE_NAME = 'lati2-v37-minimal-icon';
+/* Lati2 — Service Worker (v38 OG Cards + Posts 1080x1200 & Reels 9:16 + DM Camera & AI Shield) */
+const CACHE_NAME = 'lati2-v38-reels-og-ai';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
