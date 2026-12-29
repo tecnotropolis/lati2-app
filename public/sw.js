@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v48 Instagram-Style Profile Media Icon Tabs) */
-const CACHE_NAME = 'lati2-v48-ig-tabs';
+/* Lati2 — Service Worker (v49 DM iOS Fix + Perla Landing/Splash + Dark Themes) */
+const CACHE_NAME = 'lati2-v49-dark-dm-landing';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

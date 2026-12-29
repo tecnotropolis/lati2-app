@@ -872,7 +872,7 @@ app.post('/api/auth/register', async (req, res) => {
     const code = generateVerificationCode();
     const passHash = hashPassword(password);
     const gender = req.body.gender === 'hombre' ? 'hombre' : 'mujer';
-    const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+    const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda', 'noche', 'vino', 'abismo', 'bosque'];
     const requestedTheme = String(req.body.themePalette || '').trim();
     const themePalette = allowedThemes.includes(requestedTheme)
       ? requestedTheme
@@ -3219,7 +3219,7 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
   const bio = rawBio.slice(0, 160);
   const newAlias = req.body.alias ? normalizeAlias(req.body.alias) : req.user.alias;
   const gender = req.body.gender === 'hombre' ? 'hombre' : req.body.gender === 'mujer' ? 'mujer' : req.user.gender || 'mujer';
-  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda', 'noche', 'vino', 'abismo', 'bosque'];
   const themePalette = allowedThemes.includes(String(req.body.themePalette || ''))
     ? String(req.body.themePalette)
     : req.user.theme_palette || (gender === 'hombre' ? 'masculino' : 'femenino');
@@ -3272,7 +3272,7 @@ app.put('/api/profile/me', requireAuth, (req, res) => {
 });
 
 app.put('/api/profile/theme', requireAuth, (req, res) => {
-  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda'];
+  const allowedThemes = ['femenino', 'masculino', 'lavanda', 'esmeralda', 'noche', 'vino', 'abismo', 'bosque'];
   const themePalette = String(req.body.themePalette || '').trim();
   if (!allowedThemes.includes(themePalette)) {
     return res.status(400).json({ error: 'Paleta de colores inválida.' });

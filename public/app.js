@@ -4284,22 +4284,32 @@
   }
 
   const THEME_META = {
-    femenino: { label: 'Femenino · Rosa', color: '#E9C8E4' },
-    masculino: { label: 'Masculino · Azul', color: '#DCEBFF' },
-    lavanda: { label: 'Lavanda · Violeta', color: '#E5DCFA' },
-    esmeralda: { label: 'Esmeralda · Menta', color: '#D7F3EE' },
+    femenino: { label: 'Perla Rosa · Claro', color: '#F5F2FA', dark: false },
+    masculino: { label: 'Perla Azul · Claro', color: '#EFF5FF', dark: false },
+    lavanda: { label: 'Lavanda · Claro', color: '#F2EEFC', dark: false },
+    esmeralda: { label: 'Menta · Claro', color: '#ECF9F6', dark: false },
+    noche: { label: 'Obsidiana · Oscuro', color: '#090914', dark: true },
+    vino: { label: 'Burdeos Noche · Oscuro', color: '#140914', dark: true },
+    abismo: { label: 'Zafiro Noche · Oscuro', color: '#070E1C', dark: true },
+    bosque: { label: 'Esmeralda Noche · Oscuro', color: '#061311', dark: true },
   };
 
   function applyTheme(themeName, { persistRemote = false, gender = null } = {}) {
     const valid = THEME_META[themeName] ? themeName : 'femenino';
+    const meta = THEME_META[valid];
     document.documentElement.dataset.theme = valid;
+    if (meta.dark) {
+      document.documentElement.dataset.darkTheme = '1';
+    } else {
+      delete document.documentElement.dataset.darkTheme;
+    }
     try { localStorage.setItem('lati2_theme', valid); } catch { /* ok */ }
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', THEME_META[valid].color);
+    if (metaTheme) metaTheme.setAttribute('content', meta.color);
 
     const badge = $('#active-theme-badge');
-    if (badge) badge.textContent = THEME_META[valid].label.split(' · ')[0];
+    if (badge) badge.textContent = meta.label.split(' · ')[0];
 
     $$('[data-set-theme]').forEach((btn) => {
       const active = btn.dataset.setTheme === valid;
@@ -4307,7 +4317,19 @@
       btn.setAttribute('aria-checked', String(active));
     });
 
-    const resolvedGender = gender || (valid === 'masculino' ? 'hombre' : 'mujer');
+    $$('[data-lp-theme]').forEach((btn) => {
+      const active = btn.dataset.lpTheme === valid;
+      btn.classList.toggle('active', active);
+      btn.classList.toggle('is-active', active);
+    });
+
+    const resolvedGender =
+      gender ||
+      (valid === 'masculino'
+        ? 'hombre'
+        : valid === 'femenino'
+        ? 'mujer'
+        : state.me?.gender || 'mujer');
     const regGender = $('#reg-gender');
     const regTheme = $('#reg-theme');
     if (regGender && (valid === 'femenino' || valid === 'masculino')) {
@@ -4664,11 +4686,11 @@
     const dismiss = () => {
       if (splash.classList.contains('is-leaving')) return;
       splash.classList.add('is-leaving');
-      setTimeout(() => { splash.hidden = true; }, 260);
+      setTimeout(() => { splash.hidden = true; }, 340);
     };
     splash.addEventListener('click', () => { window.Lati2Sound?.splash(); dismiss(); }, { once: true });
-    // Fast, crisp 850ms intro on first visit only; zero wait on repeat loads
-    setTimeout(dismiss, 850);
+    // Sleek 1.35s Perla Editorial startup animation on first load; instant on repeat loads
+    setTimeout(dismiss, 1350);
   }
 
   // Handle return from Stripe Hosted Checkout (?stripe_session_id=cs_...)
@@ -5543,6 +5565,7 @@
       quickPeople: [],
       inboxLoaded: false,
       inboxReqSeq: 0,
+      threadReqSeq: 0,
       quickPeopleLoaded: false,
       openThread: null,
       openGroup: null,
@@ -5651,7 +5674,8 @@
       return Number.isNaN(ms) ? 0 : ms;
     }
 
-    // Live VisualViewport Keyboard Lock: guarantees composer bar NEVER disappears on iPhone/Android!
+    // Live VisualViewport Keyboard Lock: guarantees composer bar NEVER disappears on iPhone/Android
+    // without shifting the fixed thread pane off-screen when Safari's toolbar/scroll changes!
     function syncDmVisualViewport() {
       const root = document.documentElement;
       if (!document.body.classList.contains('dm-thread-open')) {
@@ -5660,11 +5684,12 @@
         return;
       }
       const vv = window.visualViewport;
-      if (vv && vv.height > 180) {
+      const keyboardOpen = Boolean(vv && vv.height > 180 && vv.height < window.innerHeight - 90);
+      if (keyboardOpen) {
         root.style.setProperty('--dm-vvh', `${Math.round(vv.height)}px`);
         root.style.setProperty('--dm-vv-top', `${Math.max(0, Math.round(vv.offsetTop))}px`);
       } else {
-        root.style.setProperty('--dm-vvh', `${window.innerHeight}px`);
+        root.style.setProperty('--dm-vvh', '100dvh');
         root.style.setProperty('--dm-vv-top', '0px');
       }
     }
@@ -5686,8 +5711,17 @@
     }
 
     function syncDmThreadBodyClass() {
+      const wasOpen = document.body.classList.contains('dm-thread-open');
       const isOpen = Boolean(state.activeView === 'chat' && (dmState.openThread || dmState.openGroup));
       document.body.classList.toggle('dm-thread-open', isOpen);
+      const pane = $('#dm-thread-pane');
+      if (pane) {
+        pane.style.transform = '';
+        pane.classList.remove('is-gesture-dragging', 'is-gesture-animating');
+      }
+      if (isOpen && !wasOpen) {
+        try { window.scrollTo(0, 0); } catch { /* ok */ }
+      }
       if (!isOpen) closeThreadPopover();
       syncDmVisualViewport();
     }
@@ -6355,7 +6389,7 @@
           } else {
             mediaHtml = `
               <div class="dm-media-wrap">
-                <img class="dm-media-img" src="${escapeHtml(m.mediaUrl)}" alt="Foto enviada en chat" loading="lazy" data-dm-zoom-img="${escapeHtml(m.mediaUrl)}">
+                <img class="dm-media-img" src="${escapeHtml(m.mediaUrl)}" alt="Foto enviada en chat" decoding="async" data-dm-zoom-img="${escapeHtml(m.mediaUrl)}">
                 ${hideAgainBtn}${floatStamp}
               </div>${senderShieldNote}`;
           }
@@ -6374,7 +6408,7 @@
           : '';
       const peerAvatarHtml = !m.isMine
         ? showAvatar
-          ? `<img class="dm-msg-mini-avatar" src="${escapeHtml(senderAvatar)}" alt="${escapeHtml(senderName)}" loading="lazy">`
+          ? `<img class="dm-msg-mini-avatar" src="${escapeHtml(senderAvatar)}" alt="${escapeHtml(senderName)}" decoding="async">`
           : '<span class="dm-msg-avatar-spacer" aria-hidden="true"></span>'
         : '';
       const reactionEmoji = dmState.reactions.get(String(m.id)) || '';
@@ -6724,6 +6758,11 @@
         })
         .join('');
       scrollDmToBottom(false);
+      scroll.querySelectorAll('img.dm-media-img').forEach((img) => {
+        if (!img.complete) {
+          img.addEventListener('load', () => scrollDmToBottom(false), { once: true });
+        }
+      });
     }
 
     // Incremental thread sync for real-time incoming messages (ZERO flicker / ZERO scroll jump!)
@@ -6873,6 +6912,10 @@
         openAuthDialog('login');
         return;
       }
+      if (!incremental && state.activeView !== 'chat') {
+        setActiveView('chat');
+      }
+      const reqSeq = ++dmState.threadReqSeq;
       // Instant 0ms pane switch from cached thread metadata!
       if (!incremental) {
         const cached = [...dmState.activeThreads, ...dmState.requestThreads, ...dmState.archivedThreads].find(
@@ -6884,11 +6927,15 @@
           dmState.messages = [];
           renderDmThreadHeaderAndComposer();
           const scroll = $('#dm-messages-scroll');
-          if (scroll) scroll.innerHTML = '<div class="empty-note" style="margin:auto;opacity:.6;">Cargando conversación…</div>';
+          if (scroll) {
+            scroll.innerHTML =
+              '<div class="dm-loading-state" style="margin:auto;"><div class="dm-loading-spinner" aria-hidden="true"></div><span>Cargando conversación…</span></div>';
+          }
         }
       }
       try {
         const res = await api(`/api/chat/threads/${encodeURIComponent(threadId)}/messages`);
+        if (reqSeq !== dmState.threadReqSeq) return;
         dmState.openGroup = null;
         dmState.openThread = res.thread;
         updateDmBadge(res.totalUnread || 0);
@@ -6900,7 +6947,28 @@
           renderDmThread();
         }
       } catch (err) {
-        showToast(err.message);
+        if (reqSeq !== dmState.threadReqSeq) return;
+        if (err?.status === 401) {
+          state.me = null;
+          clearSessionToken();
+          renderAuthChrome();
+          openAuthDialog('login');
+          return;
+        }
+        showToast(err.message || 'No se pudo cargar la conversación.');
+        if (!incremental) {
+          const scroll = $('#dm-messages-scroll');
+          if (scroll) {
+            scroll.innerHTML = `<div class="dm-empty-state" style="margin:auto;">
+              <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('refresh')}</span></div>
+              <strong>No se pudo abrir esta conversación</strong>
+              <p>${escapeHtml(err.message || 'Revisa tu conexión e inténtalo de nuevo.')}</p>
+              <div class="dm-empty-quick-btns">
+                <button type="button" class="dm-empty-cta is-primary" data-dm-retry-thread="${escapeHtml(String(threadId))}">↻ Reintentar</button>
+              </div>
+            </div>`;
+          }
+        }
       }
     }
 
@@ -6909,6 +6977,10 @@
         openAuthDialog('login');
         return;
       }
+      if (!incremental && state.activeView !== 'chat') {
+        setActiveView('chat');
+      }
+      const reqSeq = ++dmState.threadReqSeq;
       if (!incremental) {
         const cached = [...dmState.activeGroups, ...dmState.inviteGroups, ...dmState.archivedGroups].find(
           (x) => Number(x.id) === Number(groupId)
@@ -6919,11 +6991,15 @@
           dmState.messages = [];
           renderDmThreadHeaderAndComposer();
           const scroll = $('#dm-messages-scroll');
-          if (scroll) scroll.innerHTML = '<div class="empty-note" style="margin:auto;opacity:.6;">Cargando grupo…</div>';
+          if (scroll) {
+            scroll.innerHTML =
+              '<div class="dm-loading-state" style="margin:auto;"><div class="dm-loading-spinner" aria-hidden="true"></div><span>Cargando grupo…</span></div>';
+          }
         }
       }
       try {
         const res = await api(`/api/chat/groups/${encodeURIComponent(groupId)}/messages`);
+        if (reqSeq !== dmState.threadReqSeq) return;
         dmState.openThread = null;
         dmState.openGroup = res.group;
         updateDmBadge(res.totalUnread || 0);
@@ -6935,7 +7011,21 @@
           renderDmThread();
         }
       } catch (err) {
-        showToast(err.message);
+        if (reqSeq !== dmState.threadReqSeq) return;
+        showToast(err.message || 'No se pudo cargar el grupo.');
+        if (!incremental) {
+          const scroll = $('#dm-messages-scroll');
+          if (scroll) {
+            scroll.innerHTML = `<div class="dm-empty-state" style="margin:auto;">
+              <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('refresh')}</span></div>
+              <strong>No se pudo abrir el grupo</strong>
+              <p>${escapeHtml(err.message || 'Revisa tu conexión e inténtalo de nuevo.')}</p>
+              <div class="dm-empty-quick-btns">
+                <button type="button" class="dm-empty-cta is-primary" data-dm-retry-group="${escapeHtml(String(groupId))}">↻ Reintentar</button>
+              </div>
+            </div>`;
+          }
+        }
       }
     }
 
@@ -8790,11 +8880,23 @@
         return;
       }
 
-      // Retry button if inbox failed to load due to transient connection error
+      // Retry button if inbox, thread, or group failed to load due to transient connection error
       const retryInboxBtn = e.target.closest('[data-dm-retry-inbox]');
       if (retryInboxBtn) {
         window.Lati2Sound?.tap();
         loadDmInbox({ keepOpenThread: false });
+        return;
+      }
+      const retryThreadBtn = e.target.closest('[data-dm-retry-thread]');
+      if (retryThreadBtn) {
+        window.Lati2Sound?.tap();
+        openDmThreadById(Number(retryThreadBtn.dataset.dmRetryThread));
+        return;
+      }
+      const retryGroupBtn = e.target.closest('[data-dm-retry-group]');
+      if (retryGroupBtn) {
+        window.Lati2Sound?.tap();
+        openDmGroupById(Number(retryGroupBtn.dataset.dmRetryGroup));
         return;
       }
 
@@ -9008,7 +9110,13 @@
           }
           if (document.body.classList.contains('dm-thread-open')) {
             const pane = $('#dm-thread-pane');
-            if (pane) pane.style.transform = `translate3d(calc(-50% + ${Math.min(window.innerWidth, dx)}px), 0, 0)`;
+            if (pane) {
+              const clampedDx = Math.min(window.innerWidth, dx);
+              pane.style.transform =
+                window.innerWidth < 640
+                  ? `translate3d(${clampedDx}px, 0, 0)`
+                  : `translate3d(calc(-50% + ${clampedDx}px), 0, 0)`;
+            }
           }
           return;
         }
@@ -9067,7 +9175,10 @@
           pane.classList.remove('is-gesture-dragging');
           pane.classList.add('is-gesture-animating');
           if (shouldBack) {
-            pane.style.transform = 'translate3d(calc(-50% + 100vw), 0, 0)';
+            pane.style.transform =
+              window.innerWidth < 640
+                ? 'translate3d(100vw, 0, 0)'
+                : 'translate3d(calc(-50% + 100vw), 0, 0)';
             window.Lati2Sound?.swipe?.();
             if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* ok */ }
             setTimeout(() => {
@@ -9562,12 +9673,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v48-ig-tabs').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v49-dark-dm-landing').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=48')
+        .register('/sw.js?v=49')
         .then((reg) => {
           reg.update().catch(() => {});
         })

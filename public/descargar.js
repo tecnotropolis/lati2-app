@@ -71,11 +71,17 @@
   }
 
   // ---- Theme Switcher ----
+  const DARK_THEMES = new Set(['noche', 'vino', 'abismo', 'bosque']);
   function applyTheme(theme, playSound = false) {
     document.documentElement.dataset.theme = theme;
+    if (DARK_THEMES.has(theme)) document.documentElement.dataset.darkTheme = '1';
+    else delete document.documentElement.dataset.darkTheme;
     try { localStorage.setItem('lati2_theme', theme); } catch { /* ok */ }
     document.querySelectorAll('[data-lp-theme]').forEach((b) => {
       b.classList.toggle('active', b.dataset.lpTheme === theme);
+    });
+    document.querySelectorAll('[data-set-theme]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.setTheme === theme);
     });
     if (playSound) sfx()?.themeSwitch?.(theme);
   }

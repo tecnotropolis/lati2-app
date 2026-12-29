@@ -22,34 +22,53 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=48">
+  <link rel="stylesheet" href="/styles.css?v=49">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
-  <!-- 2-SECOND MASCOT STARTUP ANIMATION SPLASH -->
-  <div class="splash-intro" id="splash-intro" role="status" aria-label="Iniciando Lati2">
-    <div class="splash-stage">
+  <!-- PERLA EDITORIAL MASCOT & CRYSTAL HEART STARTUP ANIMATION -->
+  <div class="splash-intro splash-perla-v42" id="splash-intro" role="status" aria-label="Iniciando Lati2">
+    <div class="splash-aurora-veil" aria-hidden="true"></div>
+    <div class="splash-stage splash-perla-stage">
       <div class="splash-pulse-ring sp1" aria-hidden="true"></div>
       <div class="splash-pulse-ring sp2" aria-hidden="true"></div>
-      <div class="splash-mascot-orbit">
-        <img src="/assets/brand/mascot-icon.jpg" alt="Mascota Lati2" class="splash-mascot-img" width="144" height="144">
+      <div class="splash-pulse-ring sp3" aria-hidden="true"></div>
+
+      <div class="splash-mascot-orbit splash-perla-orb">
+        <div class="splash-orb-sheen" aria-hidden="true"></div>
+        <img src="/assets/brand/mascot-icon.jpg" alt="Mascota Lati2" class="splash-mascot-img" width="132" height="132">
+        <span class="splash-crystal-badge" aria-hidden="true">
+          <svg viewBox="0 0 32 30" width="22" height="20" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="splashCrystalG" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FBCFE8"/>
+                <stop offset="48%" stop-color="#E879F9"/>
+                <stop offset="100%" stop-color="#8B5CF6"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 27.5 C15 27.5 2.5 19 2.5 10 C2.5 5 6.4 1.5 10.8 1.5 C13.5 1.5 15.2 3 16 4.8 C16.8 3 18.5 1.5 21.2 1.5 C25.6 1.5 29.5 5 29.5 10 C29.5 19 17 27.5 16 27.5 Z" fill="url(#splashCrystalG)"/>
+            <ellipse cx="10.2" cy="8.2" rx="3.4" ry="1.8" transform="rotate(-32 10.2 8.2)" fill="#FFFFFF" opacity="0.78"/>
+          </svg>
+        </span>
         <span class="splash-float-heart fh1" aria-hidden="true">♥</span>
-        <span class="splash-float-heart fh2" aria-hidden="true">♥</span>
-        <span class="splash-float-heart fh3" aria-hidden="true">✦</span>
+        <span class="splash-float-heart fh2" aria-hidden="true">✦</span>
+        <span class="splash-float-heart fh3" aria-hidden="true">♥</span>
       </div>
-      <svg class="splash-ecg" viewBox="0 0 180 34" fill="none" aria-hidden="true">
-        <path class="splash-ecg-path" d="M4 18 H52 L64 6 L76 29 L88 4 L100 24 L110 18 H176" stroke="url(#ecgGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <svg class="splash-ecg splash-perla-ecg" viewBox="0 0 180 34" fill="none" aria-hidden="true">
+        <path class="splash-ecg-path" d="M4 18 H52 L64 6 L76 29 L88 4 L100 24 L110 18 H176" stroke="url(#ecgGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
         <defs>
           <linearGradient id="ecgGrad" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#F05292" stop-opacity="0.2"/>
-            <stop offset="50%" stop-color="#E84B8A"/>
+            <stop offset="0%" stop-color="#EC4899" stop-opacity="0.15"/>
+            <stop offset="45%" stop-color="#E84B8A"/>
             <stop offset="100%" stop-color="#8B5CF6"/>
           </linearGradient>
         </defs>
       </svg>
-      <div class="splash-brand-lockup">
-        <img src="/assets/brand/app-icon.jpg" alt="Ícono Lati2" class="splash-app-icon" width="28" height="28">
-        <strong>Lati2</strong>
+
+      <div class="splash-brand-lockup splash-perla-lockup">
+        <span class="splash-brand-wordmark">Lati2</span>
+        <span class="splash-brand-sub">TOP LATIDOS</span>
       </div>
     </div>
   </div>
@@ -132,57 +151,96 @@
     <section id="view-landing" class="view-section is-active" aria-labelledby="lp-hero-heading">
       <div class="lp-stack lp-v23">
 
-        <!-- 1. CINEMA HERO HOOK — ABOVE-THE-FOLD IMPACT -->
-        <section class="lp23-hero" aria-labelledby="lp-hero-heading">
+        <!-- 1. PERLA EDITORIAL HERO — MATCHES THE NEW LATI2 DESIGN SYSTEM -->
+        <section class="lp23-hero lp-perla-hero" aria-labelledby="lp-hero-heading">
           <div class="lp23-hero-glow" aria-hidden="true"></div>
-          <div class="lp23-hero-top">
-            <span class="lp23-badge">
-              <span class="lp-live-dot" aria-hidden="true"></span>
-              Comunidad Global 2027 · Gratis
-            </span>
-            <span class="lp23-pill-year">2027</span>
-          </div>
+          <div class="lp-perla-hero-grid">
+            <div class="lp-perla-hero-copy">
+              <div class="lp23-hero-top">
+                <span class="lp23-badge">
+                  <span class="lp-live-dot" aria-hidden="true"></span>
+                  Comunidad Global 2027 · Gratis
+                </span>
+                <span class="lp23-pill-year">Top Latidos</span>
+              </div>
 
-          <h1 class="lp23-title" id="lp-hero-heading">
-            Tu comunidad. Tu pulso.
-            <span class="lp23-title-accent">El fenómeno social del 2027.</span>
-          </h1>
+              <h1 class="lp23-title" id="lp-hero-heading">
+                Tu comunidad. Tu pulso.
+                <span class="lp23-title-accent">El fenómeno social del 2027.</span>
+              </h1>
 
-          <p class="lp23-lead">
-            Somos la nueva red social donde el apoyo de tu gente se convierte en latidos reales: crea tu <strong>@alias</strong>, reúne <strong>200 obsequios</strong> en tu corazón interactivo y posiciona tu perfil en el <strong>Top Latidos</strong> sin fronteras.
-          </p>
+              <p class="lp23-lead">
+                Crea tu <strong>@alias</strong>, comparte tus fotos y reels, reúne <strong>200 obsequios</strong> en tu corazón cristalino interactivo y brilla en el <strong>Top Latidos</strong> sin fronteras.
+              </p>
 
-          <!-- Immediate Above-the-Fold Action Bar (Never cut off!) -->
-          <div class="lp23-cta-group">
-            <button type="button" class="lp23-btn-main" id="lp-btn-join">
-              <span>Crear mi cuenta gratis · +1 regalo</span>
-              <span class="lp23-arrow" aria-hidden="true">→</span>
-            </button>
-            <div class="lp23-cta-row">
-              <button type="button" class="lp23-btn-glass" id="lp-btn-open-feed">
-                <span class="svg-ico" data-ico="grid"></span>
-                <span>Explorar Feed</span>
-              </button>
-              <button type="button" class="lp23-btn-glass" id="btn-dl-install">
-                <span class="svg-ico" data-ico="spark"></span>
-                <span>Instalar App</span>
-              </button>
+              <!-- Immediate Above-the-Fold Action Bar -->
+              <div class="lp23-cta-group">
+                <button type="button" class="lp23-btn-main" id="lp-btn-join">
+                  <span>Crear mi cuenta gratis · +1 regalo</span>
+                  <span class="lp23-arrow" aria-hidden="true">↗</span>
+                </button>
+                <div class="lp23-cta-row">
+                  <button type="button" class="lp23-btn-glass" id="lp-btn-open-feed">
+                    <span class="svg-ico" data-ico="grid"></span>
+                    <span>Explorar Feed</span>
+                  </button>
+                  <button type="button" class="lp23-btn-glass" id="btn-dl-install">
+                    <span class="svg-ico" data-ico="spark"></span>
+                    <span>Instalar App</span>
+                  </button>
+                </div>
+                <button type="button" class="lp23-login-link" id="lp-btn-login">
+                  ¿Ya eres parte de Lati2? <strong>Iniciar sesión</strong>
+                </button>
+              </div>
+
+              <!-- Live Social Proof Strip -->
+              <div class="lp23-proof-bar">
+                <div class="lp23-avatar-stack" aria-hidden="true">
+                  <img src="/assets/demo/valentina.jpg" alt="" width="30" height="30">
+                  <img src="/assets/demo/mateo.jpg" alt="" width="30" height="30">
+                  <img src="/assets/demo/camila.jpg" alt="" width="30" height="30">
+                </div>
+                <div class="lp23-proof-copy">
+                  <strong>Comunidad activa en tiempo real</strong>
+                  <span>1er regalo gratis · Remitentes 100% privados · iPhone &amp; Android</span>
+                </div>
+              </div>
             </div>
-            <button type="button" class="lp23-login-link" id="lp-btn-login">
-              ¿Ya eres parte de Lati2? <strong>Iniciar sesión</strong>
-            </button>
-          </div>
 
-          <!-- Live Social Proof Strip -->
-          <div class="lp23-proof-bar">
-            <div class="lp23-avatar-stack" aria-hidden="true">
-              <img src="/assets/demo/valentina.jpg" alt="" width="30" height="30">
-              <img src="/assets/demo/mateo.jpg" alt="" width="30" height="30">
-              <img src="/assets/demo/camila.jpg" alt="" width="30" height="30">
-            </div>
-            <div class="lp23-proof-copy">
-              <strong>Comunidad activa en tiempo real</strong>
-              <span>1er regalo gratis · Remitentes 100% privados · iPhone &amp; Android</span>
+            <!-- Right Sculpted Perla Arch Visual Preview (Matches Propuesta 1 Perla) -->
+            <div class="lp-perla-hero-visual" aria-hidden="true">
+              <div class="lp-perla-arch">
+                <span class="lp-perla-spark s1">✦</span>
+                <span class="lp-perla-spark s2">✦</span>
+                <div class="lp-perla-crystal-wrap">
+                  <svg viewBox="0 0 180 170" width="144" height="136" class="lp-perla-hero-heart">
+                    <defs>
+                      <linearGradient id="lpHeroHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#FBCFE8"/>
+                        <stop offset="45%" stop-color="#F472B6"/>
+                        <stop offset="100%" stop-color="#9333EA"/>
+                      </linearGradient>
+                      <linearGradient id="lpHeroGlassShine" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.78"/>
+                        <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+                        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <path d="M90 156 C86 156 18 112 18 58 C18 30 40 12 65 12 C79 12 87 20 90 28 C93 20 101 12 115 12 C140 12 162 30 162 58 C162 112 94 156 90 156 Z" fill="url(#lpHeroHeartGrad)"/>
+                    <path d="M90 156 C86 156 18 112 18 58 C18 30 40 12 65 12 C79 12 87 20 90 28 C93 20 101 12 115 12 C140 12 162 30 162 58 C162 112 94 156 90 156 Z" fill="url(#lpHeroGlassShine)" stroke="rgba(255,255,255,0.88)" stroke-width="3.2"/>
+                    <path d="M36 52 C38 35 50 26 65 25" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="4.5" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <div class="lp-perla-float-card is-top">
+                  <strong>99%</strong>
+                  <span>Pulso activo</span>
+                </div>
+                <div class="lp-perla-float-card is-bottom">
+                  <span class="lp-perla-dot"></span>
+                  <strong>Top Latidos #1</strong>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -264,15 +322,19 @@
           <div class="lp23-sec-head">
             <span class="lp23-kicker">Experiencia interactiva</span>
             <h2 class="lp23-sec-title" id="lp-studio-title">Siente cómo late tu corazón antes de entrar</h2>
-            <p class="lp23-sec-sub">Toca un obsequio, cambia tu paleta de color o inclina el líquido para ver la magia en vivo.</p>
+            <p class="lp23-sec-sub">Toca un obsequio, cambia entre fondos claros o nocturnos e inclina el líquido para ver la magia en vivo.</p>
           </div>
 
-          <!-- Live Theme Customizer -->
-          <div class="lp-theme-bar lp23-theme-bar" role="group" aria-label="Prueba los colores de Lati2">
+          <!-- Live Theme Customizer (Claros + Oscuros) -->
+          <div class="lp-theme-bar lp23-theme-bar" role="group" aria-label="Prueba los colores claros y oscuros de Lati2">
             <button type="button" class="lp-theme-dot active" data-lp-theme="femenino" style="--swatch:#E11D6D">Rosa</button>
             <button type="button" class="lp-theme-dot" data-lp-theme="masculino" style="--swatch:#1D6CE1">Azul</button>
             <button type="button" class="lp-theme-dot" data-lp-theme="lavanda" style="--swatch:#7C3AED">Lavanda</button>
             <button type="button" class="lp-theme-dot" data-lp-theme="esmeralda" style="--swatch:#059669">Menta</button>
+            <button type="button" class="lp-theme-dot is-dark-opt" data-lp-theme="noche" style="--swatch:#18142C">Obsidiana</button>
+            <button type="button" class="lp-theme-dot is-dark-opt" data-lp-theme="vino" style="--swatch:#3D122C">Burdeos</button>
+            <button type="button" class="lp-theme-dot is-dark-opt" data-lp-theme="abismo" style="--swatch:#0F2347">Zafiro</button>
+            <button type="button" class="lp-theme-dot is-dark-opt" data-lp-theme="bosque" style="--swatch:#0E2E2A">Esmeralda</button>
           </div>
 
           <!-- Elevated Dark Glass Heart Studio -->
@@ -359,7 +421,7 @@
             <div class="lp-step-icon" id="lp-step-icon" aria-hidden="true">💘</div>
             <div>
               <h3 id="lp-step-heading">Crea tu corazón y recibe tu 1er regalo gratis</h3>
-              <p id="lp-step-copy">Regístrate en segundos con tu correo y teléfono, sube 4 fotos nuevas cada mes a tu galería, personaliza tus colores (Rosa, Azul, Lavanda o Menta) y regala gratis a otro participante.</p>
+              <p id="lp-step-copy">Regístrate en segundos, sube tus fotos y reels, elige fondos claros o tonos nocturnos de lujo y regala gratis a otro participante.</p>
             </div>
           </div>
         </section>
@@ -961,25 +1023,58 @@
 
       <!-- TAB 1: AJUSTES (Default — Visible for both guests & signed-in users; auth-only rows toggle cleanly) -->
       <div class="acct-authed-stack acct-tab-pane" id="acct-pane-settings" style="margin-top:12px;">
-        <!-- Subtle Single-Line Color Theme Row -->
-        <div class="acct-theme-strip">
-          <div class="acct-theme-label">
-            <span>Apariencia</span>
-            <small id="active-theme-badge">Femenino</small>
+        <!-- Dual-Row Theme Picker: Claros (existentes) + Oscuros de Lujo (nuevos) -->
+        <div class="acct-theme-strip acct-theme-v42">
+          <div class="acct-theme-head">
+            <div class="acct-theme-label">
+              <span>Fondo y Apariencia</span>
+              <small id="active-theme-badge">Perla Rosa</small>
+            </div>
+            <span class="acct-theme-hint">Claros y tonos oscuros</span>
           </div>
-          <div class="acct-theme-dots" id="theme-swatches-grid" role="radiogroup" aria-label="Paleta de colores">
-            <button type="button" class="acct-theme-dot is-active" data-set-theme="femenino" data-theme-gender="mujer" title="Rosa" aria-label="Tema Rosa">
-              <span class="swatch-orb orb-femenino"></span>
-            </button>
-            <button type="button" class="acct-theme-dot" data-set-theme="masculino" data-theme-gender="hombre" title="Azul" aria-label="Tema Azul">
-              <span class="swatch-orb orb-masculino"></span>
-            </button>
-            <button type="button" class="acct-theme-dot" data-set-theme="lavanda" title="Lavanda" aria-label="Tema Lavanda">
-              <span class="swatch-orb orb-lavanda"></span>
-            </button>
-            <button type="button" class="acct-theme-dot" data-set-theme="esmeralda" title="Menta" aria-label="Tema Menta">
-              <span class="swatch-orb orb-esmeralda"></span>
-            </button>
+          <div class="acct-theme-groups" id="theme-swatches-grid" role="radiogroup" aria-label="Paleta de colores claros y oscuros">
+            <div class="acct-theme-group">
+              <span class="acct-theme-group-tag">Claros</span>
+              <div class="acct-theme-dots">
+                <button type="button" class="acct-theme-dot is-active" data-set-theme="femenino" data-theme-gender="mujer" title="Perla Rosa" aria-label="Tema Perla Rosa">
+                  <span class="swatch-orb orb-femenino"></span>
+                  <span class="swatch-name">Rosa</span>
+                </button>
+                <button type="button" class="acct-theme-dot" data-set-theme="masculino" data-theme-gender="hombre" title="Perla Azul" aria-label="Tema Perla Azul">
+                  <span class="swatch-orb orb-masculino"></span>
+                  <span class="swatch-name">Azul</span>
+                </button>
+                <button type="button" class="acct-theme-dot" data-set-theme="lavanda" title="Lavanda" aria-label="Tema Lavanda">
+                  <span class="swatch-orb orb-lavanda"></span>
+                  <span class="swatch-name">Lavanda</span>
+                </button>
+                <button type="button" class="acct-theme-dot" data-set-theme="esmeralda" title="Menta" aria-label="Tema Menta">
+                  <span class="swatch-orb orb-esmeralda"></span>
+                  <span class="swatch-name">Menta</span>
+                </button>
+              </div>
+            </div>
+            <div class="acct-theme-group">
+              <span class="acct-theme-group-tag is-dark">Oscuros</span>
+              <div class="acct-theme-dots">
+                <button type="button" class="acct-theme-dot is-dark-swatch" data-set-theme="noche" title="Obsidiana (Oscuro)" aria-label="Tema Oscuro Obsidiana">
+                  <span class="swatch-orb orb-noche"></span>
+                  <span class="swatch-name">Obsidiana</span>
+                </button>
+                <button type="button" class="acct-theme-dot is-dark-swatch" data-set-theme="vino" title="Burdeos Noche (Oscuro)" aria-label="Tema Oscuro Burdeos">
+                  <span class="swatch-orb orb-vino"></span>
+                  <span class="swatch-name">Burdeos</span>
+                </button>
+                <button type="button" class="acct-theme-dot is-dark-swatch" data-set-theme="abismo" title="Zafiro Noche (Oscuro)" aria-label="Tema Oscuro Zafiro">
+                  <span class="swatch-orb orb-abismo"></span>
+                  <span class="swatch-name">Zafiro</span>
+                </button>
+                <button type="button" class="acct-theme-dot is-dark-swatch" data-set-theme="bosque" title="Esmeralda Noche (Oscuro)" aria-label="Tema Oscuro Esmeralda">
+                  <span class="swatch-orb orb-bosque"></span>
+                  <span class="swatch-name">Esmeralda</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2724,7 +2819,7 @@
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=48" defer></script>
-  <script src="/descargar.js?v=23" defer></script>
+  <script src="/app.js?v=49" defer></script>
+  <script src="/descargar.js?v=24" defer></script>
 </body>
 </html>
