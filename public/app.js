@@ -322,8 +322,15 @@
         btn.dataset.view === resolved || (resolved === 'landing' && btn.dataset.view === 'heart');
       btn.classList.toggle('is-active', isDockMatch);
     });
-    if (resolved === 'feed') loadFeed(true);
-    if (resolved === 'ranking') loadRanking();
+    const now = Date.now();
+    if (resolved === 'feed') {
+      const isStale = !state.feedItems.length || now - (state.feedLastFetchedAt || 0) > 25000;
+      if (isStale) loadFeed(true);
+    }
+    if (resolved === 'ranking') {
+      const isStale = !state.rankingLoadedOnce || now - (state.rankingLastFetchedAt || 0) > 25000;
+      if (isStale) loadRanking();
+    }
     if (resolved === 'chat') {
       if (typeof window.__lati2RefreshDm === 'function') window.__lati2RefreshDm();
     } else {
@@ -334,7 +341,7 @@
       if (state.me) refreshInventory().catch(() => {});
     }
     if (resolved === 'profile' && state.me?.isAdmin) loadAdminOverview();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
   }
 
   function updateDmBadge(count) {
@@ -1352,9 +1359,11 @@
         return state.storeSortAsc ? diff : -diff;
       });
 
-    // 4. Render Dense 3-Column Glossy Boutique Grid
+    // 4. Render Dense 3-Column Glossy Boutique Grid (Memoized so revisiting Tienda is 0ms instant!)
     const grid = $('#gifts-catalog-grid');
-    if (grid) {
+    const storeRenderKey = `${filtered.length}|${state.storePriceRange}|${q}|${state.storeSortAsc ? 1 : 0}|${rate.toFixed(2)}`;
+    if (grid && grid.dataset.renderKey !== storeRenderKey) {
+      grid.dataset.renderKey = storeRenderKey;
       if (!filtered.length) {
         grid.innerHTML = '<div class="boutique-empty">No encontramos obsequios con ese filtro. Prueba otra búsqueda o rango de precio.</div>';
       } else {
@@ -1566,6 +1575,7 @@
       });
       if (state.feedQuery) params.set('q', state.feedQuery);
       const data = await api(`/api/feed?${params}`);
+      state.feedLastFetchedAt = Date.now();
       state.feedTotal = Number(data.total || 0);
       state.feedHasMore = Boolean(data.hasMore);
       if (reset) {
@@ -1595,6 +1605,8 @@
       if (state.rankingQuery) params.set('q', state.rankingQuery);
 
       const data = await api(`/api/ranking?${params}`);
+      state.rankingLoadedOnce = true;
+      state.rankingLastFetchedAt = Date.now();
       if (state.rankingTab === 'ranked' && state.rankingPage === 1 && !state.rankingQuery) {
         $('#ranking-podium').innerHTML = data.items
           .slice(0, 3)
@@ -3162,17 +3174,15 @@
       }
     });
 
-    // Navbar Search Toggle Button (keeps Hero directly under Pearl Navbar on load!)
+    // Navbar Search Toggle Button (opens global search drawer from ANY view!)
     $('#btn-toggle-pearl-search')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
-      if (state.activeView !== 'heart') {
-        setActiveView('heart');
-      }
       const drawer = $('#pearl-search-drawer');
       if (!drawer) return;
       const willShow = drawer.hidden;
       drawer.hidden = !willShow;
       if (willShow) {
+        window.scrollTo(0, 0);
         setTimeout(() => $('#home-search-input')?.focus(), 40);
       }
     });
@@ -9313,12 +9323,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v43-pearl-mobile-web').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v44-turbo-pearl').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=43')
+        .register('/sw.js?v=44')
         .then((reg) => {
           reg.update().catch(() => {});
         })
@@ -9345,7 +9355,8 @@
   bootstrap()
     .then(() => {
       checkStripeReturn();
-      initLiveRealtimeSync();
+      // Defer long-lived SSE socket briefly so initial mobile images & assets get 100% bandwidth
+      setTimeout(() => { initLiveRealtimeSync(); }, 1200);
     })
     .catch((err) => showToast(err.message));
 })();

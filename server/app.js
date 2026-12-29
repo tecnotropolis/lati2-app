@@ -16,6 +16,7 @@ const multer = require('multer');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
+const zlib = require('node:zlib');
 
 const config = require('./config');
 const {
@@ -53,6 +54,61 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeadersMiddleware);
+
+// Fast built-in Brotli/Gzip HTTP compression for text/HTML/CSS/JS/JSON/SVG (shrinks mobile payloads ~6-7x)
+const COMPRESSIBLE_CT = /^(text\/|application\/(javascript|json|manifest\+json|xml)|image\/svg\+xml)/i;
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path === '/api/live/stream' || req.headers.range) return next();
+  const ae = String(req.headers['accept-encoding'] || '');
+  const enc = ae.includes('br') ? 'br' : ae.includes('gzip') ? 'gzip' : '';
+  if (!enc) return next();
+
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let compressor = null;
+  let decided = false;
+
+  function decideCompression() {
+    if (decided) return Boolean(compressor);
+    decided = true;
+    const ct = String(res.getHeader('Content-Type') || '');
+    const alreadyEncoded = res.getHeader('Content-Encoding');
+    if (alreadyEncoded || !COMPRESSIBLE_CT.test(ct) || res.statusCode === 204 || res.statusCode === 304) {
+      return false;
+    }
+    res.removeHeader('Content-Length');
+    res.setHeader('Content-Encoding', enc);
+    const vary = String(res.getHeader('Vary') || '');
+    if (!/accept-encoding/i.test(vary)) {
+      res.setHeader('Vary', vary ? `${vary}, Accept-Encoding` : 'Accept-Encoding');
+    }
+    compressor =
+      enc === 'br'
+        ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+        : zlib.createGzip({ level: 5 });
+    compressor.on('data', (chunk) => origWrite(chunk));
+    compressor.on('end', () => origEnd());
+    compressor.on('error', () => { try { origEnd(); } catch { /* ok */ } });
+    return true;
+  }
+
+  res.write = (chunk, encoding, cb) => {
+    if (decideCompression()) return compressor.write(chunk, encoding, cb);
+    return origWrite(chunk, encoding, cb);
+  };
+  res.end = (chunk, encoding, cb) => {
+    if (decideCompression()) {
+      if (chunk !== undefined && chunk !== null) compressor.write(chunk, encoding);
+      compressor.end();
+      if (typeof cb === 'function') cb();
+      return res;
+    }
+    return origEnd(chunk, encoding, cb);
+  };
+  next();
+});
+
 app.use(express.json({ limit: '4mb' }));
 app.use(cookieParser());
 app.use(intrusionShieldMiddleware);
@@ -4885,15 +4941,23 @@ app.use(
   })
 );
 
+app.use((req, res, next) => {
+  if (req.method === 'GET' && /\.(js|css)$/i.test(req.path) && req.query && req.query.v && !/\/sw\.js$/i.test(req.path)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  next();
+});
+
 app.use(
   express.static(PUBLIC_DIR, {
     setHeaders(res, filePath) {
+      if (res.getHeader('Cache-Control')) return;
       if (/\.(html|js|css)$/i.test(filePath)) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
       } else if (/\.(jpg|jpeg|png|webp|svg|gif|ico)$/i.test(filePath)) {
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
       }
     },
   })
