@@ -13091,11 +13091,29 @@ html[data-dark-theme="1"] .splash-brand-sub {
   color: var(--dk-accent-2) !important;
 }
 
-/* Dark Floating Pill Navbar */
+/* Dark Floating Pill Navbar & Free-Gift Status Ribbon */
 html[data-dark-theme="1"] .glass-top-header.pearl-top-nav {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-dark-theme="1"] .glass-top-header.pearl-top-nav .glass-header-inner {
   background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--dk-border) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+html[data-dark-theme="1"] .status-ribbon {
+  background: var(--dk-surface-strong) !important;
+  border: 1px solid var(--dk-border) !important;
+  color: var(--ink) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42) !important;
+}
+html[data-dark-theme="1"] .status-ribbon strong {
+  color: #FFFFFF !important;
+}
+html[data-dark-theme="1"] .status-ribbon span,
+html[data-dark-theme="1"] .status-ribbon small {
+  color: var(--ink-soft) !important;
 }
 html[data-dark-theme="1"] .greeting-brand strong,
 html[data-dark-theme="1"] .glass-top-header .min-icon-btn,
@@ -13111,7 +13129,7 @@ html[data-dark-theme="1"] .glass-top-header .pearl-nav-pill.is-active {
   box-shadow: 0 6px 18px var(--rose-glow) !important;
 }
 html[data-dark-theme="1"] .glass-top-header .min-icon-btn {
-  background: rgba(255, 255, 255, 0.07) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid var(--dk-border) !important;
 }
 html[data-dark-theme="1"] .glass-top-header #btn-open-dm.is-active {
@@ -13120,15 +13138,72 @@ html[data-dark-theme="1"] .glass-top-header #btn-open-dm.is-active {
   border-color: transparent !important;
 }
 html[data-dark-theme="1"] .min-credits-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.09) !important;
   border-color: var(--dk-border) !important;
   color: var(--ink) !important;
+}
+html[data-dark-theme="1"] .min-credits-label {
+  color: var(--ink-soft) !important;
+}
+html[data-dark-theme="1"] .min-credits-num {
+  color: #FFFFFF !important;
+  background: rgba(255, 255, 255, 0.14) !important;
 }
 html[data-dark-theme="1"] .pearl-obsidian-btn,
 html[data-dark-theme="1"] .btn-rose-pill.min-auth-btn {
   background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
   color: #FFFFFF !important;
   box-shadow: 0 8px 22px var(--rose-glow) !important;
+}
+
+/* Profile Stats Row & Smart Store Bento Cards on Dark */
+html[data-dark-theme="1"] .pearl-stats-row {
+  border-top-color: var(--dk-border) !important;
+}
+html[data-dark-theme="1"] .pearl-stats-row .sp-stat {
+  border-color: var(--dk-border) !important;
+  background: transparent !important;
+}
+html[data-dark-theme="1"] .pearl-stats-row .sp-stat strong,
+html[data-dark-theme="1"] .sp-stat strong {
+  color: #FFFFFF !important;
+}
+html[data-dark-theme="1"] .pearl-stats-row .sp-stat span,
+html[data-dark-theme="1"] .sp-stat span {
+  color: var(--ink-soft) !important;
+}
+html[data-dark-theme="1"] .pearl-stats-row .sp-stat-btn span {
+  color: var(--dk-accent-2) !important;
+}
+html[data-dark-theme="1"] .pearl-bento-card .sp-section-title,
+html[data-dark-theme="1"] .pearl-bento-gifts .card-head-row h2,
+html[data-dark-theme="1"] .sp-smart-head strong,
+html[data-dark-theme="1"] .sp-smart-txt strong {
+  color: #FFFFFF !important;
+}
+html[data-dark-theme="1"] .sp-smart-head span,
+html[data-dark-theme="1"] .sp-smart-txt small,
+html[data-dark-theme="1"] .sp-bio,
+html[data-dark-theme="1"] .pearl-bento-gifts .gift-feed-item {
+  color: var(--ink-soft) !important;
+}
+html[data-dark-theme="1"] .pearl-bento-store .sp-smart-strip,
+html[data-dark-theme="1"] .sp-smart-card,
+html[data-dark-theme="1"] .sp-bio-link-pill {
+  background: var(--dk-surface-soft) !important;
+  border-color: var(--dk-border) !important;
+  color: var(--ink) !important;
+}
+html[data-dark-theme="1"] .sp-smart-badge {
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: var(--dk-accent-2) !important;
+  border-color: var(--dk-border) !important;
+}
+html[data-dark-theme="1"] .floating-glass-dock .dock-item {
+  color: var(--ink-soft) !important;
+}
+html[data-dark-theme="1"] .floating-glass-dock .dock-item.is-active {
+  color: #FFFFFF !important;
 }
 
 /* Primary Dark-Glass Surfaces Across All Views */
