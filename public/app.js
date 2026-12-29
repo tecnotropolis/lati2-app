@@ -189,7 +189,11 @@
           signal: controller.signal,
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+        if (!res.ok) {
+          const httpErr = new Error(data.error || `Error ${res.status}`);
+          httpErr.status = res.status;
+          throw httpErr;
+        }
         return data;
       } catch (err) {
         lastErr = err;
@@ -322,6 +326,11 @@
         btn.dataset.view === resolved || (resolved === 'landing' && btn.dataset.view === 'heart');
       btn.classList.toggle('is-active', isDockMatch);
     });
+    const dmHeaderBtn = $('#btn-open-dm');
+    if (dmHeaderBtn) {
+      dmHeaderBtn.classList.toggle('is-active', resolved === 'chat');
+      dmHeaderBtn.setAttribute('aria-current', resolved === 'chat' ? 'page' : 'false');
+    }
     const now = Date.now();
     if (resolved === 'feed') {
       const isStale = !state.feedItems.length || now - (state.feedLastFetchedAt || 0) > 25000;
@@ -335,6 +344,7 @@
       if (typeof window.__lati2RefreshDm === 'function') window.__lati2RefreshDm();
     } else {
       document.body.classList.remove('dm-thread-open');
+      if (typeof window.__lati2ResetDmThreadState === 'function') window.__lati2ResetDmThreadState();
     }
     if (resolved === 'store') {
       renderPackagesAndStore();
@@ -5465,6 +5475,7 @@
       archivedGroups: [],
       quickPeople: [],
       inboxLoaded: false,
+      inboxReqSeq: 0,
       quickPeopleLoaded: false,
       openThread: null,
       openGroup: null,
@@ -6716,8 +6727,19 @@
     }
 
     async function loadDmInbox({ keepOpenThread = false } = {}) {
-      if (!state.me) return;
-      // 0ms Instant Cached Render before refreshing in background
+      if (!state.me) {
+        const list = $('#dm-threads-list');
+        if (list) {
+          list.innerHTML = `<div class="dm-empty-state">
+            <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
+            <strong>Inicia sesión para ver tus mensajes</strong>
+            <p>Tus conversaciones privadas y grupos aparecerán aquí al entrar a tu cuenta.</p>
+          </div>`;
+        }
+        return;
+      }
+      const reqSeq = ++dmState.inboxReqSeq;
+      // 0ms Instant Cached Render or crisp loading state before refreshing
       if (!keepOpenThread) {
         dmState.openThread = null;
         dmState.openGroup = null;
@@ -6727,12 +6749,20 @@
       }
       if (dmState.inboxLoaded) {
         renderDmInbox();
+      } else {
+        const list = $('#dm-threads-list');
+        if (list) {
+          list.innerHTML = `<div class="dm-loading-state"><span class="dm-loading-spinner" aria-hidden="true"></span><span>Cargando tus mensajes…</span></div>`;
+        }
       }
+      // Load active people rail in parallel instead of waiting for threads to finish
+      loadDmQuickPeople();
       try {
         const [threadsRes, groupsRes] = await Promise.all([
           api('/api/chat/threads'),
           api('/api/chat/groups').catch(() => ({ active: [], invites: [], archived: [] })),
         ]);
+        if (reqSeq !== dmState.inboxReqSeq) return;
         dmState.activeThreads = Array.isArray(threadsRes.active) ? threadsRes.active : [];
         dmState.requestThreads = Array.isArray(threadsRes.requests) ? threadsRes.requests : [];
         dmState.archivedThreads = Array.isArray(threadsRes.archived) ? threadsRes.archived : [];
@@ -6743,9 +6773,31 @@
         updateDmBadge(threadsRes.totalUnread || 0);
         renderDmInbox();
         if (!keepOpenThread) renderDmThread();
-        loadDmQuickPeople();
       } catch (err) {
-        showToast(err.message);
+        if (reqSeq !== dmState.inboxReqSeq) return;
+        if (err?.status === 401) {
+          state.me = null;
+          clearSessionToken();
+          try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
+          renderAuthChrome();
+          showToast('Tu sesión expiró. Inicia sesión de nuevo para abrir tus mensajes.');
+          openAuthDialog('login');
+          return;
+        }
+        showToast(err.message || 'No se pudieron cargar tus mensajes.');
+        if (!dmState.inboxLoaded) {
+          const list = $('#dm-threads-list');
+          if (list) {
+            list.innerHTML = `<div class="dm-empty-state">
+              <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('refresh')}</span></div>
+              <strong>No se pudieron cargar tus chats</strong>
+              <p>${escapeHtml(err.message || 'Revisa tu conexión e inténtalo nuevamente.')}</p>
+              <div class="dm-empty-quick-btns">
+                <button type="button" class="dm-empty-cta is-primary" data-dm-retry-inbox>↻ Reintentar</button>
+              </div>
+            </div>`;
+          }
+        }
       }
     }
 
@@ -6890,6 +6942,14 @@
       dmState.openGroup = null;
       setActiveView('chat');
       loadDmInbox({ keepOpenThread: false });
+    };
+
+    window.__lati2ResetDmThreadState = () => {
+      dmState.openThread = null;
+      dmState.openGroup = null;
+      clearPendingMedia();
+      clearReplyQuote();
+      renderDmThreadHeaderAndComposer();
     };
 
     window.__lati2RefreshDm = () => {
@@ -7179,7 +7239,6 @@
       dmState.openThread = null;
       dmState.openGroup = null;
       setActiveView('chat');
-      loadDmInbox();
     });
 
     $('#btn-dm-profile')?.addEventListener('click', () => {
@@ -8664,6 +8723,14 @@
         return;
       }
 
+      // Retry button if inbox failed to load due to transient connection error
+      const retryInboxBtn = e.target.closest('[data-dm-retry-inbox]');
+      if (retryInboxBtn) {
+        window.Lati2Sound?.tap();
+        loadDmInbox({ keepOpenThread: false });
+        return;
+      }
+
       // Quick action pills inside empty inbox state (Crear grupo / Enviar a varios)
       const emptyAct = e.target.closest('[data-dm-empty-action]');
       if (emptyAct) {
@@ -9428,12 +9495,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v46-media-desc').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v47-dm-clean').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=46')
+        .register('/sw.js?v=47')
         .then((reg) => {
           reg.update().catch(() => {});
         })

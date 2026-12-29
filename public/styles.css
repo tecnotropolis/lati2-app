@@ -12053,6 +12053,9 @@ body {
   .account-panel,
   .dm-inbox-card,
   .dm-thread-shell,
+  .dm-shell,
+  .dm-shell.dm-v30,
+  .dm-v32 .dm-thread-head,
   .boutique-panel,
   .glass-search-pill,
   .glass-circle-btn {
@@ -12075,8 +12078,13 @@ body {
   .account-panel,
   .dm-inbox-card,
   .dm-thread-shell,
+  .dm-shell,
+  .dm-shell.dm-v30,
   .boutique-panel {
-    background: rgba(255, 255, 255, 0.88) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+  }
+  .dm-v32 .dm-thread-head {
+    background: rgba(255, 255, 255, 0.96) !important;
   }
   .pearl-float-pct,
   .pearl-float-rank {
@@ -12288,6 +12296,42 @@ body {
 .lp23-hero .lp23-login-link strong {
   color: #5B4BC4 !important;
   text-decoration: underline;
+}
+
+/* ============================================================================
+   V40 — CLEAN TOP CHAT ICON ACTIVE STATE & DM RELIABLE LOADING UI
+   ============================================================================ */
+.glass-top-header.pearl-top-nav #btn-open-dm.is-active {
+  background: linear-gradient(135deg, rgba(232, 75, 138, 0.16), rgba(139, 92, 246, 0.18)) !important;
+  color: #6B47DC !important;
+  border: 1px solid rgba(139, 92, 246, 0.32) !important;
+  box-shadow: 0 4px 12px rgba(123, 108, 226, 0.18) !important;
+}
+.glass-top-header.pearl-top-nav #btn-open-dm.is-active svg {
+  stroke-width: 2.25;
+}
+.dm-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 18px;
+  text-align: center;
+  color: #5B5775;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.dm-loading-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid rgba(139, 92, 246, 0.18);
+  border-top-color: #8B5CF6;
+  animation: dmSpin 0.72s linear infinite;
+}
+@keyframes dmSpin {
+  to { transform: rotate(360deg); }
 }
 
 

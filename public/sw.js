@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v46 Owner Descriptions + 9:16 & 1920x1080 Video) */
-const CACHE_NAME = 'lati2-v46-media-desc';
+/* Lati2 — Service Worker (v47 DM Load Fix + Clean Top Chat Icon Nav) */
+const CACHE_NAME = 'lati2-v47-dm-clean';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
