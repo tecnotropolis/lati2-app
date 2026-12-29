@@ -9313,12 +9313,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v42-pearl-mobile-web').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v43-pearl-mobile-web').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=42')
+        .register('/sw.js?v=43')
         .then((reg) => {
           reg.update().catch(() => {});
         })

@@ -11656,11 +11656,12 @@ body {
   }
   .glass-top-header.pearl-top-nav .glass-header-inner {
     flex-wrap: wrap !important;
+    height: auto !important;
+    min-height: 0 !important;
     border-radius: 24px !important;
-    padding: 7px 10px 6px 12px !important;
+    padding: 8px 10px 7px 12px !important;
     row-gap: 6px !important;
     column-gap: 6px !important;
-    min-height: 0 !important;
   }
   .glass-top-header.pearl-top-nav .greeting-brand {
     flex: 0 1 auto;
