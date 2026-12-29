@@ -515,7 +515,7 @@
     const totalPhotos = (p.gallery || []).length;
     $('#gallery-counter').textContent = `${totalPhotos}`;
 
-    // Bento Card 2: Propuesta 1 "Tienda de Regalos ($1 - $5)" 2x2 Mini Cards (+ Owner Quick Actions)
+    // Bento Card 2: Literal Propuesta 1 "Tienda de Regalos ($1 - $5)" 2x2 Glossy Crystal Cards (+ Owner Quick Actions)
     const smartStrip = $('#sp-smart-strip');
     if (smartStrip) {
       const allGifts = state.gifts || [];
@@ -526,18 +526,86 @@
       const picks = [pick1, pick2, pick3, pick4].filter((g, idx, arr) => g && arr.findIndex((x) => x.slug === g.slug) === idx);
       const invReady = Number(state.inventoryTotal || 0);
 
+      const crystalSvgs = [
+        // 0: 3D Rose-Quartz Crystal Heart
+        `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="pgHeartShell" cx="34%" cy="26%" r="74%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="40%" stop-color="#FBCFE8"/>
+              <stop offset="78%" stop-color="#E879F9"/>
+              <stop offset="100%" stop-color="#A855F7"/>
+            </radialGradient>
+          </defs>
+          <path d="M24 41 C22.5 41 6 30 6 17.5 C6 10.6 11.4 6 17.4 6 C20.9 6 23 7.8 24 10.2 C25 7.8 27.1 6 30.6 6 C36.6 6 42 10.6 42 17.5 C42 30 25.5 41 24 41 Z" fill="url(#pgHeartShell)" stroke="#FFFFFF" stroke-width="1.6"/>
+          <ellipse cx="15.5" cy="14.2" rx="5.2" ry="2.6" transform="rotate(-32 15.5 14.2)" fill="#FFFFFF" opacity="0.82"/>
+          <ellipse cx="32.5" cy="15.2" rx="3.4" ry="1.8" transform="rotate(26 32.5 15.2)" fill="#FFFFFF" opacity="0.52"/>
+        </svg>`,
+        // 1: 3D Lavender Star Jewel
+        `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="pgStarG" x1="8" y1="6" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FDF4FF"/>
+              <stop offset="38%" stop-color="#DDD6FE"/>
+              <stop offset="75%" stop-color="#A78BFA"/>
+              <stop offset="100%" stop-color="#C084FC"/>
+            </linearGradient>
+          </defs>
+          <path d="M24 5.5 L29.2 16.4 L41.2 18 L32.4 26.4 L34.6 38.4 L24 32.6 L13.4 38.4 L15.6 26.4 L6.8 18 L18.8 16.4 Z" fill="url(#pgStarG)" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M24 9 L27.6 17.5 L24 23.5 L19 17.5 Z" fill="#FFFFFF" opacity="0.65"/>
+        </svg>`,
+        // 2: 3D Neon Crystal Bouquet
+        `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="pgBouqCone" x1="16" y1="22" x2="32" y2="43" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#E0E7FF"/>
+              <stop offset="55%" stop-color="#C4B5FD"/>
+              <stop offset="100%" stop-color="#818CF8"/>
+            </linearGradient>
+            <radialGradient id="pgBouqBloom" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="48%" stop-color="#F9A8D4"/>
+              <stop offset="100%" stop-color="#D946EF"/>
+            </radialGradient>
+          </defs>
+          <path d="M15 24 L33 24 L24 42 Z" fill="url(#pgBouqCone)" stroke="#FFFFFF" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle cx="17.5" cy="18.5" r="6.5" fill="url(#pgBouqBloom)" stroke="#FFFFFF" stroke-width="1.2"/>
+          <circle cx="30.5" cy="18.5" r="6.5" fill="url(#pgBouqBloom)" stroke="#FFFFFF" stroke-width="1.2"/>
+          <circle cx="24" cy="14" r="7.5" fill="url(#pgBouqBloom)" stroke="#FFFFFF" stroke-width="1.3"/>
+          <ellipse cx="21.5" cy="11.5" rx="2.8" ry="1.4" transform="rotate(-24 21.5 11.5)" fill="#FFFFFF" opacity="0.8"/>
+        </svg>`,
+        // 3: 3D Rose Blossom Crystal
+        `<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="pgRoseOuter" cx="36%" cy="28%" r="72%">
+              <stop offset="0%" stop-color="#FCE7F3"/>
+              <stop offset="48%" stop-color="#F472B6"/>
+              <stop offset="100%" stop-color="#C026D3"/>
+            </radialGradient>
+            <radialGradient id="pgRoseInner" cx="38%" cy="32%" r="65%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="52%" stop-color="#F9A8D4"/>
+              <stop offset="100%" stop-color="#EC4899"/>
+            </radialGradient>
+          </defs>
+          <circle cx="24" cy="24" r="16.5" fill="url(#pgRoseOuter)" stroke="#FFFFFF" stroke-width="1.5"/>
+          <path d="M14 23 C14 15.5 20 11 26.5 12.5 C32.5 14 35.5 20 33.5 26 C31.5 32 25 35 19.5 32.5 C15 30.5 14 26.5 14 23 Z" fill="url(#pgRoseInner)" opacity="0.86"/>
+          <path d="M19.5 22.5 C19.5 18.8 22.8 16.5 26.2 17.5 C29.2 18.5 30.4 21.8 29 24.8 C27.8 27.6 24.2 28.6 21.6 27.2" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" opacity="0.9"/>
+          <ellipse cx="18" cy="14.5" rx="4.2" ry="2" transform="rotate(-30 18 14.5)" fill="#FFFFFF" opacity="0.72"/>
+        </svg>`,
+      ];
+
       smartStrip.innerHTML = `
         <div class="pearl-mini-store-head">
-          <strong>Tienda de Regalos ($1 - $5)</strong>
-          <span>1 toque</span>
+          <strong>Tienda de Regalos <span class="pearl-store-range">($1 - $5)</span></strong>
         </div>
         <div class="pearl-mini-store-grid">
           ${picks
-            .map((g) => {
+            .map((g, idx) => {
               const pr = Number(g.price_usd || 0);
               return `
                 <button type="button" class="pearl-mini-gift-tile" data-express-gift="${escapeHtml(g.slug)}">
-                  <span class="pearl-mini-gift-icon" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+                  <span class="pearl-mini-gift-icon" aria-hidden="true">${crystalSvgs[idx % crystalSvgs.length]}</span>
                   <strong class="pearl-mini-gift-name">${escapeHtml(g.name)}</strong>
                   <span class="pearl-mini-gift-price">$${formatUsd(pr)}</span>
                   <span class="pearl-mini-gift-cta">Enviar</span>
@@ -3086,11 +3154,28 @@
       }
     });
 
+    // Navbar Search Toggle Button (keeps Hero directly under Pearl Navbar on load!)
+    $('#btn-toggle-pearl-search')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      if (state.activeView !== 'heart') {
+        setActiveView('heart');
+      }
+      const drawer = $('#pearl-search-drawer');
+      if (!drawer) return;
+      const willShow = drawer.hidden;
+      drawer.hidden = !willShow;
+      if (willShow) {
+        setTimeout(() => $('#home-search-input')?.focus(), 40);
+      }
+    });
+
     // Home Frosted Search Bar
     $('#home-search-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const q = $('#home-search-input').value.trim().replace(/^@+/, '');
       if (!q) return;
+      const drawer = $('#pearl-search-drawer');
+      if (drawer) drawer.hidden = true;
       try {
         await loadProfileByAlias(q, true);
         $('#home-search-input').value = '';
@@ -9219,12 +9304,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v39-pearl-editorial').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v40-pearl-exact').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=39')
+        .register('/sw.js?v=40')
         .then((reg) => {
           reg.update().catch(() => {});
         })

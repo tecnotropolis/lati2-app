@@ -1,11 +1,12 @@
-/* Lati2 — Service Worker (v39 Perla Editorial Propuesta 1 Redesign) */
-const CACHE_NAME = 'lati2-v39-pearl-editorial';
+/* Lati2 — Service Worker (v40 Literal Propuesta 1 Perla Editorial) */
+const CACHE_NAME = 'lati2-v40-pearl-exact';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
   '/assets/brand/mascot-icon.jpg',
   '/assets/brand/mascot-logo.jpg',
   '/assets/brand/pearl-silk-bg.jpg',
+  '/assets/brand/pearl-silk-bg-mobile.jpg',
 ];
 
 self.addEventListener('install', (event) => {

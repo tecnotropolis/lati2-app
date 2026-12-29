@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=39">
+  <link rel="stylesheet" href="/styles.css?v=40">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -54,15 +54,25 @@
     </div>
   </div>
 
-  <!-- Iridescent Pearl Silk Wallpaper Layer (Propuesta 1 · Perla Editorial) -->
+  <!-- Iridescent Pearl Silk Wallpaper Layer (Exact Propuesta 1 Perla) -->
   <div class="aurora-backdrop" aria-hidden="true"></div>
 
-  <!-- Floating Pearl Pill Header (Propuesta 1 · Perla Editorial) -->
+  <!-- Floating Pearl Pill Header (Exact Propuesta 1 Perla) -->
   <header class="glass-top-header header-v34-minimal pearl-top-nav">
     <div class="glass-header-inner">
       <a href="/" class="greeting-brand" id="nav-brand" title="Toca para volver al inicio">
-        <span class="min-brand-icon-wrap" aria-hidden="true">
-          <img src="/assets/brand/app-icon.jpg" alt="" class="min-brand-icon" width="24" height="24">
+        <span class="pearl-brand-crystal" aria-hidden="true">
+          <svg viewBox="0 0 32 30" width="24" height="22" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="navCrystalG" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#F9A8D4"/>
+                <stop offset="50%" stop-color="#E879F9"/>
+                <stop offset="100%" stop-color="#A855F7"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 27.5 C15 27.5 2.5 19 2.5 10 C2.5 5 6.4 1.5 10.8 1.5 C13.5 1.5 15.2 3 16 4.8 C16.8 3 18.5 1.5 21.2 1.5 C25.6 1.5 29.5 5 29.5 10 C29.5 19 17 27.5 16 27.5 Z" fill="url(#navCrystalG)"/>
+            <ellipse cx="10.2" cy="8.2" rx="3.4" ry="1.8" transform="rotate(-32 10.2 8.2)" fill="#FFFFFF" opacity="0.72"/>
+          </svg>
         </span>
         <strong id="header-greeting-name">Lati2</strong>
       </a>
@@ -81,17 +91,21 @@
           <strong class="min-credits-num" id="header-credits-count">0</strong>
         </button>
 
+        <button type="button" class="min-icon-btn" id="btn-toggle-pearl-search" title="Buscar @alias o ciudad" aria-label="Buscar personas">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>
+        </button>
+
         <button type="button" class="min-icon-btn notif-bell-btn" id="btn-open-dm" title="Mensajes privados (DM)" aria-label="Mensajes privados">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"/></svg>
           <span class="notif-badge" id="header-dm-badge" hidden>0</span>
         </button>
 
         <button type="button" class="min-icon-btn notif-bell-btn" id="btn-open-outbox" title="Notificaciones" aria-label="Notificaciones">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           <span class="notif-badge" id="header-notif-badge" hidden>0</span>
         </button>
 
-        <button type="button" class="btn-rose-pill min-auth-btn pearl-obsidian-btn" id="btn-header-auth">Unirme</button>
+        <button type="button" class="btn-rose-pill min-auth-btn pearl-obsidian-btn" id="btn-header-auth">Unirme ↗</button>
       </div>
     </div>
   </header>
@@ -433,10 +447,10 @@
       </div>
     </section>
 
-    <!-- VIEW 1: PERLA EDITORIAL PROFILE HERO + 3-COLUMN BENTO GRID (Propuesta 1) -->
+    <!-- VIEW 1: PERLA EDITORIAL PROFILE HERO + 3-COLUMN BENTO GRID (Literal Propuesta 1) -->
     <section id="view-heart" class="view-section pearl-heart-view" aria-labelledby="heart-page-title" hidden>
-      <!-- Sleek Pearl Search Bar + Return to My Profile Pill -->
-      <div class="glass-search-row pearl-search-row">
+      <!-- Collapsible Pearl Search Drawer (Toggled via Navbar Search Icon so Hero opens cleanly under Navbar) -->
+      <div class="glass-search-row pearl-search-row" id="pearl-search-drawer" hidden>
         <form class="glass-search-pill" id="home-search-form" role="search">
           <span class="svg-ico search-ico" data-ico="heart"></span>
           <label for="home-search-input" class="visually-hidden">Buscar @alias o ciudad</label>
@@ -451,12 +465,23 @@
         ← Volver a mi perfil
       </button>
 
-      <!-- HERO EDITORIAL CARD (Propuesta 1 · Porcelain Frosted Glass + Portrait + Floating Crystal Heart) -->
+      <!-- HERO EDITORIAL CARD (Literal Propuesta 1 · Porcelain Frosted Glass + Curved Portrait Arch + Rose-Quartz Crystal Heart) -->
       <article class="social-profile-card pearl-hero-card">
         <div class="pearl-hero-grid">
-          <!-- LEFT COLUMN: Editorial Identity, Gradient Progress Subtitle, Obsidian CTA & Clean Hairline Metrics -->
+          <!-- LEFT COLUMN: Editorial Identity, Soft Pastel Gradient Subtitle, Iconic 2-Pill CTA Row & Hairline Metrics -->
           <div class="pearl-hero-left">
-            <span class="pearl-hero-kicker" id="pearl-hero-kicker">TOP LATIDO EN VIVO</span>
+            <div class="pearl-kicker-row">
+              <span class="pearl-hero-kicker" id="pearl-hero-kicker">TOP LATIDO DE LA SEMANA</span>
+              <div class="pearl-social-mini-actions">
+                <button type="button" class="sp-btn-primary pearl-mini-follow-btn" id="btn-follow-owner">Seguir</button>
+                <button type="button" class="sp-btn-icon sp-btn-dm pearl-mini-circle-btn" id="btn-dm-profile" title="Enviar mensaje privado (DM)" aria-label="Enviar mensaje privado" hidden>
+                  <span class="svg-ico" data-ico="send"></span>
+                </button>
+                <button type="button" class="sp-btn-icon sp-btn-block pearl-mini-circle-btn" id="btn-block-profile" title="Bloquear usuario" aria-label="Bloquear usuario" hidden>
+                  <span class="svg-ico" data-ico="ban"></span>
+                </button>
+              </div>
+            </div>
 
             <div class="sp-identity pearl-identity">
               <div class="sp-name-line">
@@ -481,7 +506,7 @@
               <div class="sp-bio-links" id="owner-bio-links" hidden></div>
             </div>
 
-            <!-- Primary Editorial Pill CTAs (Obsidian Dark Primary + Frosted Pearl Secondary) -->
+            <!-- Iconic 2-Button Editorial Row (Obsidian Dark Primary + Pure Frosted White Secondary) -->
             <div class="sp-actions-row pearl-actions-row">
               <button type="button" class="sp-btn-secondary pearl-btn-obsidian" id="btn-send-gift-hero">
                 <span id="btn-send-gift-label">Enviar Regalo</span>
@@ -490,16 +515,9 @@
               <button type="button" class="sp-btn-icon pearl-btn-frosted-text" id="btn-generate-story" title="Compartir tarjeta QR" aria-label="Compartir tarjeta QR">
                 <span>Tarjeta QR</span>
               </button>
-              <button type="button" class="sp-btn-primary pearl-btn-frosted" id="btn-follow-owner">Seguir</button>
-              <button type="button" class="sp-btn-icon sp-btn-dm pearl-btn-circle" id="btn-dm-profile" title="Enviar mensaje privado (DM)" aria-label="Enviar mensaje privado" hidden>
-                <span class="svg-ico" data-ico="send"></span>
-              </button>
-              <button type="button" class="sp-btn-icon sp-btn-block pearl-btn-circle" id="btn-block-profile" title="Bloquear usuario" aria-label="Bloquear usuario" hidden>
-                <span class="svg-ico" data-ico="ban"></span>
-              </button>
             </div>
 
-            <!-- Editorial 3-Column Metrics Row with Crisp Hairline Dividers -->
+            <!-- Editorial 3-Column Metrics Row with Crisp Vertical Hairline Dividers -->
             <div class="sp-stats-row pearl-stats-row" aria-label="Estadísticas del perfil">
               <button type="button" class="sp-stat sp-stat-btn" id="btn-open-followers" aria-label="Ver todos los seguidores">
                 <strong id="owner-stat-followers">615</strong>
@@ -507,7 +525,7 @@
               </button>
               <div class="sp-stat">
                 <strong id="owner-stat-gifts">198</strong>
-                <span>Regalos</span>
+                <span>Latidos</span>
               </div>
               <div class="sp-stat">
                 <strong id="owner-stat-rank">99%</strong>
@@ -515,7 +533,7 @@
               </div>
             </div>
 
-            <!-- Slim Luminous Heart Progress Track -->
+            <!-- Whisper-Thin Translucent Lilac Hairline Progress Track -->
             <div class="pearl-meter-box">
               <div class="sp-meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="200" aria-valuenow="198" id="heart-progressbar">
                 <div class="sp-meter-fill" id="heart-meter-fill" style="width: 99%"></div>
@@ -527,7 +545,7 @@
             </div>
           </div>
 
-          <!-- RIGHT COLUMN: Sculpted Frosted Portrait Frame + Floating 3D Liquid Heart + 99% Sparkline & Top Pill -->
+          <!-- RIGHT COLUMN: Sculpted Translucent Portrait Arch + Rose-Quartz 3D Crystal Heart + 99% Sparkline & Top Pill -->
           <div class="pearl-hero-right">
             <div class="pearl-portrait-stage">
               <div class="pearl-portrait-aura" aria-hidden="true"></div>
@@ -540,42 +558,52 @@
                 <input type="file" id="input-avatar-file" accept="image/*" hidden>
               </div>
 
-              <!-- Floating Interactive 3D Liquid Crystal Heart (Click opens Gyroscope Heart Zoom!) -->
+              <!-- Floating Interactive 3D Iridescent Rose-Quartz Crystal Heart (Click opens Gyroscope Heart Zoom!) -->
               <div class="sp-heart-visual pearl-floating-heart" id="heart-interactive" role="button" tabindex="0" aria-label="Tocar para ver el corazón en grande e inclinar el líquido">
                 <svg class="sp-heart-svg" viewBox="0 0 320 300" xmlns="http://www.w3.org/2000/svg">
                   <defs>
                     <clipPath id="heartClipPath">
                       <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z"/>
                     </clipPath>
-                    <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="var(--heart-liq-1, #FF6B9D)"/>
-                      <stop offset="55%" stop-color="var(--heart-liq-2, #F43F5E)"/>
-                      <stop offset="100%" stop-color="var(--heart-liq-3, #BE123C)"/>
+                    <radialGradient id="crystalShell" cx="32%" cy="24%" r="78%">
+                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+                      <stop offset="38%" stop-color="#FBCFE8" stop-opacity="0.72"/>
+                      <stop offset="76%" stop-color="#DDD6FE" stop-opacity="0.62"/>
+                      <stop offset="100%" stop-color="#C4B5FD" stop-opacity="0.78"/>
+                    </radialGradient>
+                    <linearGradient id="rubyLiquidBack" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#F9A8D4" stop-opacity="0.72"/>
+                      <stop offset="52%" stop-color="#E879F9" stop-opacity="0.66"/>
+                      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.78"/>
                     </linearGradient>
                     <linearGradient id="rubyLiquidFront" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="var(--heart-liq-a, #FF477E)"/>
-                      <stop offset="50%" stop-color="var(--heart-liq-b, #E11D48)"/>
-                      <stop offset="100%" stop-color="var(--heart-liq-c, #9F1239)"/>
+                      <stop offset="0%" stop-color="#FBCFE8" stop-opacity="0.82"/>
+                      <stop offset="48%" stop-color="#F472B6" stop-opacity="0.74"/>
+                      <stop offset="100%" stop-color="#C084FC" stop-opacity="0.82"/>
                     </linearGradient>
-                    <linearGradient id="frostedVessel" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#FCE7F3" stop-opacity="0.82"/>
-                      <stop offset="100%" stop-color="#EDE9FE" stop-opacity="0.56"/>
+                    <linearGradient id="crystalRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+                      <stop offset="50%" stop-color="#F5D0FE" stop-opacity="0.88"/>
+                      <stop offset="100%" stop-color="#E0E7FF" stop-opacity="0.95"/>
                     </linearGradient>
                     <linearGradient id="glassGloss" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88"/>
-                      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+                      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+                      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.32"/>
                       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
                     </linearGradient>
                   </defs>
-                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#frostedVessel)"/>
+                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="url(#crystalShell)"/>
                   <g clip-path="url(#heartClipPath)">
                     <g id="heart-liquid-group" style="transform: translateY(275px);">
-                      <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)" opacity="0.78"/>
+                      <path class="liquid-wave wave-back" d="M-160 8 Q -120 -8 -80 8 T 0 8 T 80 8 T 160 8 T 240 8 T 320 8 T 400 8 T 480 8 L 480 320 L -160 320 Z" fill="url(#rubyLiquidBack)"/>
                       <path class="liquid-wave wave-front" d="M-160 12 Q -120 28 -80 12 T 0 12 T 80 12 T 160 12 T 240 12 T 320 12 T 400 12 T 480 12 L 480 320 L -160 320 Z" fill="url(#rubyLiquidFront)"/>
                     </g>
-                    <path d="M55 92 C55 58 80 34 112 34 C126 34 137 40 144 49 C122 50 96 68 85 98 C78 118 76 138 78 154 C61 135 55 113 55 92 Z" fill="url(#glassGloss)"/>
+                    <!-- Sculpted 3D Crystal Specular Highlights -->
+                    <path d="M52 92 C52 54 80 30 114 30 C128 30 140 36 147 46 C123 48 96 67 84 99 C76 121 75 142 79 160 C60 138 52 115 52 92 Z" fill="url(#glassGloss)"/>
+                    <ellipse cx="222" cy="70" rx="28" ry="13" transform="rotate(24 222 70)" fill="#FFFFFF" opacity="0.58"/>
+                    <ellipse cx="160" cy="236" rx="34" ry="10" fill="#FFFFFF" opacity="0.34"/>
                   </g>
-                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="6"/>
+                  <path d="M160 274 C153 274 146 271 141 266 C66 198 24 152 24 96 C24 49 60 16 104 16 C131 16 151 29 160 49 C169 29 189 16 216 16 C260 16 296 49 296 96 C296 152 254 198 179 266 C174 271 167 274 160 274 Z" fill="none" stroke="url(#crystalRim)" stroke-width="7"/>
                 </svg>
                 <div class="heart-burst-layer" id="heart-burst-layer" aria-hidden="true"></div>
               </div>
@@ -583,11 +611,12 @@
               <!-- Floating Frosted 99% Sparkline Card (Bottom-Left of Portrait) -->
               <div class="pearl-float-pct" aria-hidden="true">
                 <strong id="pearl-float-pct-val">99%</strong>
-                <svg viewBox="0 0 72 24" width="62" height="20" fill="none">
+                <svg viewBox="0 0 72 24" width="64" height="21" fill="none">
                   <defs>
                     <linearGradient id="pearlSparkGrad" x1="0" y1="0" x2="72" y2="0" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stop-color="var(--rose, #8B5CF6)"/>
-                      <stop offset="100%" stop-color="var(--heart-liq-2, #F43F5E)"/>
+                      <stop offset="0%" stop-color="#8B7CF6"/>
+                      <stop offset="55%" stop-color="#B983F5"/>
+                      <stop offset="100%" stop-color="#E56EB5"/>
                     </linearGradient>
                   </defs>
                   <path d="M4 20 C 16 18, 22 10, 32 13 C 42 16, 50 9, 64 4" stroke="url(#pearlSparkGrad)" stroke-width="2.6" stroke-linecap="round" fill="none"/>
@@ -2655,7 +2684,7 @@
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=39" defer></script>
+  <script src="/app.js?v=40" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

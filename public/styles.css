@@ -11059,5 +11059,484 @@ html[data-theme="esmeralda"] .aurora-backdrop {
   }
 }
 
+/* ============================================================================
+   V36.1 — LITERAL PIXEL-FAITHFUL «PROPUESTA 1 — PERLA EDITORIAL» REFINEMENTS
+   Matches lati2_propuesta_1_perla_1798567818821.jpg on BOTH Desktop & Mobile
+   ============================================================================ */
+
+:root {
+  --pearl-card: rgba(255, 255, 255, 0.78);
+  --pearl-card-strong: rgba(255, 255, 255, 0.90);
+  --pearl-border: rgba(255, 255, 255, 0.96);
+  --pearl-shadow: 0 22px 54px rgba(114, 98, 166, 0.11), 0 4px 16px rgba(114, 98, 166, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  --pearl-kicker-bg: rgba(139, 124, 246, 0.12);
+  --pearl-kicker-ink: #7B6CE2;
+  --pearl-sub-grad: linear-gradient(90deg, #CF70B6 0%, #9E7CE8 55%, #847FE8 100%);
+  --pearl-aura: radial-gradient(circle at 52% 48%, rgba(244, 174, 224, 0.30) 0%, rgba(182, 166, 252, 0.24) 44%, transparent 72%);
+}
+
+/* 1. Richer Iridescent Pearl Silk Ribbons (Desktop + Dedicated Vertical Mobile Wallpaper) */
+.aurora-backdrop {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.42) 0%, transparent 40%),
+    radial-gradient(circle at 86% 14%, rgba(237, 233, 254, 0.25) 0%, transparent 42%),
+    url('/assets/brand/pearl-silk-bg.jpg') center / cover no-repeat fixed !important;
+}
+@media (max-width: 720px) {
+  .aurora-backdrop {
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.35) 0%, transparent 38%),
+      url('/assets/brand/pearl-silk-bg-mobile.jpg') center top / cover no-repeat fixed !important;
+  }
+}
+
+/* 2. Exact Propuesta 1 Navbar: Crystal Heart Brand + Transparent Nav Row (White Pill ONLY on Active) */
+.pearl-brand-crystal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  filter: drop-shadow(0 4px 8px rgba(212, 114, 184, 0.32));
+}
+.pearl-center-nav {
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 6px !important;
+}
+.pearl-nav-pill {
+  color: #5E5B74;
+  font-weight: 500;
+  padding: 7px 15px;
+}
+.pearl-nav-pill.is-active {
+  background: #FFFFFF !important;
+  color: #161423 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 3px 12px rgba(108, 92, 148, 0.13), 0 1px 2px rgba(20, 19, 29, 0.05) !important;
+}
+.glass-top-header.pearl-top-nav .glass-header-inner {
+  background: rgba(255, 255, 255, 0.84) !important;
+  box-shadow: 0 10px 30px rgba(114, 98, 166, 0.09), inset 0 1px 0 #FFFFFF !important;
+}
+
+/* Collapsible Search Drawer (hidden by default so Hero sits cleanly under Navbar!) */
+.pearl-search-row[hidden] {
+  display: none !important;
+}
+.pearl-search-row {
+  margin: 0 auto 14px !important;
+  animation: pearlFadeSlide 0.22s ease;
+}
+@keyframes pearlFadeSlide {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 3. Exact Propuesta 1 Hero Card */
+.social-profile-card.pearl-hero-card {
+  padding: clamp(22px, 3.4vw, 38px) clamp(20px, 3.6vw, 42px) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.84) 0%, rgba(252, 249, 255, 0.78) 62%, rgba(246, 241, 255, 0.78) 100%) !important;
+}
+.pearl-hero-grid {
+  grid-template-columns: 1.06fr 0.94fr;
+  gap: clamp(18px, 3.2vw, 38px);
+}
+.pearl-hero-left {
+  gap: 13px;
+}
+
+/* Kicker Row with Quiet Follow / DM / Block Mini Chips */
+.pearl-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pearl-social-mini-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pearl-mini-follow-btn {
+  padding: 5px 13px !important;
+  min-height: 28px !important;
+  height: auto !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #574B90 !important;
+  border: 1px solid rgba(123, 108, 226, 0.22) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(108, 92, 148, 0.07) !important;
+  cursor: pointer;
+  flex: 0 0 auto !important;
+}
+.pearl-mini-follow-btn.is-following {
+  background: var(--pearl-kicker-bg) !important;
+  color: var(--pearl-kicker-ink) !important;
+  border-color: transparent !important;
+}
+.pearl-mini-circle-btn {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  border: 1px solid rgba(123, 108, 226, 0.18) !important;
+  color: #5E5B74 !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(108, 92, 148, 0.07) !important;
+}
+.pearl-mini-circle-btn .svg-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pearl-display-name {
+  font-size: clamp(30px, 4.2vw, 46px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.036em !important;
+  color: #161423 !important;
+}
+.pearl-gradient-subtitle {
+  margin-top: 6px;
+  font-size: clamp(15.5px, 2vw, 19.5px);
+  font-weight: 700;
+  letter-spacing: -0.014em;
+}
+.pearl-handle-line {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #84819B;
+}
+.pearl-bio {
+  margin-top: 9px !important;
+  font-size: 14px !important;
+  line-height: 1.56 !important;
+  color: #55526B !important;
+  max-width: 44ch;
+}
+
+/* Iconic 2-Button Editorial Row (Literal Propuesta 1: Obsidian Pill + Pure Frosted White Pill) */
+.pearl-actions-row {
+  display: flex !important;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px !important;
+  margin: 8px 0 4px !important;
+}
+.pearl-btn-obsidian {
+  background: #15141F !important;
+  color: #FFFFFF !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 11px 22px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  gap: 7px !important;
+  box-shadow: 0 10px 24px rgba(21, 20, 31, 0.22) !important;
+}
+.pearl-cta-arrow {
+  background: transparent !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  opacity: 0.92;
+  margin-left: 1px;
+}
+.pearl-btn-frosted-text {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #161423 !important;
+  border: 1px solid rgba(22, 20, 35, 0.08) !important;
+  border-radius: 999px !important;
+  padding: 11px 20px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 18px rgba(114, 98, 166, 0.08) !important;
+}
+
+/* Editorial Hairline Metrics + Whisper-Thin Lilac Progress Track */
+.pearl-stats-row {
+  padding-top: 12px !important;
+  max-width: 350px;
+}
+.pearl-stats-row .sp-stat strong {
+  font-size: 21px !important;
+  color: #161423 !important;
+}
+.pearl-stats-row .sp-stat span {
+  font-size: 11.5px !important;
+  color: #7D7A94 !important;
+}
+.pearl-meter-box {
+  max-width: 340px;
+  gap: 4px;
+  margin-top: 2px;
+}
+.pearl-meter-box .sp-meter-track {
+  height: 3px !important;
+  background: rgba(139, 124, 246, 0.12) !important;
+  border-radius: 999px;
+}
+.pearl-meter-box .sp-meter-fill {
+  background: linear-gradient(90deg, #E28AC8 0%, #9F88EE 100%) !important;
+  border-radius: 999px;
+}
+.pearl-meter-box .sp-heart-foot {
+  font-size: 11px !important;
+  color: #8A87A1 !important;
+}
+.pearl-meter-box .sp-heart-hint {
+  opacity: 0.78;
+}
+
+/* Sculpted Translucent Portrait Arch with Soft Lavender-White Bottom Fade (Literal Propuesta 1) */
+.pearl-portrait-stage {
+  width: min(100%, 356px);
+  aspect-ratio: 1 / 0.96;
+  padding: 12px 18px 16px;
+}
+.pearl-portrait-frame {
+  width: 84% !important;
+  height: 92% !important;
+  border-radius: 36px 52px 34px 28px !important;
+  padding: 0 !important;
+  background: rgba(255, 255, 255, 0.25) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 24px 54px rgba(145, 126, 206, 0.17), 0 0 0 1px rgba(196, 181, 253, 0.28) !important;
+  overflow: hidden !important;
+}
+.pearl-portrait-frame::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 30%;
+  background: linear-gradient(to top, rgba(252, 249, 255, 0.94) 0%, rgba(247, 242, 255, 0.52) 48%, transparent 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+.pearl-portrait-img {
+  border-radius: 34px 50px 32px 26px !important;
+  object-position: center 20% !important;
+}
+.pearl-portrait-frame .sp-avatar-cam {
+  z-index: 4;
+}
+
+/* Floating Iridescent 3D Rose-Quartz Crystal Heart */
+.pearl-floating-heart {
+  top: 26px;
+  left: -2px;
+  width: 96px !important;
+  height: 90px !important;
+  filter: drop-shadow(0 14px 24px rgba(214, 130, 198, 0.34)) drop-shadow(0 3px 8px rgba(255, 255, 255, 0.72));
+}
+
+/* Floating Frosted 99% Sparkline Card + Top Rank Pill */
+.pearl-float-pct {
+  left: 0;
+  bottom: 24px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 14px 32px rgba(114, 98, 166, 0.14), inset 0 1px 0 #FFFFFF;
+}
+.pearl-float-pct strong {
+  font-size: 20px;
+  color: #161423;
+}
+.pearl-float-rank {
+  right: 2px;
+  bottom: 24px;
+  padding: 9px 16px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.90);
+  color: #8A7CE5;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 14px 32px rgba(114, 98, 166, 0.14), inset 0 1px 0 #FFFFFF;
+}
+
+/* 4. Equal-Height 3-Column Bento Row + Asymmetric Editorial Photo Collage */
+.pearl-bento-row {
+  grid-template-columns: 1.52fr 1fr 0.98fr;
+  gap: 16px;
+  align-items: stretch !important;
+}
+.pearl-bento-card {
+  display: flex;
+  flex-direction: column;
+  padding: 18px !important;
+  border-radius: 26px !important;
+}
+
+/* Asymmetric Editorial Gallery Collage (First Tile Tall Portrait on Left, Others Stacked Cleanly) */
+.pearl-bento-gallery .sp-photo-grid {
+  flex: 1;
+  grid-template-columns: 1.05fr 1fr 1fr !important;
+  grid-auto-rows: minmax(108px, 1fr);
+  gap: 8px !important;
+}
+.pearl-bento-gallery .sp-photo-tile {
+  border-radius: 16px !important;
+  overflow: hidden;
+  aspect-ratio: auto !important;
+  min-height: 108px;
+}
+.pearl-bento-gallery .sp-photo-grid:has(.sp-photo-tile:nth-child(2)) .sp-photo-tile:first-child {
+  grid-row: span 2;
+  min-height: 224px;
+}
+.pearl-bento-gallery .sp-photo-tile img,
+.pearl-bento-gallery .sp-photo-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Bento 2: Soft Lavender-Porcelain 2x2 Crystal Gift Store Tiles */
+.pearl-bento-store .sp-smart-strip {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.pearl-mini-store-head {
+  margin-bottom: 12px;
+}
+.pearl-mini-store-head strong {
+  font-size: 14px;
+  color: #161423;
+}
+.pearl-mini-store-head strong .pearl-store-range {
+  font-weight: 500;
+  color: #7D7A94;
+}
+.pearl-mini-store-grid {
+  flex: 1;
+  gap: 10px;
+}
+.pearl-mini-gift-tile {
+  background: rgba(246, 244, 253, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.98) !important;
+  border-radius: 18px !important;
+  padding: 12px 10px 10px !important;
+  box-shadow: 0 6px 18px rgba(114, 98, 166, 0.06), inset 0 1px 0 #FFFFFF !important;
+  justify-content: space-between;
+}
+.pearl-mini-gift-icon {
+  width: 46px !important;
+  height: 46px !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 6px 12px rgba(196, 132, 232, 0.28));
+}
+.pearl-mini-gift-icon svg {
+  width: 42px;
+  height: 42px;
+  display: block;
+}
+.pearl-mini-gift-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #161423;
+}
+.pearl-mini-gift-price {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7D7A94;
+}
+.pearl-mini-gift-cta {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(22, 20, 35, 0.07) !important;
+  color: #161423 !important;
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 3px 10px rgba(114, 98, 166, 0.08) !important;
+}
+
+/* Bento 3: Últimos Regalos Clean Hairline List */
+.pearl-bento-gifts .card-head-row {
+  margin-bottom: 10px;
+}
+.pearl-bento-gifts .private-lock-box {
+  background: rgba(246, 244, 253, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 16px;
+  padding: 14px;
+  color: #55526B;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* 5. Refined Mobile Perla Layout (Matches Propuesta 1 Serenity Without Clutter) */
+@media (max-width: 720px) {
+  .social-profile-card.pearl-hero-card {
+    padding: 18px 16px 20px !important;
+    border-radius: 26px !important;
+  }
+  .pearl-portrait-stage {
+    width: min(100%, 268px);
+    aspect-ratio: 1 / 0.96;
+    padding: 8px 12px 10px;
+  }
+  .pearl-floating-heart {
+    width: 78px !important;
+    height: 74px !important;
+    top: 14px;
+    left: -4px;
+  }
+  .pearl-float-pct {
+    padding: 7px 10px;
+    bottom: 12px;
+    left: -2px;
+    border-radius: 14px;
+  }
+  .pearl-float-pct strong {
+    font-size: 16px;
+  }
+  .pearl-float-rank {
+    padding: 7px 13px;
+    font-size: 13.5px;
+    bottom: 14px;
+    right: -2px;
+    border-radius: 13px;
+  }
+  .pearl-display-name {
+    font-size: 29px !important;
+  }
+  .pearl-actions-row {
+    gap: 8px !important;
+  }
+  .pearl-btn-obsidian {
+    padding: 10px 18px !important;
+    font-size: 13px !important;
+  }
+  .pearl-btn-frosted-text {
+    padding: 10px 16px !important;
+    font-size: 13px !important;
+  }
+  .pearl-bento-gallery .sp-photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-auto-rows: minmax(120px, auto);
+  }
+  .pearl-bento-gallery .sp-photo-grid:has(.sp-photo-tile:nth-child(2)) .sp-photo-tile:first-child {
+    grid-row: span 1;
+    min-height: 120px;
+    aspect-ratio: 4 / 5 !important;
+  }
+  .pearl-bento-gallery .sp-photo-tile {
+    aspect-ratio: 4 / 5 !important;
+  }
+}
+
+
 
 
