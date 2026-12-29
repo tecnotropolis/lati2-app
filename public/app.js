@@ -906,6 +906,8 @@
 
   function renderAuthChrome() {
     const authBtn = $('#btn-header-auth');
+    const avatarBtn = $('#btn-header-avatar');
+    const avatarImg = $('#header-avatar-img');
     const creditsPill = $('#btn-header-credits');
     const ribbon = $('#status-ribbon');
     const greetingName = $('#header-greeting-name');
@@ -913,13 +915,19 @@
 
     if (!state.me) {
       authBtn.hidden = false;
-      authBtn.textContent = 'Unirme';
+      authBtn.textContent = 'Unirme ↗';
+      if (avatarBtn) avatarBtn.hidden = true;
       if (greetingName) greetingName.textContent = state.brand?.name || 'Lati2';
       if (greetingSub) greetingSub.innerHTML = '<em>Top Latidos</em> · Sin fronteras';
       creditsPill.hidden = true;
       ribbon.hidden = true;
     } else {
       authBtn.hidden = true;
+      if (avatarBtn) avatarBtn.hidden = false;
+      if (avatarImg) {
+        avatarImg.src = state.me.avatarUrl || '/assets/brand/app-icon.jpg';
+        avatarImg.alt = `@${state.me.alias}`;
+      }
       if (greetingName) greetingName.textContent = `@${state.me.alias}`;
       if (greetingSub) greetingSub.textContent = `@${state.me.alias}`;
       creditsPill.hidden = false;
@@ -3196,6 +3204,7 @@
     $('#btn-sync-bcv').addEventListener('click', () => { window.Lati2Sound?.tap(); syncBcvRateLive(); });
     $('#btn-admin-sync-bcv').addEventListener('click', async () => { await syncBcvRateLive(); loadAdminOverview(); });
     $('#btn-header-auth').addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? setActiveView('profile') : openAuthDialog('register'); });
+    $('#btn-header-avatar')?.addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? setActiveView('profile') : openAuthDialog('register'); });
     $('#btn-header-credits').addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('packages'); });
     $('#btn-hero-join')?.addEventListener('click', () => { window.Lati2Sound?.tap(); state.me ? loadProfileByAlias(state.me.alias, true) : openAuthDialog('register'); });
     $('#btn-hero-packages')?.addEventListener('click', () => { window.Lati2Sound?.tap(); setActiveView('store'); setStoreTab('gifts'); });
@@ -9304,12 +9313,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v41-pearl-exact').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v42-pearl-mobile-web').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=41')
+        .register('/sw.js?v=42')
         .then((reg) => {
           reg.update().catch(() => {});
         })
