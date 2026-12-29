@@ -84,16 +84,44 @@
     return (state.gifts || []).find((g) => g.slug === slug) || null;
   }
 
+  const TEXT_GIFT_SLUGS = new Set([
+    'carta-lacrada',
+    'poema-secreto',
+    'galleta-fortuna',
+    'carta-botella',
+    'nota-musical',
+    'serenata-nocturna',
+    'destello-dulce',
+    'estrella-fugaz',
+    'corazon-azucar',
+    'flecha-cupido',
+    'disco-vinilo',
+    'reloj-arena',
+  ]);
+
   function renderGiftMedallion(giftOrSlug, size = 'md') {
     const g = getGiftBySlug(giftOrSlug);
-    const emoji = g?.emoji || '🎁';
+    const slug = g?.slug || (typeof giftOrSlug === 'string' ? giftOrSlug : 'rosa-eterna');
     const accent = g?.accent || '#E11D48';
     const isVip = Number(g?.price_usd || 0) >= 3.75;
-    const dim = size === 'sm' ? 'width:40px;height:40px;font-size:20px;border-radius:12px;' : 'width:44px;height:44px;font-size:22px;border-radius:14px;';
-    const vipStyle = isVip
-      ? 'background:radial-gradient(circle at 30% 25%,rgba(253,230,138,0.45),rgba(245,158,11,0.16) 70%,#1E1B2B);border:1.5px solid rgba(245,198,102,0.7);'
-      : '';
-    return `<span class="bgift-medallion" style="--g-accent:${escapeHtml(accent)};${dim}${vipStyle}" aria-hidden="true">${escapeHtml(emoji)}</span>`;
+    const sizeCls = size === 'sm' ? 'is-sm' : size === 'xs' ? 'is-xs' : 'is-md';
+    const logoSvg = ICONS?.giftLogo ? ICONS.giftLogo(g || slug) : escapeHtml(g?.emoji || '🎁');
+    return `<span class="bgift-medallion is-svg-logo ${sizeCls} ${isVip ? 'is-vip-glow' : ''}" style="--g-accent:${escapeHtml(accent)};" aria-hidden="true">${logoSvg}</span>`;
+  }
+
+  async function requestAiGiftMessage({ gift, tone = 'auto', recipientName = '', previousMessage = '' } = {}) {
+    const res = await api('/api/gifts/ai-message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        giftSlug: gift?.slug || '',
+        giftName: gift?.name || '',
+        tone,
+        recipientName,
+        previousMessage,
+      }),
+    });
+    return res;
   }
 
   function initModernWebProgressiveEnhancements() {
@@ -619,11 +647,11 @@
         </div>
         <div class="pearl-mini-store-grid">
           ${picks
-            .map((g, idx) => {
+            .map((g) => {
               const pr = Number(g.price_usd || 0);
               return `
                 <button type="button" class="pearl-mini-gift-tile" data-express-gift="${escapeHtml(g.slug)}">
-                  <span class="pearl-mini-gift-icon" aria-hidden="true">${crystalSvgs[idx % crystalSvgs.length]}</span>
+                  <span class="pearl-mini-gift-icon is-compact-logo" aria-hidden="true">${ICONS.giftLogo(g)}</span>
                   <strong class="pearl-mini-gift-name">${escapeHtml(g.name)}</strong>
                   <span class="pearl-mini-gift-price">$${formatUsd(pr)}</span>
                   <span class="pearl-mini-gift-cta">Enviar</span>
@@ -1600,23 +1628,161 @@
     } catch { /* ok */ }
   }
 
-  async function useInventoryGift(giftSlug, targetMode) {
+  let postPurchaseCtx = null;
+  let invSendCtx = { giftSlug: '', tone: 'romantico', busy: false };
+
+  function openPostPurchaseDialog({ gift, quantity = 1, isPending = false, orderCode = '' } = {}) {
+    const g = getGiftBySlug(gift) || state.gifts[0];
+    if (!g) return;
+    postPurchaseCtx = { giftSlug: g.slug, quantity, isPending };
+    const titleEl = $('#pp-dialog-title');
+    const subEl = $('#pp-dialog-sub');
+    const cardEl = $('#pp-hero-card');
+    const sendBtn = $('#btn-pp-send-other');
+    const selfBtn = $('#btn-pp-use-self');
+    const keepBtn = $('#btn-pp-keep-inv');
+
+    if (isPending) {
+      if (titleEl) titleEl.textContent = '¡Compra registrada en Inventario!';
+      if (subEl) subEl.textContent = `Orden ${orderCode} en verificación · Al aprobarse podrás enviarlo o usarlo`;
+      if (sendBtn) sendBtn.hidden = true;
+      if (selfBtn) selfBtn.hidden = true;
+      if (keepBtn) keepBtn.textContent = 'Ver mi Inventario';
+    } else {
+      if (titleEl) titleEl.textContent = '¡Obsequio listo en tu Inventario!';
+      if (subEl) subEl.textContent = 'Elige si enviarlo ahora, usarlo en tu corazón o dejarlo guardado';
+      if (sendBtn) sendBtn.hidden = false;
+      if (selfBtn) selfBtn.hidden = false;
+      if (keepBtn) keepBtn.textContent = 'Dejar guardado en mi Inventario (decido después)';
+    }
+
+    if (cardEl) {
+      cardEl.innerHTML = `
+        <div class="pp-hero-logo">${renderGiftMedallion(g, 'md')}</div>
+        <div class="pp-hero-meta">
+          <strong>${quantity > 1 ? `${quantity} × ` : ''}${escapeHtml(g.name)}</strong>
+          <span>$${formatUsd(g.price_usd)} USD · ${escapeHtml(g.category || 'Obsequio')}</span>
+          ${TEXT_GIFT_SLUGS.has(g.slug) ? '<small class="pp-ai-tag">✨ Incluye mensaje único con Lati2 IA</small>' : ''}
+        </div>`;
+    }
+    openDialog('dialog-post-purchase');
+  }
+
+  async function generateInvSendAiMessage(autoSilent = false) {
+    const g = getGiftBySlug(invSendCtx.giftSlug);
+    const input = $('#inv-send-message');
+    const btn = $('#btn-inv-ai-msg');
+    const lbl = $('#btn-inv-ai-label');
+    if (!input || invSendCtx.busy) return;
+    invSendCtx.busy = true;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = 'Creando...';
+    try {
+      const aliasVal = ($('#inv-send-alias')?.value || '').trim().replace(/^@+/, '');
+      const res = await requestAiGiftMessage({
+        gift: g,
+        tone: invSendCtx.tone || 'romantico',
+        recipientName: aliasVal ? `@${aliasVal}` : '',
+        previousMessage: input.value.trim(),
+      });
+      if (res?.message) {
+        input.value = res.message;
+        if (!autoSilent) window.Lati2Sound?.tap();
+      }
+    } catch {
+      if (!autoSilent) showToast('No se pudo generar el mensaje en este momento.');
+    } finally {
+      invSendCtx.busy = false;
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = 'IA Nuevo mensaje';
+    }
+  }
+
+  function openInventorySendDialog(giftSlug) {
     if (!state.me) { openAuthDialog('login'); return; }
-    let recipientAlias = state.me.alias;
-    if (targetMode === 'other') {
-      const suggested =
-        state.featured && state.featured.alias !== state.me.alias
-          ? state.featured.alias
-          : 'sofia_bqto';
-      const entered = window.prompt('¿A qué @alias deseas enviar este obsequio de tu inventario?', suggested);
-      if (!entered || !entered.trim()) return;
-      recipientAlias = entered.trim().replace(/^@+/, '');
+    const g = getGiftBySlug(giftSlug);
+    if (!g) return;
+    invSendCtx = { giftSlug: g.slug, tone: 'romantico', busy: false };
+
+    const invRow = (state.inventory || []).find((it) => it.slug === g.slug);
+    const qtyAvail = Number(invRow?.quantity || 1);
+    const previewEl = $('#inv-send-preview');
+    if (previewEl) {
+      previewEl.innerHTML = `
+        <div class="pp-hero-logo">${renderGiftMedallion(g, 'sm')}</div>
+        <div class="pp-hero-meta">
+          <strong>${escapeHtml(g.name)}</strong>
+          <span>Disponibles en tu inventario: ×${qtyAvail}</span>
+        </div>`;
+    }
+
+    const aliasInput = $('#inv-send-alias');
+    const suggested =
+      state.featured && state.featured.alias !== state.me.alias
+        ? state.featured.alias
+        : 'sofia_bqto';
+    if (aliasInput) aliasInput.value = suggested;
+
+    // Quick-pick chips from active community / featured profiles
+    const picksWrap = $('#inv-quick-picks');
+    if (picksWrap) {
+      const quickAliases = [];
+      const pushAlias = (a) => {
+        const clean = String(a || '').trim().toLowerCase();
+        if (clean && clean !== state.me.alias.toLowerCase() && !quickAliases.includes(clean)) {
+          quickAliases.push(clean);
+        }
+      };
+      if (state.featured?.alias) pushAlias(state.featured.alias);
+      (state.feedStories || []).forEach((s) => pushAlias(s.alias));
+      (state.ranking || []).forEach((r) => pushAlias(r.alias));
+      ['sofia_bqto', 'valen_ccs', 'mateo_mcbo', 'camila_val'].forEach(pushAlias);
+      picksWrap.innerHTML = quickAliases
+        .slice(0, 5)
+        .map((al) => `<button type="button" class="inv-pick-chip" data-inv-pick-alias="${escapeHtml(al)}">@${escapeHtml(al)}</button>`)
+        .join('');
+    }
+
+    const msgInput = $('#inv-send-message');
+    if (msgInput) msgInput.value = '';
+    const anonEl = $('#inv-send-anon');
+    if (anonEl) anonEl.checked = false;
+    const fbEl = $('#inv-send-feedback');
+    if (fbEl) fbEl.textContent = '';
+
+    $$('[data-inv-ai-tone]').forEach((b) => b.classList.toggle('is-active', b.dataset.invAiTone === 'romantico'));
+    openDialog('dialog-inv-send');
+
+    if (TEXT_GIFT_SLUGS.has(g.slug)) {
+      generateInvSendAiMessage(true);
+    }
+  }
+
+  async function useInventoryGift(giftSlug, targetMode, opts = {}) {
+    if (!state.me) { openAuthDialog('login'); return; }
+    if (targetMode === 'other' && !opts.skipDialog) {
+      openInventorySendDialog(giftSlug);
+      return;
+    }
+    const recipientAlias =
+      targetMode === 'self'
+        ? state.me.alias
+        : String(opts.recipientAlias || '').trim().replace(/^@+/, '');
+    if (targetMode === 'other' && !recipientAlias) {
+      throw new Error('Escribe el @alias de la persona que recibirá este obsequio.');
     }
     try {
       const res = await api('/api/inventory/use', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ giftSlug, targetMode, recipientAlias, quantity: 1 }),
+        body: JSON.stringify({
+          giftSlug,
+          targetMode,
+          recipientAlias,
+          quantity: Number(opts.quantity || 1),
+          message: String(opts.message || '').trim(),
+          isAnonymous: Boolean(opts.isAnonymous),
+        }),
       });
       state.inventory = res.inventory || [];
       state.inventoryTotal = Number(res.inventoryTotal || 0);
@@ -1630,9 +1796,12 @@
           ? '¡Obsequio aplicado a tu corazón desde tu inventario!'
           : `¡Enviado a @${res.credited?.recipient?.alias || recipientAlias} desde tu inventario!`
       );
+      return res;
     } catch (err) {
       window.Lati2Sound?.error();
+      if (opts.rethrow) throw err;
       showToast(err.message);
+      return null;
     }
   }
 
@@ -1698,7 +1867,7 @@
         .map(
           (g) => `
           <button type="button" class="vip-mini-card" data-buy-gift="${escapeHtml(g.slug)}" aria-label="${escapeHtml(g.name)} por $${formatUsd(g.price_usd)}">
-            <span class="vip-mini-orb" aria-hidden="true">${escapeHtml(g.emoji || '👑')}</span>
+            <span class="vip-mini-orb is-svg-logo" aria-hidden="true">${ICONS.giftLogo(g)}</span>
             <span class="vip-mini-name">${escapeHtml(g.name)}</span>
             <span class="vip-mini-price">$${formatUsd(g.price_usd)}</span>
           </button>`
@@ -1733,9 +1902,9 @@
         return state.storeSortAsc ? diff : -diff;
       });
 
-    // 4. Render Dense 3-Column Glossy Boutique Grid (Memoized so revisiting Tienda is 0ms instant!)
+    // 4. Render Dense Compact Boutique Grid with Vivid Custom Logos (Memoized for 0ms revisits!)
     const grid = $('#gifts-catalog-grid');
-    const storeRenderKey = `${filtered.length}|${state.storePriceRange}|${q}|${state.storeSortAsc ? 1 : 0}|${rate.toFixed(2)}`;
+    const storeRenderKey = `v54logo|${filtered.length}|${state.storePriceRange}|${q}|${state.storeSortAsc ? 1 : 0}|${rate.toFixed(2)}`;
     if (grid && grid.dataset.renderKey !== storeRenderKey) {
       grid.dataset.renderKey = storeRenderKey;
       if (!filtered.length) {
@@ -1746,9 +1915,11 @@
             const p = Number(g.price_usd || 0);
             const bsPrice = formatBs(p * rate);
             const tierClass = p >= 3.75 ? 'tier-vip' : p >= 2.6 ? 'tier-esp' : p >= 1.6 ? 'tier-rom' : '';
+            const hasAiMsg = TEXT_GIFT_SLUGS.has(g.slug);
             return `
             <button type="button" class="bgift-tile ${tierClass}" data-buy-gift="${escapeHtml(g.slug)}" aria-label="Comprar ${escapeHtml(g.name)} por $${formatUsd(p)}">
-              <span class="bgift-medallion" style="--g-accent:${escapeHtml(g.accent || '#E11D48')};" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+              ${hasAiMsg ? '<span class="bgift-ai-dot" title="Mensaje dinámico con IA">IA</span>' : ''}
+              <span class="bgift-medallion is-svg-logo" style="--g-accent:${escapeHtml(g.accent || '#E11D48')};" aria-hidden="true">${ICONS.giftLogo(g)}</span>
               <span class="bgift-name">${escapeHtml(g.name)}</span>
               <div class="bgift-price-row">
                 <span class="bgift-usd">$${formatUsd(p)}</span>
@@ -2045,6 +2216,45 @@
     } catch (err) { showToast(err.message); }
   }
 
+  let chkAiBusy = false;
+
+  async function generateCheckoutAiMessage(autoSilent = false) {
+    const input = $('#chk-message');
+    const btn = $('#btn-chk-ai-msg');
+    const lbl = $('#btn-chk-ai-label');
+    const hint = $('#chk-ai-hint');
+    if (!input || chkAiBusy) return;
+    chkAiBusy = true;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = 'Creando...';
+    try {
+      const aliasVal = ($('#chk-recipient')?.value || '').trim().replace(/^@+/, '');
+      const res = await requestAiGiftMessage({
+        gift: state.checkoutGift,
+        tone: state.chkAiTone || 'romantico',
+        recipientName: state.checkoutDeliveryMode === 'self_heart' ? (state.me?.displayName || '') : aliasVal ? `@${aliasVal}` : '',
+        previousMessage: input.value.trim(),
+      });
+      if (res?.message) {
+        input.value = res.message;
+        if (hint) {
+          hint.hidden = false;
+          hint.textContent =
+            res.source === 'gemini-ai'
+              ? '✨ Mensaje único creado en vivo por Lati2 IA · Nunca se repite.'
+              : '✨ Dedicatoria dinámica Lati2 IA · Toca de nuevo para otra frase.';
+        }
+        if (!autoSilent) window.Lati2Sound?.tap();
+      }
+    } catch {
+      if (!autoSilent) showToast('No se pudo generar el mensaje en este momento.');
+    } finally {
+      chkAiBusy = false;
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = 'IA Nuevo mensaje';
+    }
+  }
+
   function setCheckoutDeliveryMode(mode) {
     const valid = ['send_other', 'keep_inventory', 'self_heart'].includes(mode) ? mode : 'send_other';
     state.checkoutDeliveryMode = valid;
@@ -2057,6 +2267,10 @@
     const msgRow = $('#chk-message-row');
     if (recField) recField.hidden = valid !== 'send_other';
     if (msgRow) msgRow.hidden = valid === 'keep_inventory';
+    if (valid !== 'keep_inventory' && state.checkoutGift && TEXT_GIFT_SLUGS.has(state.checkoutGift.slug)) {
+      const msgEl = $('#chk-message');
+      if (msgEl && !msgEl.value.trim()) generateCheckoutAiMessage(true);
+    }
     updateCheckoutSummaryAndPayments();
   }
 
@@ -2085,7 +2299,7 @@
         const isSel = g.slug === currentSlug;
         return `
         <button type="button" class="chk-mini-tile ${isVip ? 'is-vip' : ''} ${isSel ? 'is-selected' : ''}" data-pick-chk-gift="${escapeHtml(g.slug)}">
-          <span class="chk-mini-emo" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+          <span class="chk-mini-emo is-svg-logo" aria-hidden="true">${ICONS.giftLogo(g)}</span>
           <span class="chk-mini-name">${escapeHtml(g.name)}</span>
           <span class="chk-mini-price">$${formatUsd(p)}</span>
         </button>`;
@@ -2100,6 +2314,7 @@
     state.checkoutCustomUsd = null;
     state.chkPickerRange = 'all';
     state.chkPickerSearch = '';
+    state.chkAiTone = state.chkAiTone || 'romantico';
     $('#checkout-dialog-title').textContent = 'Comprar Obsequio';
     $('#checkout-gift-fields').hidden = false;
     const picker = $('#chk-gift-picker');
@@ -2121,12 +2336,19 @@
     $('#chk-message').value = '';
     $('#chk-anon').checked = false;
     $('#checkout-feedback').textContent = '';
+    const aiHint = $('#chk-ai-hint');
+    if (aiHint) aiHint.hidden = true;
+    $$('[data-ai-tone]').forEach((b) => b.classList.toggle('is-active', b.dataset.aiTone === state.chkAiTone));
     clearSensitiveCardInputs();
 
     const defaultDelivery =
       !explicitAlias && state.me && state.featured?.alias === state.me.alias ? 'keep_inventory' : 'send_other';
     setCheckoutDeliveryMode(defaultDelivery);
     openDialog('dialog-checkout');
+
+    if (defaultDelivery !== 'keep_inventory' && state.checkoutGift && TEXT_GIFT_SLUGS.has(state.checkoutGift.slug)) {
+      generateCheckoutAiMessage(true);
+    }
   }
 
   function openCheckoutForPackage(pkgSlug) {
@@ -2918,6 +3140,8 @@
       $('#adm-trc20').value = s.binanceTrc20;
       $('#adm-bep20').value = s.binanceBep20;
       $('#adm-mail-from').value = s.mailFromAddress;
+      const supEmailEl = $('#adm-support-email');
+      if (supEmailEl) supEmailEl.value = s.supportNotifyEmail || '';
 
       const sec = data.security;
       const badge = $('#sec-integrity-badge');
@@ -2984,7 +3208,53 @@
           </div>`
         )
         .join('') || '<p class="muted-copy">No hay órdenes.</p>';
+
+      loadAdminSupport();
     } catch (err) { showToast(err.message); }
+  }
+
+  async function loadAdminSupport() {
+    if (!state.me?.isAdmin) return;
+    const box = $('#admin-support-list');
+    if (!box) return;
+    try {
+      const { threads } = await api('/api/admin/support');
+      if (!threads || !threads.length) {
+        box.innerHTML = '<p class="muted-copy">Sin conversaciones de soporte abiertas.</p>';
+        return;
+      }
+      box.innerHTML = threads
+        .map((t) => {
+          const msgsHtml = (t.messages || [])
+            .slice(-6)
+            .map(
+              (m) => `
+              <div class="adm-sup-msg is-${escapeHtml(m.sender_role)}">
+                <span class="adm-sup-who">${m.sender_role === 'user' ? `@${escapeHtml(t.alias)}` : m.sender_role === 'support' ? 'Soporte Lati2' : 'Sistema'}</span>
+                <span>${escapeHtml(m.body)}</span>
+              </div>`
+            )
+            .join('');
+          return `
+            <div class="adm-sup-thread">
+              <div class="adm-sup-head">
+                <div>
+                  <strong>${escapeHtml(t.displayName)}</strong>
+                  <span>@${escapeHtml(t.alias)} · ${escapeHtml(t.email)}</span>
+                </div>
+                ${Number(t.unreadCount || 0) > 0 ? `<span class="adm-sup-unread">${t.unreadCount} nuevo(s)</span>` : '<span class="adm-sup-ok">Respondido</span>'}
+              </div>
+              <div class="adm-sup-msgs">${msgsHtml}</div>
+              <form class="adm-sup-reply-form" data-adm-sup-uid="${t.userId}">
+                <input type="text" name="body" maxlength="800" placeholder="Responder en tiempo real a @${escapeHtml(t.alias)}..." required>
+                <button type="submit" class="btn-rose btn-xs">Responder</button>
+              </form>
+            </div>`;
+        })
+        .join('');
+    } catch (err) {
+      box.innerHTML = `<p class="muted-copy">${escapeHtml(err.message)}</p>`;
+    }
   }
 
   const BOOT_CACHE_KEY = 'lati2_boot_v12';
@@ -3485,6 +3755,9 @@
           const picker = $('#chk-gift-picker');
           if (picker) picker.hidden = true;
           updateCheckoutSummaryAndPayments();
+          if (state.checkoutDeliveryMode !== 'keep_inventory' && TEXT_GIFT_SLUGS.has(g.slug)) {
+            generateCheckoutAiMessage(true);
+          }
         }
         return;
       }
@@ -4349,7 +4622,11 @@
           setActiveView('store');
           setStoreTab('inventory');
           window.Lati2Sound?.success();
-          showToast(`¡Guardado en tu Inventario! Te quedan ${state.me.giftCredits} en saldo.`);
+          openPostPurchaseDialog({
+            gift: state.checkoutGift,
+            quantity: Number($('#chk-qty')?.value || 1),
+            isPending: false,
+          });
         } else {
           await loadProfileByAlias(res.recipient.alias, true);
           triggerHeartCelebration();
@@ -4458,10 +4735,12 @@
               : `Orden ${res.orderCode} registrada: ${res.agentVerdict?.reasoning || 'en verificación IA'}`
           );
         } else {
+          const boughtGift = state.checkoutGift;
+          const boughtQty = Number($('#chk-qty').value || 1);
           fd.append('deliveryMode', state.checkoutDeliveryMode);
           fd.append('recipientAlias', $('#chk-recipient').value.trim());
-          fd.append('giftSlug', state.checkoutGift?.slug || 'rosa-eterna');
-          fd.append('quantity', $('#chk-qty').value);
+          fd.append('giftSlug', boughtGift?.slug || 'rosa-eterna');
+          fd.append('quantity', String(boughtQty));
           if (state.checkoutCustomUsd !== null && state.checkoutCustomUsd >= 0.2) {
             fd.append('customAmountUsd', String(state.checkoutCustomUsd));
           }
@@ -4497,11 +4776,12 @@
                 .catch(() => {});
             }
             window.Lati2Sound?.success();
-            showToast(
-              res.status === 'approved'
-                ? '¡Obsequio guardado en tu Inventario! Úsalo en ti o envíalo cuando quieras.'
-                : `Orden ${res.orderCode} registrada en tu Inventario (verificando pago).`
-            );
+            openPostPurchaseDialog({
+              gift: boughtGift,
+              quantity: boughtQty,
+              isPending: res.status !== 'approved',
+              orderCode: res.orderCode || '',
+            });
           } else if (res.status === 'approved' && res.credited) {
             await loadProfileByAlias(res.credited.recipient.alias, true);
             triggerHeartCelebration();
@@ -5450,20 +5730,105 @@
       }
     }
 
+    let supportCategory = 'general';
+    let supportPollTimer = null;
+
+    function stopSupportPoll() {
+      if (supportPollTimer) {
+        clearInterval(supportPollTimer);
+        supportPollTimer = null;
+      }
+    }
+
+    async function loadSupportMessages(markRead = false) {
+      if (!state.me) return;
+      const listEl = $('#support-messages-list');
+      const badgeEl = $('#acct-tab-sup-count');
+      const footEl = $('#support-mail-foot');
+      try {
+        const res = await api(`/api/support/messages${markRead ? '?markRead=1' : ''}`);
+        const msgs = res.messages || [];
+        const unread = Number(res.unreadCount || 0);
+        if (badgeEl) {
+          badgeEl.hidden = unread <= 0;
+          badgeEl.textContent = String(unread);
+        }
+        if (footEl && res.supportEmail) {
+          footEl.textContent = res.emailDeliveryReady
+            ? `Alertas en vivo enviadas automáticamente a ${res.supportEmail}.`
+            : `Tickets registrados en vivo en Lati2 · Buzón destino: ${res.supportEmail}.`;
+        }
+        if (!listEl) return;
+        if (!msgs.length) {
+          listEl.innerHTML = `
+            <div class="support-empty-hint">
+              <strong>¿En qué podemos ayudarte hoy?</strong>
+              <p>Escribe tu consulta aquí. Nuestro equipo recibe la alerta en tiempo real y también llega notificación al correo oficial de soporte.</p>
+            </div>`;
+          return;
+        }
+        const catLabels = {
+          general: 'General',
+          pagos: 'Pagos / BCV',
+          obsequios: 'Obsequios',
+          cuenta: 'Mi cuenta',
+          reporte: 'Reporte',
+          soporte: 'Soporte Lati2',
+        };
+        listEl.innerHTML = msgs
+          .map((m) => {
+            const role = m.sender_role || 'user';
+            const timeStr = m.created_at
+              ? new Date(`${String(m.created_at).replace(' ', 'T')}Z`).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })
+              : '';
+            const who = role === 'user' ? 'Tú' : role === 'support' ? 'Soporte Lati2 ✓' : 'Sistema Lati2';
+            const cat = catLabels[m.category] || '';
+            return `
+              <div class="support-msg-row is-${escapeHtml(role)}">
+                <div class="support-msg-bubble is-${escapeHtml(role)}">
+                  <div class="support-msg-meta">
+                    <strong>${who}</strong>
+                    ${cat && role === 'user' ? `<span class="support-msg-cat">${escapeHtml(cat)}</span>` : ''}
+                    ${timeStr ? `<time>${escapeHtml(timeStr)}</time>` : ''}
+                  </div>
+                  <p>${escapeHtml(m.body)}</p>
+                </div>
+              </div>`;
+          })
+          .join('');
+        listEl.scrollTop = listEl.scrollHeight;
+      } catch (err) {
+        if (listEl) listEl.innerHTML = `<p class="acct-empty-note">${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    window.__lati2RefreshSupport = loadSupportMessages;
+
     window.__lati2SetAccountTab = function setAcctTabInner(tabName = 'settings') {
-      const valid = ['settings', 'activity', 'edit'].includes(tabName) ? tabName : 'settings';
+      const valid = ['settings', 'activity', 'edit', 'support'].includes(tabName) ? tabName : 'settings';
       const resolved = !state.me && valid !== 'settings' ? 'settings' : valid;
       $$('[data-acct-tab]').forEach((b) => {
         const active = b.dataset.acctTab === resolved;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
       });
-      ['settings', 'activity', 'edit'].forEach((id) => {
+      ['settings', 'activity', 'edit', 'support'].forEach((id) => {
         const pane = $(`#acct-pane-${id}`);
         if (pane) pane.hidden = id !== resolved;
       });
+      stopSupportPoll();
       if (resolved === 'activity' && state.me) {
         loadAccountActivity();
+      } else if (resolved === 'support' && state.me) {
+        loadSupportMessages(true);
+        supportPollTimer = setInterval(() => {
+          const pane = $('#acct-pane-support');
+          if (!state.me || !pane || pane.hidden || document.visibilityState === 'hidden') {
+            stopSupportPoll();
+            return;
+          }
+          loadSupportMessages(true);
+        }, 6000);
       }
     };
 
@@ -5472,6 +5837,165 @@
       if (!tabBtn) return;
       window.Lati2Sound?.tap();
       window.__lati2SetAccountTab(tabBtn.dataset.acctTab);
+    });
+
+    // Support Category Pills + Live Send + Refresh
+    $('#support-cat-pills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sup-cat]');
+      if (!btn) return;
+      window.Lati2Sound?.tap();
+      supportCategory = btn.dataset.supCat || 'general';
+      $$('#support-cat-pills [data-sup-cat]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+
+    $('#btn-refresh-support')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      loadSupportMessages(true);
+    });
+
+    $('#form-support-send')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.me) { openAuthDialog('login'); return; }
+      const input = $('#support-input');
+      const sendBtn = $('#btn-support-send');
+      const body = String(input?.value || '').trim();
+      if (!body) return;
+      if (sendBtn) sendBtn.disabled = true;
+      try {
+        const res = await api('/api/support/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body, category: supportCategory }),
+        });
+        if (input) input.value = '';
+        window.Lati2Sound?.success();
+        await loadSupportMessages(true);
+        if (state.me.isAdmin) loadAdminSupport();
+        showToast(`Mensaje enviado a Soporte · Aviso a ${res.emailNotifiedTo || 'soporte'}`);
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    });
+
+    // Admin Support Live Inbox Refresh & Reply
+    $('#btn-admin-refresh-support')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      loadAdminSupport();
+    });
+
+    $('#admin-support-list')?.addEventListener('submit', async (e) => {
+      const form = e.target.closest('.adm-sup-reply-form');
+      if (!form) return;
+      e.preventDefault();
+      const uid = Number(form.dataset.admSupUid || 0);
+      const input = form.querySelector('input[name="body"]');
+      const body = String(input?.value || '').trim();
+      if (!uid || !body) return;
+      try {
+        await api(`/api/admin/support/${uid}/reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body }),
+        });
+        if (input) input.value = '';
+        window.Lati2Sound?.success();
+        showToast('Respuesta de soporte enviada en tiempo real.');
+        loadAdminSupport();
+        if (state.me && Number(state.me.id) === uid) loadSupportMessages(true);
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message);
+      }
+    });
+
+    // Checkout AI Dynamic Message Controls
+    $('#btn-chk-ai-msg')?.addEventListener('click', () => {
+      generateCheckoutAiMessage(false);
+    });
+
+    $('#chk-ai-tones')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ai-tone]');
+      if (!btn) return;
+      window.Lati2Sound?.tap();
+      state.chkAiTone = btn.dataset.aiTone || 'romantico';
+      $$('#chk-ai-tones [data-ai-tone]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      generateCheckoutAiMessage(false);
+    });
+
+    // Post-Purchase 3-Option Action Dialog
+    $('#btn-pp-send-other')?.addEventListener('click', () => {
+      const slug = postPurchaseCtx?.giftSlug;
+      closeDialog('dialog-post-purchase');
+      if (slug) openInventorySendDialog(slug);
+    });
+
+    $('#btn-pp-use-self')?.addEventListener('click', async () => {
+      const slug = postPurchaseCtx?.giftSlug;
+      closeDialog('dialog-post-purchase');
+      if (slug) await useInventoryGift(slug, 'self');
+    });
+
+    $('#btn-pp-keep-inv')?.addEventListener('click', () => {
+      window.Lati2Sound?.tap();
+      closeDialog('dialog-post-purchase');
+      setActiveView('store');
+      setStoreTab('inventory');
+      showToast('Guardado en tu Inventario. Puedes usarlo en ti o enviarlo cuando quieras.');
+    });
+
+    // Inventory Send Dialog (Replaces window.prompt with sleek AI-powered modal!)
+    $('#inv-quick-picks')?.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-inv-pick-alias]');
+      if (!chip) return;
+      window.Lati2Sound?.tap();
+      const input = $('#inv-send-alias');
+      if (input) input.value = chip.dataset.invPickAlias || '';
+    });
+
+    $('#btn-inv-ai-msg')?.addEventListener('click', () => {
+      generateInvSendAiMessage(false);
+    });
+
+    $('#inv-ai-tones')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-inv-ai-tone]');
+      if (!btn) return;
+      window.Lati2Sound?.tap();
+      invSendCtx.tone = btn.dataset.invAiTone || 'romantico';
+      $$('#inv-ai-tones [data-inv-ai-tone]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      generateInvSendAiMessage(false);
+    });
+
+    $('#form-inv-send')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = $('#inv-send-feedback');
+      const submitBtn = $('#btn-inv-send-submit');
+      if (fb) fb.textContent = '';
+      const alias = ($('#inv-send-alias')?.value || '').trim().replace(/^@+/, '');
+      const message = ($('#inv-send-message')?.value || '').trim();
+      const isAnonymous = Boolean($('#inv-send-anon')?.checked);
+      if (!alias) {
+        if (fb) fb.textContent = 'Escribe el @alias de la persona a quien deseas enviarlo.';
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await useInventoryGift(invSendCtx.giftSlug, 'other', {
+          skipDialog: true,
+          rethrow: true,
+          recipientAlias: alias,
+          quantity: 1,
+          message,
+          isAnonymous,
+        });
+        closeDialog('dialog-inv-send');
+      } catch (err) {
+        if (fb) fb.textContent = err.message || 'No se pudo enviar este obsequio.';
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     $('#btn-acct-tile-credits')?.addEventListener('click', () => {
@@ -5768,6 +6292,20 @@
           const body = n.body || '';
           showToast(body ? `${title}: ${body}` : title);
           fireDeviceNotification(title, body);
+        }
+      } catch { /* ok */ }
+    });
+
+    es.addEventListener('support_event', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (state.me && Number(data.userId) === Number(state.me.id)) {
+          const pane = $('#acct-pane-support');
+          const isOpen = pane && !pane.hidden;
+          window.__lati2RefreshSupport?.(isOpen);
+        }
+        if (state.me?.isAdmin) {
+          loadAdminSupport();
         }
       } catch { /* ok */ }
     });
@@ -9969,12 +10507,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v53-silk-3d').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v54-store-ai-support').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=53')
+        .register('/sw.js?v=54')
         .then((reg) => {
           reg.update().catch(() => {});
         })

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v53 Vibrant 3D Liquid-Silk Wallpapers + Floating Light Capsules) */
-const CACHE_NAME = 'lati2-v53-silk-3d';
+/* Lati2 — Service Worker (v54 Compact 3D Store Logos + AI Gift Messages + Live Support) */
+const CACHE_NAME = 'lati2-v54-store-ai-support';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

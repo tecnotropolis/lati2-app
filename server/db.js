@@ -392,6 +392,21 @@ ensureColumn('dm_threads', 'user2_cleared_before_id', 'INTEGER NOT NULL DEFAULT 
 ensureColumn('dm_group_members', 'is_archived', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('dm_group_members', 'cleared_before_id', 'INTEGER NOT NULL DEFAULT 0');
 
+// Real-Time Support Messages Table (Mi Cuenta -> Soporte + Email Alerts)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS support_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    sender_role TEXT NOT NULL DEFAULT 'user',
+    category TEXT NOT NULL DEFAULT 'general',
+    body TEXT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_support_messages_user ON support_messages(user_id, id);
+`);
+
 // Security scrub: redact any historical password recovery codes from emails_log
 try {
   db.prepare(
@@ -450,6 +465,10 @@ function getAllSettings() {
     binanceBep20: getSetting('binance_bep20', config.PAYMENTS.binance.bep20Address),
     mailFromName: getSetting('mail_from_name', config.MAIL.fromName),
     mailFromAddress: getSetting('mail_from_address', config.MAIL.fromAddress),
+    supportNotifyEmail: getSetting(
+      'support_notify_email',
+      process.env.SUPPORT_NOTIFY_EMAIL || 'gerenciamercadeo.vipphone@gmail.com'
+    ),
     driveFolderId: getSetting('drive_folder_id', ''),
     lastDriveBackupAt: getSetting('last_drive_backup_at', ''),
   };

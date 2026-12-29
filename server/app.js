@@ -4693,6 +4693,7 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     binanceBep20: 'binance_bep20',
     mailFromName: 'mail_from_name',
     mailFromAddress: 'mail_from_address',
+    supportNotifyEmail: 'support_notify_email',
   };
   for (const [bodyKey, dbKey] of Object.entries(map)) {
     if (req.body[bodyKey] !== undefined) {
@@ -4700,6 +4701,341 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
     }
   }
   res.json({ ok: true, settings: getAllSettings() });
+});
+
+// ============================================================================
+// DYNAMIC AI GIFT MESSAGE GENERATOR (Cards, Letters, Poems & Every Gift!)
+// ============================================================================
+const AI_GIFT_POOLS = {
+  motivador: [
+    'Nunca dudes de la luz que tienes: cada paso que das inspira a más personas de las que imaginas.',
+    'Tu energía y disciplina te están llevando exactamente a donde mereces brillar. ¡Sigue imparable!',
+    'Que este detalle te recuerde que lo mejor de tu historia apenas está comenzando.',
+    'Cuando alguien trabaja con el corazón, los resultados llegan solos. ¡Vas directo a la cima!',
+    'Hoy celebro tu constancia, tu vibra bonita y todo lo grande que estás construyendo.',
+    'Cree siempre en tu talento: tienes algo único que no se parece a nadie más.',
+    'Cada día sumas motivos para sentirte orgulloso/a de quién eres. ¡No te detengas nunca!',
+    'Tu actitud convierte cualquier reto en victoria. Aquí tienes un latido extra de impulso.',
+    'El mundo necesita más personas auténticas como tú. ¡Sigue brillando sin miedo!',
+    'Paso a paso, sueño a sueño: estás haciendo que lo increíble parezca fácil.',
+  ],
+  romantico: [
+    'Hay perfiles que se ven y personas que se quedan en la mente… tú iluminas todo en segundos.',
+    'Si los latidos hablaran, este llevaría tu nombre escrito en cada pulso.',
+    'Entre miles de historias, tu sonrisa siempre encuentra la manera de robarse el protagonismo.',
+    'Te envío este detalle con un latido sincero: haces que el día se sienta mucho más bonito.',
+    'No hacía falta una fecha especial para recordarte lo increíble y especial que eres.',
+    'Hay miradas que encienden chispas y personas como tú que encienden constelaciones enteras.',
+    'Un pequeño gesto para alguien que merece recibir cosas hermosas todos los días.',
+    'Que este obsequio te saque esa sonrisa que hace que todo valga la pena.',
+    'Llevas una magia sutil que atrapa sin esfuerzo. ¡Qué gusto coincidir contigo en Lati2!',
+    'Si pudiera elegir un lugar favorito hoy, sería justo donde estés sonriendo.',
+  ],
+  progreso: [
+    'Cada meta grande empieza con un paso valiente: este año es tuyo para crecer y conquistar.',
+    'Tu evolución se nota en cada detalle. Sigue apostando por tus proyectos, ¡vas en ascenso!',
+    'El éxito acompaña a quienes no se rinden cuando otros dudan. ¡Directo al Top Latidos!',
+    'Que este impulso multiplique tus logros, tus metas y todas las puertas que estás abriendo.',
+    'Invierte siempre en tu crecimiento: hoy siembras disciplina y mañana cosechas grandeza.',
+    'Ver tu avance motiva a toda la comunidad. ¡Sigue rompiendo tus propios récords!',
+    'Las grandes conquistas nacen de decisiones valientes. ¡Sigue subiendo de nivel!',
+    'Tu visión clara y tu constancia ya están dando frutos. ¡A por esa cima sin límites!',
+    'Que nunca te falten ideas brillantes, salud y personas que celebren cada uno de tus triunfos.',
+    'Vas construyendo una versión imparable de ti mismo/a. ¡El futuro te aplaude!',
+  ],
+  admiracion: [
+    'Admiro profundamente tu estilo, tu carisma y la autenticidad que transmites en cada publicación.',
+    'Tienes una presencia magnética que destaca de forma natural. ¡Mis respetos y aplausos!',
+    'Da gusto seguir a alguien con tanta clase, creatividad y buena energía.',
+    'Tu contenido siempre aporta frescura y personalidad. ¡Te mereces estar en el Top Latidos!',
+    'Brillas sin necesidad de copiar a nadie: tu sello personal es tu mayor superpoder.',
+    'Qué elegancia y qué vibra tan genuina la tuya. ¡Sigue conquistando corazones!',
+    'Pocas personas logran transmitir tanta luz a través de una pantalla. ¡Eres increíble!',
+    'Este detalle es un aplauso sincero a tu talento y a todo lo que proyectas.',
+  ],
+  celebracion: [
+    '¡A brindar por ti, por tus logros y por todas las alegrías que vienen en camino!',
+    'Hoy se celebra tu vibra, tu talento y cada latido que estás sumando hacia la cima.',
+    '¡Salud por tus nuevos comienzos, tus victorias recientes y todo lo bonito que viene!',
+    'Que la vida te siga regalando motivos para sonreír, crecer y festejar en grande.',
+    '¡Un brindis virtual por alguien que merece celebrarse hoy y siempre!',
+    'Fuegos artificiales para tu corazón: ¡que este sea solo el comienzo de una racha gloriosa!',
+    'Celebro tu presencia en Lati2 y te deseo éxitos multiplicados por mil.',
+  ],
+};
+
+function pickFreshFallbackGiftMessage(tone, previousMessage = '') {
+  const validTones = Object.keys(AI_GIFT_POOLS);
+  const chosenTone = validTones.includes(tone)
+    ? tone
+    : validTones[crypto.randomInt(0, validTones.length)];
+  const pool = AI_GIFT_POOLS[chosenTone];
+  const prevClean = String(previousMessage || '').trim().toLowerCase();
+  const candidates = pool.filter((m) => m.toLowerCase() !== prevClean);
+  const list = candidates.length ? candidates : pool;
+  return {
+    tone: chosenTone,
+    message: list[crypto.randomInt(0, list.length)],
+  };
+}
+
+app.post('/api/gifts/ai-message', async (req, res) => {
+  try {
+    const giftSlug = String(req.body?.giftSlug || '').trim();
+    const giftName = String(req.body?.giftName || '').trim().slice(0, 60);
+    const rawTone = String(req.body?.tone || 'auto').trim().toLowerCase();
+    const recipientName = String(req.body?.recipientName || '').trim().slice(0, 40);
+    const previousMessage = String(req.body?.previousMessage || '').trim().slice(0, 200);
+
+    const toneMap = {
+      motivador: 'motivador e inspirador',
+      romantico: 'romántico, elegante y respetuoso',
+      progreso: 'de progreso personal, éxito y superación',
+      admiracion: 'de admiración genuina y carisma',
+      celebracion: 'festivo y de celebración',
+    };
+    const toneKeys = Object.keys(toneMap);
+    const effectiveTone = toneMap[rawTone]
+      ? rawTone
+      : toneKeys[crypto.randomInt(0, toneKeys.length)];
+
+    const geminiKey = process.env.GEMINI_API_KEY || '';
+    if (geminiKey) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const prompt = `Escribe UNA sola dedicatoria breve y original en español (máximo 145 caracteres, sin comillas ni hashtags) para acompañar el obsequio "${giftName || giftSlug || 'detalle especial'}" en la red social Lati2${recipientName ? ` dirigido a ${recipientName}` : ''}. Tono: ${toneMap[effectiveTone]}. Debe ser diferente a: "${previousMessage || 'ninguno'}". Responde únicamente con el texto de la dedicatoria.`;
+        const gRes = await fetch(
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${geminiKey}`,
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 1.05, maxOutputTokens: 80 },
+            }),
+            signal: controller.signal,
+          }
+        );
+        clearTimeout(timer);
+        if (gRes.ok) {
+          const data = await gRes.json();
+          const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '')
+            .replace(/^["'«“]+|["'»”]+$/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 165);
+          if (rawText.length >= 16 && rawText.toLowerCase() !== previousMessage.toLowerCase()) {
+            return res.json({ ok: true, message: rawText, tone: effectiveTone, source: 'gemini-ai' });
+          }
+        }
+      } catch {
+        // Graceful fallback to curated non-repeating Spanish pool below
+      }
+    }
+
+    const picked = pickFreshFallbackGiftMessage(effectiveTone, previousMessage);
+    res.json({ ok: true, message: picked.message, tone: picked.tone, source: 'lati2-ai-curated' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================================
+// REAL-TIME SUPPORT CHAT (Mi Cuenta -> Soporte + Email Alerts + Admin Reply)
+// ============================================================================
+app.get('/api/support/messages', requireAuth, (req, res) => {
+  const uid = req.user.id;
+  const rows = db
+    .prepare(
+      `SELECT id, user_id, sender_role, category, body, is_read, created_at
+       FROM support_messages
+       WHERE user_id = ?
+       ORDER BY id ASC
+       LIMIT 120`
+    )
+    .all(uid);
+  // Mark incoming support replies as read when the user opens Soporte
+  if (req.query.markRead === '1') {
+    db.prepare("UPDATE support_messages SET is_read = 1 WHERE user_id = ? AND sender_role = 'support' AND is_read = 0").run(uid);
+  }
+  const unreadSupport = db
+    .prepare("SELECT COUNT(*) AS c FROM support_messages WHERE user_id = ? AND sender_role = 'support' AND is_read = 0")
+    .get(uid)?.c || 0;
+  const settings = getAllSettings();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    messages: rows,
+    unreadCount: unreadSupport,
+    supportEmail: settings.supportNotifyEmail || settings.mailFromAddress,
+    emailDeliveryReady: isRealEmailConfigured(),
+  });
+});
+
+app.post('/api/support/messages', requireAuth, async (req, res) => {
+  try {
+    const uid = req.user.id;
+    const body = String(req.body?.body || '').trim().slice(0, 800);
+    const rawCat = String(req.body?.category || 'general').trim().toLowerCase();
+    const category = ['pagos', 'cuenta', 'obsequios', 'reporte', 'general'].includes(rawCat)
+      ? rawCat
+      : 'general';
+    if (!body) {
+      return res.status(400).json({ error: 'Escribe tu consulta o mensaje para soporte.' });
+    }
+
+    const prevCount = db.prepare('SELECT COUNT(*) AS c FROM support_messages WHERE user_id = ?').get(uid)?.c || 0;
+    const ins = db
+      .prepare('INSERT INTO support_messages (user_id, sender_role, category, body, is_read) VALUES (?, ?, ?, ?, 0)')
+      .run(uid, 'user', category, body);
+
+    // First-time friendly instant acknowledgment so the user sees immediate confirmation
+    let autoMsg = null;
+    if (prevCount === 0) {
+      const ackText =
+        '¡Hola! Recibimos tu mensaje en Soporte Lati2 en tiempo real. Ya enviamos una notificación al equipo y te responderemos aquí mismo muy pronto.';
+      const ackIns = db
+        .prepare("INSERT INTO support_messages (user_id, sender_role, category, body, is_read) VALUES (?, 'system', ?, ?, 1)")
+        .run(uid, category, ackText);
+      autoMsg = db.prepare('SELECT * FROM support_messages WHERE id = ?').get(ackIns.lastInsertRowid);
+    }
+
+    const created = db.prepare('SELECT * FROM support_messages WHERE id = ?').get(ins.lastInsertRowid);
+    const settings = getAllSettings();
+    const targetEmail = settings.supportNotifyEmail || settings.mailFromAddress || 'notificaciones@lati2.app';
+
+    // Real-time SSE broadcast for live support panels
+    broadcast('support_event', {
+      userId: uid,
+      alias: req.user.alias,
+      senderRole: 'user',
+      category,
+      messageId: created.id,
+      createdAt: created.created_at,
+    });
+
+    // Notify admin in-app bell too
+    const adminRow = db.prepare('SELECT id FROM users WHERE is_admin = 1 ORDER BY id ASC LIMIT 1').get();
+    if (adminRow && adminRow.id !== uid) {
+      createUserNotification(adminRow.id, {
+        type: 'support',
+        actorAlias: req.user.alias,
+        actorName: req.user.display_name,
+        title: `Soporte [${category.toUpperCase()}]: @${req.user.alias}`,
+        body: body.slice(0, 140),
+      });
+    }
+
+    // Fire-and-forget email notification to the configured Lati2 support inbox
+    sendPseudoEmail({
+      to: targetEmail,
+      subject: `🛟 Nuevo ticket de Soporte (${category.toUpperCase()}) · @${req.user.alias}`,
+      preheader: `${req.user.display_name} escribió al soporte de Lati2`,
+      bodyHtml: `
+        <h2 style="margin:0 0 12px;color:#161423;">Nuevo mensaje de Soporte en Tiempo Real</h2>
+        <p><strong>Usuario:</strong> ${req.user.display_name} (@${req.user.alias})</p>
+        <p><strong>Correo del usuario:</strong> ${req.user.email}</p>
+        <p><strong>Categoría:</strong> ${category.toUpperCase()}</p>
+        <blockquote style="margin:14px 0;padding:12px 16px;background:#F6F4FD;border-left:3px solid #7C3AED;border-radius:8px;">
+          ${body.replace(/</g, '&lt;').replace(/\n/g, '<br>')}
+        </blockquote>
+        <p style="font-size:13px;color:#555;">Responde directamente desde el Panel Administrador de Lati2 (Mi Cuenta → Administración → Soporte en Tiempo Real).</p>
+      `,
+      textBody: `Soporte Lati2 (${category}) de @${req.user.alias} (${req.user.email}): ${body}`,
+    }).catch(() => {});
+
+    res.json({
+      ok: true,
+      message: created,
+      autoMessage: autoMsg,
+      emailNotifiedTo: targetEmail,
+      emailDeliveryReady: isRealEmailConfigured(),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/admin/support', requireAdmin, (_req, res) => {
+  const threads = db
+    .prepare(
+      `SELECT u.id AS userId, u.alias, u.display_name AS displayName, u.email, u.avatar_url AS avatarUrl,
+              MAX(sm.id) AS lastMessageId,
+              MAX(sm.created_at) AS lastAt,
+              SUM(CASE WHEN sm.sender_role = 'user' AND sm.is_read = 0 THEN 1 ELSE 0 END) AS unreadCount
+       FROM support_messages sm
+       JOIN users u ON u.id = sm.user_id
+       GROUP BY u.id
+       ORDER BY lastMessageId DESC
+       LIMIT 60`
+    )
+    .all();
+
+  const detailed = threads.map((t) => {
+    const msgs = db
+      .prepare('SELECT id, sender_role, category, body, is_read, created_at FROM support_messages WHERE user_id = ? ORDER BY id ASC LIMIT 60')
+      .all(t.userId);
+    return { ...t, messages: msgs };
+  });
+
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ threads: detailed });
+});
+
+app.post('/api/admin/support/:userId/reply', requireAdmin, async (req, res) => {
+  try {
+    const targetUid = Number(req.params.userId);
+    const body = String(req.body?.body || '').trim().slice(0, 800);
+    if (!targetUid || !body) {
+      return res.status(400).json({ error: 'Escribe la respuesta de soporte.' });
+    }
+    const targetUser = db.prepare('SELECT * FROM users WHERE id = ?').get(targetUid);
+    if (!targetUser) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+    db.prepare("UPDATE support_messages SET is_read = 1 WHERE user_id = ? AND sender_role = 'user'").run(targetUid);
+    const ins = db
+      .prepare("INSERT INTO support_messages (user_id, sender_role, category, body, is_read) VALUES (?, 'support', 'soporte', ?, 0)")
+      .run(targetUid, body);
+    const reply = db.prepare('SELECT * FROM support_messages WHERE id = ?').get(ins.lastInsertRowid);
+
+    broadcast('support_event', {
+      userId: targetUid,
+      alias: targetUser.alias,
+      senderRole: 'support',
+      messageId: reply.id,
+      createdAt: reply.created_at,
+    });
+
+    createUserNotification(targetUid, {
+      type: 'support',
+      actorAlias: 'soporte_lati2',
+      actorName: 'Soporte Lati2',
+      title: 'Respuesta de Soporte Lati2',
+      body: body.slice(0, 140),
+    });
+
+    sendPseudoEmail({
+      to: targetUser.email,
+      subject: '💬 Soporte Lati2 respondió tu mensaje',
+      preheader: body.slice(0, 100),
+      bodyHtml: `
+        <h2 style="margin:0 0 12px;color:#161423;">Respuesta de Soporte Lati2</h2>
+        <p>Hola <strong>${targetUser.display_name}</strong> (@${targetUser.alias}),</p>
+        <blockquote style="margin:14px 0;padding:12px 16px;background:#F6F4FD;border-left:3px solid #E11D48;border-radius:8px;">
+          ${body.replace(/</g, '&lt;').replace(/\n/g, '<br>')}
+        </blockquote>
+        <p>Puedes continuar la conversación en tiempo real desde <strong>Mi Cuenta → Soporte</strong>.</p>
+      `,
+      textBody: `Soporte Lati2 respondió: ${body}`,
+    }).catch(() => {});
+
+    res.json({ ok: true, reply });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/admin/security/audit', requireAdmin, async (_req, res) => {

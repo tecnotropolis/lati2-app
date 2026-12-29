@@ -49,34 +49,196 @@ window.LATI2_ICONS = (() => {
     eyeOff: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.9 4.5A10 10 0 0 1 12 4.3c6 0 9.5 7.7 9.5 7.7a16.5 16.5 0 0 1-2.2 3.1M6.7 6.7A16.8 16.8 0 0 0 2.5 12s3.5 7.7 9.5 7.7a9.7 9.7 0 0 0 5.3-1.6M14.1 14.1a3 3 0 1 1-4.2-4.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"/><path d="m3.5 3.5 17 17" stroke="currentColor" stroke-width="1.95" stroke-linecap="round"/></svg>`,
     paperclip: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4.8" width="18" height="14.4" rx="3.6" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="1.85"/><circle cx="8.6" cy="9.8" r="1.5" fill="currentColor"/><path d="m20.5 15.2-4.2-4.2a1.5 1.5 0 0 0-2.1 0L7.8 17.5" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     arrowLeft: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.5 12H5.5M11.5 18l-6-6 6-6"/></svg>`,
+    headset: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0v4.5a2.5 2.5 0 0 1-2.5 2.5H16v-6h4M4 13v4.5A2.5 2.5 0 0 0 6.5 20H8v-6H4" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   };
 
-  // 20 Modern Geometric Duo-Tone Vector Gift Emblems (Zero old emojis!)
-  const gifts = {
-    'rosa-eterna': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFF0F3"/><path d="M20 27v-7M20 23c3.5 0 6-2 6-4.5" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/><path d="M20 11c-3.8 0-6.5 2.7-6.5 6 0 3.2 2.8 5.8 6.5 5.8s6.5-2.6 6.5-5.8c0-3.3-2.7-6-6.5-6Z" fill="#FF2D55"/><path d="M17 15.5c1.2-1.3 4.8-1.3 6 0" stroke="#FFE4E8" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-    'bombones-belgas': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><rect x="10" y="13" width="20" height="15" rx="4" fill="#78350F"/><path d="M10 19h20M20 13v15" stroke="#F59E0B" stroke-width="2"/><circle cx="20" cy="19" r="3" fill="#FF2D55"/></svg>`,
-    'carta-lacrada': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><rect x="9" y="12" width="22" height="16" rx="3" fill="#FFFFFF" stroke="#E11D48" stroke-width="2"/><path d="m10 14 10 7 10-7" stroke="#E11D48" stroke-width="2" stroke-linecap="round"/><circle cx="20" cy="21" r="2.8" fill="#FF2D55"/></svg>`,
-    'oso-vip': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><circle cx="14" cy="14" r="3.5" fill="#B45309"/><circle cx="26" cy="14" r="3.5" fill="#B45309"/><circle cx="20" cy="21" r="7.5" fill="#D97706"/><circle cx="17.5" cy="19.5" r="1.1" fill="#18181B"/><circle cx="22.5" cy="19.5" r="1.1" fill="#18181B"/><ellipse cx="20" cy="23.5" rx="3" ry="2.2" fill="#FEF3C7"/></svg>`,
-    'anillo-promesa': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><circle cx="20" cy="23" r="7" stroke="#D97706" stroke-width="2.6"/><path d="m16 14 4-4 4 4-4 3-4-3Z" fill="#FF2D55"/></svg>`,
-    'brindis-champan': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF9C3"/><path d="M15 11h5l-1 8a2.5 2.5 0 0 1-5 0l1-8ZM22 11h5l-1 8a2.5 2.5 0 0 1-5 0l1-8Z" fill="#F59E0B" opacity="0.85"/><path d="M16.5 21.5V28m-2.5 0h5M23.5 21.5V28m-2.5 0h5" stroke="#B45309" stroke-width="2" stroke-linecap="round"/></svg>`,
-    'serenata-nocturna': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><path d="M17 26V13l10-2v12" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14.5" cy="26" r="3" fill="#FF2D55"/><circle cx="24.5" cy="23.5" r="3" fill="#FF2D55"/></svg>`,
-    'flecha-cupido': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><path d="M20 28s-7-4.4-8.5-8.3c-1.1-2.9.8-5.7 3.8-5.7 1.8 0 3.3 1 4.7 2.5 1.4-1.5 2.9-2.5 4.7-2.5 3 0 4.9 2.8 3.8 5.7C27 23.6 20 28 20 28Z" fill="#FF2D55"/><path d="M9 30 31 10m0 0h-5m5 0v5" stroke="#18181B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    'ramo-tulipanes': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FCE7F3"/><path d="M20 28v-8m-4 6 4-5 4 5" stroke="#059669" stroke-width="2" stroke-linecap="round"/><path d="M15 13c0 4 2 6.5 5 6.5s5-2.5 5-6.5l-2.5 2-2.5-3-2.5 3-2.5-2Z" fill="#EC4899"/></svg>`,
-    'fresas-chocolate': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><path d="M20 29c-4.5-2-7-6.5-7-10.5 0-2.8 2.2-4.5 5-4.5 1 0 1.6.4 2 1 .4-.6 1-1 2-1 2.8 0 5 1.7 5 4.5 0 4-2.5 8.5-7 10.5Z" fill="#E11D48"/><path d="M16 13.5c1.5-2 6.5-2 8 0" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-    'candado-amor': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><path d="M15 18v-3a5 5 0 0 1 10 0v3" stroke="#B45309" stroke-width="2.4" stroke-linecap="round"/><rect x="12" y="18" width="16" height="11" rx="3.5" fill="#F59E0B"/><circle cx="20" cy="23.5" r="2" fill="#FFFFFF"/></svg>`,
-    'globos-corazon': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><circle cx="17" cy="17" r="6" fill="#FF2D55"/><circle cx="24" cy="19" r="5" fill="#FB7185"/><path d="M17 23c0 3 2 4 2 6M24 24c0 2.5-2 3.5-2 5" stroke="#9F1239" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-    'perfume-paris': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><rect x="16" y="10" width="8" height="4" rx="1.5" fill="#18181B"/><rect x="12" y="16" width="16" height="14" rx="4" fill="#F59E0B" opacity="0.9"/><rect x="15.5" y="20" width="9" height="6" rx="1.5" fill="#FFFFFF"/></svg>`,
-    'corona-corazones': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><path d="M10 27h20l-2-12-4.5 4.5L20 12l-3.5 7.5L12 15l-2 12Z" fill="#F59E0B" stroke="#B45309" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
-    'cena-velas': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFEDD5"/><rect x="16" y="18" width="8" height="11" rx="2" fill="#FFFFFF" stroke="#EA580C" stroke-width="2"/><path d="M20 10c2.2 2.5 2.5 5 0 6.5-2.5-1.5-2.2-4 0-6.5Z" fill="#F97316"/></svg>`,
-    'diamante-rosa': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FCE7F3"/><path d="M14 13h12l4 6-10 10-10-10 4-6Z" fill="#FF2D55"/><path d="M10 19h20M16 13l4 16 4-16" stroke="#FFE4E8" stroke-width="1.5"/></svg>`,
-    'beso-estelar': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><path d="M10 20c3-4 7-4 10-1.5C23 16 27 16 30 20c-3 5-7.5 6.5-10 6.5S13 25 10 20Z" fill="#E11D48"/><path d="M13 20h14" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-    'llave-corazon': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FEF3C7"/><circle cx="15" cy="20" r="5" stroke="#D97706" stroke-width="2.4"/><path d="M20 20h10m-3 0v3.5m-3-3.5v2.5" stroke="#D97706" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-    'fuegos-gala': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#FFE4EA"/><path d="M20 9v5m0 12v5M9 20h5m12 0h5m-18.8-7.8 3.5 3.5m8.6 8.6 3.5 3.5m0-15.6-3.5 3.5m-8.6 8.6-3.5 3.5" stroke="#FF2D55" stroke-width="2.2" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="#F59E0B"/></svg>`,
-    'latido-infinito': `<svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#18181B"/><path d="M20 29s-8-5-9.8-9.5C8.8 16 11 12.5 14.5 12.5c2.2 0 4 1.2 5.5 3 1.5-1.8 3.3-3 5.5-3 3.5 0 5.7 3.5 4.3 7-1.8 4.5-9.8 9.5-9.8 9.5Z" fill="#FF2D55"/><path d="M12 20h4l2-3.5 3 7 2-3.5h5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // ============================================================================
+  // 100 COMPACT VIVID 3D GLOSSY GIFT LOGOS (Every store product has its own vibrant jewel emblem!)
+  // ============================================================================
+  const MOTIFS = {
+    letter: `<rect x="8.5" y="13" width="23" height="15" rx="3.2" fill="#FFFFFF"/><path d="M9.5 14.2 20 21.6l10.5-7.4" stroke="#E11D48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="21.5" r="3" fill="#F43F5E"/><path d="M18.9 21.3c0-.7.6-1.1 1.1-.5.5-.6 1.1-.2 1.1.5 0 .8-1.1 1.5-1.1 1.5s-1.1-.7-1.1-1.5Z" fill="#FFF"/>`,
+    spark: `<path d="M20 7.5 22.8 16.5 31.5 19.5 22.8 22.5 20 31.5 17.2 22.5 8.5 19.5 17.2 16.5Z" fill="#FFF7D6"/><circle cx="28.5" cy="11.5" r="2.2" fill="#FDE047"/><circle cx="11.5" cy="27.5" r="1.7" fill="#FFFFFF" opacity="0.9"/>`,
+    music: `<path d="M16 26.5V13.5l12-2.8v12.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.5" cy="26.5" r="3.4" fill="#FFF1F2"/><circle cx="25.5" cy="23.2" r="3.4" fill="#FDE047"/>`,
+    balloon: `<ellipse cx="16.5" cy="16.5" rx="5.8" ry="6.8" fill="#FFF1F2"/><ellipse cx="24" cy="18.2" rx="5.2" ry="6.2" fill="#FDE047" opacity="0.92"/><ellipse cx="14.5" cy="13.8" rx="1.6" ry="2.5" transform="rotate(-20 14.5 13.8)" fill="#FFFFFF"/><path d="M16.5 23.5c0 3 2 4.5 2 7M24 24.5c0 2.5-2 3.5-2 6" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.88"/>`,
+    coffee: `<path d="M11 16h14v7.5a5.5 5.5 0 0 1-5.5 5.5h-3A5.5 5.5 0 0 1 11 23.5V16Z" fill="#FFFFFF"/><path d="M25 17.5h2.2a2.6 2.6 0 0 1 0 5.2H25" stroke="#FFFBEB" stroke-width="2.2" stroke-linecap="round"/><path d="M14.5 11.2c0 1.4 1.4 1.4 1.4 2.8M18.5 10.5c0 1.5 1.4 1.5 1.4 3M22.2 11.2c0 1.4 1.4 1.4 1.4 2.8" stroke="#FDE68A" stroke-width="1.8" stroke-linecap="round"/>`,
+    cupcake: `<path d="M13 21.5h14l-1.8 7.5a2 2 0 0 1-2 1.5h-6.4a2 2 0 0 1-2-1.5L13 21.5Z" fill="#FDE68A"/><path d="M11.5 21.5c0-3.5 3.6-6.2 8.5-6.2s8.5 2.7 8.5 6.2H11.5Z" fill="#FFFFFF"/><circle cx="20" cy="13.2" r="2.6" fill="#FF2D55"/><circle cx="15.5" cy="18.6" r="1.1" fill="#F472B6"/><circle cx="24" cy="18.8" r="1.1" fill="#38BDF8"/>`,
+    rose: `<path d="M20 31v-9M20 26.5c3.5-.3 5.5-2 5.8-4.2" stroke="#86EFAC" stroke-width="2.3" stroke-linecap="round"/><path d="M20 10.5c-4.4 0-7.4 3-7.4 6.8 0 3.7 3.2 6.5 7.4 6.5s7.4-2.8 7.4-6.5c0-3.8-3-6.8-7.4-6.8Z" fill="#FFFFFF"/><path d="M16.2 15.6c1.5-2 6.1-2 7.6 0M17.6 18.8c1.1-1.1 3.7-1.1 4.8 0" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>`,
+    butterfly: `<path d="M20 19.5c-2.2-5.5-8.5-9.5-10.5-5.8-1.8 3.2 1.4 7 5.5 7.6-3.4 1.6-4.5 5.4-1.8 7.2 2.4 1.6 5.6-1.4 6.8-5.2 1.2 3.8 4.4 6.8 6.8 5.2 2.7-1.8 1.6-5.6-1.8-7.2 4.1-.6 7.3-4.4 5.5-7.6-2-3.7-8.3.3-10.5 5.8Z" fill="#FFFFFF"/><rect x="19" y="13.5" width="2" height="13.5" rx="1" fill="#FDE047"/>`,
+    blossom: `<circle cx="20" cy="12.5" r="4.2" fill="#FFF1F2"/><circle cx="27" cy="17.8" r="4.2" fill="#FFF1F2"/><circle cx="24.4" cy="26" r="4.2" fill="#FFF1F2"/><circle cx="15.6" cy="26" r="4.2" fill="#FFF1F2"/><circle cx="13" cy="17.8" r="4.2" fill="#FFF1F2"/><circle cx="20" cy="20" r="3.4" fill="#FDE047"/>`,
+    kiss: `<path d="M9.5 20.5c3.2-4.6 7.2-4.6 10.5-1.6 3.3-3 7.3-3 10.5 1.6-3.2 5.4-7.5 7.2-10.5 7.2s-7.3-1.8-10.5-7.2Z" fill="#FFFFFF"/><path d="M13 20.6h14" stroke="#E11D48" stroke-width="1.9" stroke-linecap="round"/>`,
+    candy: `<rect x="13" y="13" width="14" height="14" rx="7" fill="#FFFFFF"/><path d="M13 15.5 8.5 12.5v15L13 24.5M27 15.5l4.5-3v15L27 24.5" fill="#FDE047" opacity="0.92"/><path d="M16.5 17.2c1.8-1.8 5.2-1.8 7 0M16.5 22.8c1.8 1.8 5.2 1.8 7 0" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>`,
+    sunflower: `<circle cx="20" cy="11.5" r="3.2" fill="#FEF08A"/><circle cx="26.5" cy="14" r="3.2" fill="#FEF08A"/><circle cx="28.5" cy="20" r="3.2" fill="#FEF08A"/><circle cx="26.5" cy="26" r="3.2" fill="#FEF08A"/><circle cx="20" cy="28.5" r="3.2" fill="#FEF08A"/><circle cx="13.5" cy="26" r="3.2" fill="#FEF08A"/><circle cx="11.5" cy="20" r="3.2" fill="#FEF08A"/><circle cx="13.5" cy="14" r="3.2" fill="#FEF08A"/><circle cx="20" cy="20" r="5.5" fill="#78350F"/><circle cx="18.6" cy="18.6" r="1.4" fill="#FDE047" opacity="0.65"/>`,
+    clover: `<circle cx="16" cy="15.5" r="4.8" fill="#FFFFFF"/><circle cx="24" cy="15.5" r="4.8" fill="#FFFFFF"/><circle cx="16" cy="23.2" r="4.8" fill="#DCFCE7"/><circle cx="24" cy="23.2" r="4.8" fill="#DCFCE7"/><path d="M20 24.5c0 3 1.4 5 3.2 6.2" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>`,
+    ribbon: `<path d="M20 20c-4.5-6.5-10-4.5-10 0s5.5 6.5 10 0Zm0 0c4.5-6.5 10-4.5 10 0s-5.5 6.5-10 0Z" fill="#FFFFFF"/><path d="M18.5 22.5 14 30.5M21.5 22.5 26 30.5" stroke="#FFF1F2" stroke-width="2.6" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="#FDE047"/>`,
+    berry: `<path d="M20 30.5c-5.2-2.2-8.2-7.2-8.2-11.6 0-3.2 2.5-5.2 5.6-5.2 1.2 0 2 .5 2.6 1.2.6-.7 1.4-1.2 2.6-1.2 3.1 0 5.6 2 5.6 5.2 0 4.4-3 9.4-8.2 11.6Z" fill="#FFFFFF"/><path d="M15.5 13c1.8-2.2 7.2-2.2 9 0" stroke="#86EFAC" stroke-width="2.4" stroke-linecap="round"/><circle cx="17" cy="19" r="1" fill="#E11D48"/><circle cx="22.5" cy="20" r="1" fill="#E11D48"/><circle cx="19.8" cy="24" r="1" fill="#E11D48"/>`,
+    candle: `<rect x="14.5" y="18" width="11" height="12.5" rx="2.6" fill="#FFFFFF"/><path d="M20 8.5c2.8 3 3.2 6.2 0 8.2-3.2-2-2.8-5.2 0-8.2Z" fill="#FEF08A"/><path d="M17.5 22.5h5" stroke="#FB923C" stroke-width="2" stroke-linecap="round"/>`,
+    cocktail: `<path d="M10.5 12h19L20 22.5 10.5 12Z" fill="#FFFFFF"/><path d="M20 22.5V30m-4.5 0h9" stroke="#FFFBEB" stroke-width="2.3" stroke-linecap="round"/><circle cx="25.5" cy="11.5" r="2.8" fill="#FDE047"/>`,
+    chocolate: `<rect x="10" y="12.5" width="20" height="16.5" rx="3.5" fill="#FFFFFF"/><path d="M10 19.5h20M20 12.5v16.5" stroke="#F59E0B" stroke-width="2.2"/><circle cx="20" cy="19.5" r="3.2" fill="#F43F5E"/>`,
+    diamond: `<path d="M13 12.5h14l4.5 6.5L20 30.5 8.5 19 13 12.5Z" fill="#FFFFFF"/><path d="M8.5 19h23M15.5 12.5 20 30.5l4.5-18" stroke="#38BDF8" stroke-width="1.5" opacity="0.65"/>`,
+    scroll: `<rect x="11.5" y="10.5" width="17" height="19" rx="3.2" fill="#FFFFFF"/><path d="M15 16h10M15 20h10M15 24h6.5" stroke="#D97706" stroke-width="2" stroke-linecap="round"/><circle cx="26.5" cy="25.5" r="3" fill="#F43F5E"/>`,
+    camera: `<rect x="9" y="13.5" width="22" height="15" rx="3.8" fill="#FFFFFF"/><path d="M14.5 13.5 16.5 10.5h7l2 3" fill="#FDE047"/><circle cx="20" cy="21" r="4.5" fill="#1E293B"/><circle cx="20" cy="21" r="2.2" fill="#38BDF8"/>`,
+    tulip: `<path d="M20 30.5v-8.5m-4.5 6.5 4.5-5 4.5 5" stroke="#86EFAC" stroke-width="2.2" stroke-linecap="round"/><path d="M13.5 12c0 5.5 2.8 9 6.5 9s6.5-3.5 6.5-9l-3.2 2.6-3.3-4.1-3.3 4.1L13.5 12Z" fill="#FFFFFF"/>`,
+    heart: `<path d="M20 30.5s-9.5-5.8-11.2-11.2C7.4 15 10.2 11 14.3 11c2.4 0 4.3 1.3 5.7 3.2 1.4-1.9 3.3-3.2 5.7-3.2 4.1 0 6.9 4 5.5 8.3-1.7 5.4-11.2 11.2-11.2 11.2Z" fill="#FFFFFF"/><ellipse cx="14.5" cy="15.5" rx="2.6" ry="1.4" transform="rotate(-32 14.5 15.5)" fill="#FDE047" opacity="0.72"/>`,
+    lock: `<path d="M14.5 18v-3.5a5.5 5.5 0 0 1 11 0V18" stroke="#FEF08A" stroke-width="2.6" stroke-linecap="round"/><rect x="11" y="18" width="18" height="12.5" rx="3.8" fill="#FFFFFF"/><circle cx="20" cy="24" r="2.2" fill="#F43F5E"/>`,
+    key: `<circle cx="14.5" cy="20" r="5.5" stroke="#FFFFFF" stroke-width="2.8"/><path d="M20 20h11m-3.2 0v4m-3.5-4v2.8" stroke="#FEF08A" stroke-width="2.6" stroke-linecap="round"/>`,
+    champagne: `<path d="M13 10.5h6l-1.2 9a3 3 0 0 1-5.8 0l1-9ZM21 10.5h6l-1 9a3 3 0 0 1-5.8 0l.8-9Z" fill="#FFFFFF"/><path d="M15.5 22.5V30m-3 0h6M24.5 22.5V30m-3 0h6" stroke="#FEF08A" stroke-width="2" stroke-linecap="round"/>`,
+    crown: `<path d="M8.5 27.5h23l-2.2-13.5-5.3 5L20 10.5 16 19l-5.3-5-2.2 13.5Z" fill="#FFFFFF"/><circle cx="20" cy="10.5" r="2" fill="#FDE047"/><circle cx="10.8" cy="14" r="1.7" fill="#FDE047"/><circle cx="29.2" cy="14" r="1.7" fill="#FDE047"/>`,
+    ring: `<circle cx="20" cy="23.5" r="7.2" stroke="#FEF08A" stroke-width="2.8"/><path d="M15.2 14 20 9.2 24.8 14 20 17.6 15.2 14Z" fill="#FFFFFF"/>`,
+    teddy: `<circle cx="13.2" cy="13.2" r="3.8" fill="#FEF3C7"/><circle cx="26.8" cy="13.2" r="3.8" fill="#FEF3C7"/><circle cx="20" cy="21" r="8.2" fill="#FFFFFF"/><circle cx="17.2" cy="19.2" r="1.2" fill="#1E293B"/><circle cx="22.8" cy="19.2" r="1.2" fill="#1E293B"/><ellipse cx="20" cy="23.6" rx="3.4" ry="2.4" fill="#FDE68A"/>`,
+    perfume: `<rect x="15.5" y="9.5" width="9" height="4.2" rx="1.6" fill="#FEF08A"/><rect x="11.5" y="15.2" width="17" height="15" rx="4.2" fill="#FFFFFF"/><rect x="15" y="19.5" width="10" height="6.2" rx="1.6" fill="#F43F5E" opacity="0.22"/>`,
+    trophy: `<path d="M12.5 10.5h15v6.5a7.5 7.5 0 0 1-15 0v-6.5Z" fill="#FFFFFF"/><path d="M12.5 13h-3a2.2 2.2 0 0 0 0 4.4h3M27.5 13h3a2.2 2.2 0 0 1 0 4.4h-3M20 24.5V29m-4.5 1.5h9" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>`,
+    car: `<path d="M9.5 23.5 12.2 16a3 3 0 0 1 2.8-2h10a3 3 0 0 1 2.8 2l2.7 7.5v3.5h-21v-3.5Z" fill="#FFFFFF"/><circle cx="14" cy="27.5" r="2.8" fill="#1E293B" stroke="#FEF08A" stroke-width="1.5"/><circle cx="26" cy="27.5" r="2.8" fill="#1E293B" stroke="#FEF08A" stroke-width="1.5"/>`,
+    fire: `<path d="M20.5 8.5c3.5 4.2 7.5 7.8 7.5 13.2a8 8 0 1 1-16 0c0-3.2 1.6-6.2 4-8.2-.2 2.2 1 3.5 2.4 3.5 1.4 0 1.4-4 2.1-8.5Z" fill="#FFFFFF"/><path d="M20 19.5c2 2 3.2 3.8 3.2 5.7a3.2 3.2 0 1 1-6.4 0c0-1.9 1.2-3.7 3.2-5.7Z" fill="#FDE047"/>`,
+    galaxy: `<circle cx="20" cy="20" r="6.8" fill="#FFFFFF"/><ellipse cx="20" cy="20" rx="13.5" ry="4.4" transform="rotate(-22 20 20)" stroke="#FEF08A" stroke-width="2.3"/><circle cx="29" cy="12" r="1.7" fill="#FFFFFF"/>`,
+    jet: `<path d="M20 8.5 23 18l8.5 4v2.6L23 22.8l-.8 5.2 3 2v1.6L20 30.2l-5.2 1.4V30l3-2-.8-5.2-8.5 1.8V22l8.5-4L20 8.5Z" fill="#FFFFFF"/>`,
+    yacht: `<path d="M8.5 24h23l-3 5.5H11.5L8.5 24Z" fill="#FFFFFF"/><path d="M13 24V17.5h11l3.5 6.5H13Z" fill="#E0F2FE"/><path d="M16 17.5V13h5.5v4.5" fill="#FEF08A"/>`,
+    castle: `<path d="M10 30V17h4v3h3v-6l3-3.5 3 3.5v6h3v-3h4v13H10Z" fill="#FFFFFF"/><path d="M17.5 30v-5.5a2.5 2.5 0 0 1 5 0V30" fill="#F43F5E" opacity="0.35"/>`,
+    watch: `<rect x="15.5" y="8" width="9" height="4.5" rx="1.6" fill="#FEF08A"/><rect x="15.5" y="27.5" width="9" height="4.5" rx="1.6" fill="#FEF08A"/><circle cx="20" cy="20" r="7.5" fill="#FFFFFF"/><path d="M20 15.8V20l3 2" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round"/>`,
+    moon: `<path d="M25.5 24.5A8.5 8.5 0 0 1 15.2 11a8.8 8.8 0 1 0 12.6 11.4 8.2 8.2 0 0 1-2.3 2.1Z" fill="#FFFFFF"/><circle cx="26.2" cy="13.5" r="2" fill="#FEF08A"/>`,
+    bag: `<path d="M11 16.5h18l1.4 13a2.4 2.4 0 0 1-2.4 2.5H12a2.4 2.4 0 0 1-2.4-2.5L11 16.5Z" fill="#FFFFFF"/><path d="M15.5 16.5v-2a4.5 4.5 0 0 1 9 0v2" stroke="#FEF08A" stroke-width="2.4" stroke-linecap="round"/>`,
+    heels: `<path d="M10 27.5h19.5c.8 0 1.4-1 .8-1.7-2.6-2.8-6-2.8-9.2-6.6l-3.4-5.2-2.2 1.8 1.5 6.2-7 3.2v2.3Z" fill="#FFFFFF"/><rect x="10.2" y="25" width="2.2" height="5" rx="1" fill="#FEF08A"/>`,
+    mic: `<rect x="15.5" y="9.5" width="9" height="13" rx="4.5" fill="#FFFFFF"/><path d="M12.5 19a7.5 7.5 0 0 0 15 0M20 26.5V31m-4 0h8" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>`,
+    ticket: `<path d="M9 14.5a2.5 2.5 0 0 1 2.5-2.5h17a2.5 2.5 0 0 1 2.5 2.5v3.2a2.3 2.3 0 0 0 0 4.6v3.2a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 9 25.5v-3.2a2.3 2.3 0 0 0 0-4.6v-3.2Z" fill="#FFFFFF"/><path d="M20 15.8 21.3 18.6l3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4L20 15.8Z" fill="#F59E0B"/>`,
   };
+
+  // Explicit 1-to-1 vibrant palette + motif mapping for ALL 100 catalog slugs
+  const GIFT_STYLES = {
+    'carta-lacrada': ['letter', '#FF2E63', '#FF758F'],
+    'destello-dulce': ['spark', '#F59E0B', '#FDE047'],
+    'nota-musical': ['music', '#EC4899', '#A855F7'],
+    'globos-corazon': ['balloon', '#F43F5E', '#FB7185'],
+    'cafe-manana': ['coffee', '#B45309', '#F59E0B'],
+    'cupcake-rosa': ['cupcake', '#EC4899', '#F472B6'],
+    'rosa-eterna': ['rose', '#E11D48', '#FB7185'],
+    'mariposa-cristal': ['butterfly', '#2563EB', '#38BDF8'],
+    'flor-cerezo': ['blossom', '#F472B6', '#FBCFE8'],
+    'beso-estelar': ['kiss', '#E11D48', '#F43F5E'],
+    'corazon-azucar': ['candy', '#FB7185', '#F472B6'],
+    'girasol-oro': ['sunflower', '#EA580C', '#FACC15'],
+    'trebol-suerte': ['clover', '#059669', '#34D399'],
+    'helado-fresa': ['cupcake', '#DB2777', '#F9A8D4'],
+    'lazo-seda': ['ribbon', '#F43F5E', '#EC4899'],
+    'fresas-chocolate': ['berry', '#BE123C', '#FB7185'],
+    'vela-aromatica': ['candle', '#EA580C', '#FDBA74'],
+    'coctel-tropical': ['cocktail', '#F97316', '#FACC15'],
+    'galleta-fortuna': ['scroll', '#D97706', '#FCD34D'],
+    'bombones-belgas': ['chocolate', '#92400E', '#F59E0B'],
+    'estrella-fugaz': ['spark', '#4F46E5', '#818CF8'],
+    'gema-rubi': ['diamond', '#DC2626', '#FB7185'],
+    'poema-secreto': ['scroll', '#C2410C', '#FB923C'],
+    'paleta-amor': ['candy', '#EC4899', '#38BDF8'],
+    'selfie-brillo': ['camera', '#4F46E5', '#EC4899'],
+
+    'ramo-tulipanes': ['tulip', '#DB2777', '#F472B6'],
+    'carta-botella': ['letter', '#0284C7', '#38BDF8'],
+    'caja-macarons': ['cupcake', '#F43F5E', '#A855F7'],
+    'flecha-cupido': ['heart', '#E11D48', '#F59E0B'],
+    'orquidea-real': ['blossom', '#9333EA', '#E879F9'],
+    'disco-vinilo': ['music', '#312E81', '#EC4899'],
+    'candado-amor': ['lock', '#D97706', '#F59E0B'],
+    'copa-rose': ['cocktail', '#BE123C', '#F472B6'],
+    'lluvia-petalos': ['rose', '#F43F5E', '#F472B6'],
+    'llave-corazon': ['key', '#D97706', '#FBBF24'],
+    'atardecer-playa': ['sunflower', '#F97316', '#EC4899'],
+    'reloj-arena': ['watch', '#B45309', '#FBBF24'],
+    'serenata-nocturna': ['music', '#6D28D9', '#C084FC'],
+    'pulsera-perlas': ['ring', '#0EA5E9', '#A855F7'],
+    'paseo-gondola': ['yacht', '#0284C7', '#2DD4BF'],
+    'baile-luna': ['moon', '#4338CA', '#818CF8'],
+    'aretes-zafiro': ['diamond', '#1D4ED8', '#38BDF8'],
+    'oso-vip': ['teddy', '#C2410C', '#F59E0B'],
+    'ramo-12-rosas': ['tulip', '#E11D48', '#FB7185'],
+    'collar-corazon': ['heart', '#DB2777', '#F472B6'],
+    'globo-aerostatico': ['balloon', '#EA580C', '#F43F5E'],
+    'perfume-paris': ['perfume', '#B45309', '#F472B6'],
+    'brindis-champan': ['champagne', '#CA8A04', '#FDE047'],
+    'cena-velas': ['candle', '#C2410C', '#FB7185'],
+    'corazon-cristal': ['heart', '#EC4899', '#8B5CF6'],
+
+    'anillo-promesa': ['ring', '#D97706', '#FB7185'],
+    'lentes-lujo': ['spark', '#0F172A', '#38BDF8'],
+    'camara-leica': ['camera', '#1E293B', '#F59E0B'],
+    'microfono-oro': ['mic', '#CA8A04', '#FACC15'],
+    'guitarra-vip': ['music', '#DC2626', '#F97316'],
+    'fuegos-gala': ['spark', '#E11D48', '#8B5CF6'],
+    'ticket-concierto': ['ticket', '#7C3AED', '#EC4899'],
+    'violin-concierto': ['music', '#B45309', '#FB923C'],
+    'botella-moet': ['champagne', '#B45309', '#FBBF24'],
+    'diamante-rosa': ['diamond', '#EC4899', '#F472B6'],
+    'zapatos-cristal': ['heels', '#E11D48', '#C084FC'],
+    'ramo-50-rosas': ['rose', '#9F1239', '#F43F5E'],
+    'corona-corazones': ['crown', '#D97706', '#F43F5E'],
+    'bolso-disenador': ['bag', '#9F1239', '#EC4899'],
+    'tiara-princesa': ['crown', '#9333EA', '#E879F9'],
+    'latido-infinito': ['fire', '#E11D48', '#F97316'],
+    'reloj-suizo': ['watch', '#1E3A8A', '#38BDF8'],
+    'collar-esmeraldas': ['diamond', '#059669', '#34D399'],
+    'caballo-blanco': ['spark', '#4F46E5', '#C084FC'],
+    'moto-deportiva': ['car', '#DC2626', '#F97316'],
+    'escultura-cupido': ['heart', '#D97706', '#FDE047'],
+    'cofre-tesoro': ['trophy', '#B45309', '#FACC15'],
+    'estatuilla-fama': ['trophy', '#CA8A04', '#F97316'],
+    'corona-zafiros': ['crown', '#1D4ED8', '#38BDF8'],
+    'anillo-rubi': ['ring', '#BE123C', '#FB7185'],
+
+    'auto-deportivo': ['car', '#DC2626', '#F43F5E'],
+    'collar-diamantes': ['diamond', '#0284C7', '#38BDF8'],
+    'alfombra-roja': ['ticket', '#B91C1C', '#F59E0B'],
+    'trofeo-top': ['trophy', '#CA8A04', '#FDE047'],
+    'fenix-rubi': ['fire', '#EA580C', '#F43F5E'],
+    'castillo-rosas': ['castle', '#E11D48', '#C084FC'],
+    'viaje-paris': ['castle', '#7C3AED', '#F472B6'],
+    'reloj-tourbillon': ['watch', '#B45309', '#FACC15'],
+    'dragon-cristal': ['fire', '#059669', '#2DD4BF'],
+    'supercar-cabrio': ['car', '#D97706', '#FACC15'],
+    'lluvia-estrellas': ['galaxy', '#4338CA', '#EC4899'],
+    'anillo-solitario': ['ring', '#0284C7', '#67E8F9'],
+    'diamante-24k': ['heart', '#CA8A04', '#FDE047'],
+    'villa-mar': ['yacht', '#0EA5E9', '#34D399'],
+    'crucero-lujo': ['yacht', '#1D4ED8', '#38BDF8'],
+    'penthouse-ny': ['castle', '#1E293B', '#818CF8'],
+    'corona-imperial': ['crown', '#B45309', '#FACC15'],
+    'mansion-ensueno': ['castle', '#92400E', '#F59E0B'],
+    'cetro-real': ['crown', '#CA8A04', '#F59E0B'],
+    'helicoptero-vip': ['jet', '#0F172A', '#38BDF8'],
+    'isla-privada': ['clover', '#059669', '#0EA5E9'],
+    'galaxia-latidos': ['galaxy', '#6D28D9', '#F43F5E'],
+    'jet-privado': ['jet', '#1E3A8A', '#38BDF8'],
+    'yate-caribe': ['yacht', '#0369A1', '#2DD4BF'],
+    'corona-suprema': ['crown', '#EA580C', '#FDE047'],
+  };
+
+  let uidCounter = 0;
+
+  function renderGiftLogo(giftOrSlug) {
+    const slug = typeof giftOrSlug === 'string' ? giftOrSlug : String(giftOrSlug?.slug || 'rosa-eterna');
+    const accentFallback = (typeof giftOrSlug === 'object' && giftOrSlug?.accent) || '#E11D48';
+    const spec = GIFT_STYLES[slug] || ['heart', accentFallback, '#A855F7'];
+    const [motifKey, c1, c2] = spec;
+    const motif = MOTIFS[motifKey] || MOTIFS.heart;
+    const gid = `gl${++uidCounter}`;
+    return `<svg viewBox="0 0 40 40" fill="none" class="lati2-gift-logo" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gid}a" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="${c1}"/>
+          <stop offset="100%" stop-color="${c2}"/>
+        </linearGradient>
+        <linearGradient id="${gid}b" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46"/>
+          <stop offset="48%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="12" fill="url(#${gid}a)"/>
+      <rect x="1.2" y="1.2" width="37.6" height="37.6" rx="10.8" fill="url(#${gid}b)" stroke="rgba(255,255,255,0.42)" stroke-width="1"/>
+      <g>${motif}</g>
+    </svg>`;
+  }
 
   return {
     ui: (name) => ui[name] || '',
-    gift: (slug) => gifts[slug] || gifts['rosa-eterna'],
+    gift: (slug) => renderGiftLogo(slug),
+    giftLogo: (giftOrSlug) => renderGiftLogo(giftOrSlug),
   };
 })();
+
