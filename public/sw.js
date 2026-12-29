@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v54 Compact 3D Store Logos + AI Gift Messages + Live Support) */
-const CACHE_NAME = 'lati2-v54-store-ai-support';
+/* Lati2 — Service Worker (v55 Bulletproof DM Chat + Live Support + Store Logos) */
+const CACHE_NAME = 'lati2-v55-chat-support-fix';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

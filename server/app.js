@@ -32,7 +32,7 @@ const {
   getGalleryQuota,
   getCurrentGalleryMonthInfo,
 } = require('./db');
-const { sendPseudoEmail } = require('./mailer');
+const { sendPseudoEmail, isRealEmailConfigured } = require('./mailer');
 const { getDriveStatus, backupSnapshotToDrive } = require('./driveBackup');
 const {
   securityHeadersMiddleware,
@@ -217,9 +217,15 @@ const uploadProfileMedia = multer({
 });
 
 function attachAuth(req, _res, next) {
-  const token = req.cookies?.latido_session || req.headers['x-session-token'];
+  const candidates = [];
+  if (req.cookies?.latido_session) candidates.push(String(req.cookies.latido_session));
+  if (req.headers['x-session-token']) {
+    const hdrTok = String(req.headers['x-session-token']);
+    if (!candidates.includes(hdrTok)) candidates.push(hdrTok);
+  }
   req.user = null;
-  if (token) {
+  req.sessionToken = null;
+  for (const token of candidates) {
     const row = db
       .prepare(
         `SELECT u.* FROM sessions s
@@ -227,7 +233,11 @@ function attachAuth(req, _res, next) {
          WHERE s.token = ? AND s.expires_at > datetime('now')`
       )
       .get(token);
-    if (row) req.user = row;
+    if (row) {
+      req.user = row;
+      req.sessionToken = token;
+      break;
+    }
   }
   next();
 }
@@ -782,11 +792,13 @@ app.get('/api/bootstrap', (req, res) => {
     stats,
     gifts,
     me: req.user ? sanitizeUser(req.user, { includePrivate: true }) : null,
+    sessionToken: req.user && req.sessionToken ? req.sessionToken : null,
     inventory,
     inventoryTotal,
     pendingInventory,
     pendingInventoryTotal,
     unreadNotifications,
+    unreadDmCount: req.user ? getDmUnreadSummary(req.user.id).unreadCount : 0,
     spotlightUsers: [...topRising, ...topRanked],
     featuredPhotoMeta: featuredRow ? buildPhotosMeta(featuredRow, req.user) : {},
     featuredProfile: featuredRow ? buildProfilePayload(featuredRow, req.user) : null,

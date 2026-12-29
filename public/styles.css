@@ -13837,3 +13837,45 @@ html[data-dark-theme="1"] .section-header .section-eyebrow {
   color: rgba(255, 255, 255, 0.88);
   text-shadow: 0 1px 10px rgba(15, 10, 32, 0.36);
 }
+
+/* ============================================================================
+   V55: BULLETPROOF DM MOBILE HEADER + CHECKOUT CHIPS + SILK DM THREAD POLISH
+   ============================================================================ */
+@media (max-width: 480px) {
+  .dm-v30-top {
+    padding: 14px 12px 4px !important;
+  }
+  .dm-v30-head {
+    gap: 6px !important;
+  }
+  .dm-v30-title-group {
+    gap: 6px !important;
+    min-width: 0;
+  }
+  .dm-v30-title-group h1 {
+    font-size: 21px !important;
+  }
+  .dm-v30-shield-chip {
+    padding: 0 7px !important;
+    font-size: 10px !important;
+  }
+  .dm-v30-head-actions {
+    gap: 5px !important;
+    flex-shrink: 0;
+  }
+  .dm-v30-icon-btn {
+    width: 34px !important;
+    height: 34px !important;
+  }
+}
+
+.chk-quick-chips {
+  flex-wrap: wrap !important;
+}
+
+html[data-dark-theme="1"] body.dm-thread-open .dm-shell,
+html[data-dark-theme="1"] body.dm-thread-open .dm-shell.dm-v30 {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}

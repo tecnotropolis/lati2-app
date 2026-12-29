@@ -232,7 +232,11 @@
           await new Promise((r) => setTimeout(r, 350));
           continue;
         }
-        throw new Error(isAbort ? 'Conexión lenta. Toca de nuevo para reintentar.' : err.message || 'Error de conexión.');
+        const finalErr = new Error(
+          isAbort ? 'Conexión lenta. Toca de nuevo para reintentar.' : err.message || 'Error de conexión.'
+        );
+        if (err && typeof err.status === 'number') finalErr.status = err.status;
+        throw finalErr;
       } finally {
         clearTimeout(timer);
       }
@@ -3309,6 +3313,10 @@
     state.stats = data.stats || state.stats;
     state.gifts = data.gifts || [];
     state.me = data.me || null;
+    if (!fromCache) {
+      if (data.sessionToken) saveSessionToken(data.sessionToken);
+      else if (!data.me) clearSessionToken();
+    }
     state.inventory = data.inventory || [];
     state.inventoryTotal = Number(data.inventoryTotal || 0);
     state.pendingInventory = data.pendingInventory || [];
@@ -3344,7 +3352,19 @@
     renderSpotlightChips();
     renderPackagesAndStore();
 
-    if (aliasParam) {
+    // Never kick the user out of Chat / Store / Feed / Ranking / Profile if they already navigated there while bootstrap was in flight!
+    const alreadyInOtherView =
+      !fromCache &&
+      !aliasParam &&
+      !isDescargarPath &&
+      state.me &&
+      ['chat', 'store', 'feed', 'ranking', 'profile'].includes(state.activeView);
+
+    if (alreadyInOtherView) {
+      if (state.activeView === 'chat' && typeof window.__lati2RefreshDm === 'function') {
+        window.__lati2RefreshDm();
+      }
+    } else if (aliasParam) {
       state.viewingExplicitProfile = true;
       setActiveView('heart', { forceHeart: true });
     } else if (isDescargarPath || !state.me) {
@@ -7673,38 +7693,40 @@
             <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
             <strong>Inicia sesión para ver tus mensajes</strong>
             <p>Tus conversaciones privadas y grupos aparecerán aquí al entrar a tu cuenta.</p>
+            <div class="dm-empty-quick-btns">
+              <button type="button" class="dm-empty-cta is-primary" id="btn-dm-guest-login">Entrar a mi cuenta</button>
+            </div>
           </div>`;
+          $('#btn-dm-guest-login')?.addEventListener('click', () => openAuthDialog('login'));
         }
         return;
       }
       const reqSeq = ++dmState.inboxReqSeq;
-      // 0ms Instant Cached Render or crisp loading state before refreshing
       if (!keepOpenThread) {
         dmState.openThread = null;
         dmState.openGroup = null;
         clearPendingMedia();
         clearReplyQuote();
-        renderDmThread();
+        try { renderDmThread(); } catch { /* safe */ }
       }
       if (dmState.inboxLoaded) {
-        renderDmInbox();
+        try { renderDmInbox(); } catch { /* safe */ }
       } else {
         const list = $('#dm-threads-list');
         if (list) {
           list.innerHTML = `<div class="dm-loading-state"><span class="dm-loading-spinner" aria-hidden="true"></span><span>Cargando tus mensajes…</span></div>`;
         }
       }
-      // Load active people rail in parallel instead of waiting for threads to finish
       loadDmQuickPeople();
       try {
         const [threadsRes, groupsRes] = await Promise.all([
-          api('/api/chat/threads'),
-          api('/api/chat/groups').catch(() => ({ active: [], invites: [], archived: [] })),
+          api('/api/chat/threads', { timeoutMs: 7500 }),
+          api('/api/chat/groups', { timeoutMs: 7500 }).catch(() => ({ active: [], invites: [], archived: [] })),
         ]);
         if (reqSeq !== dmState.inboxReqSeq) return;
-        dmState.activeThreads = Array.isArray(threadsRes.active) ? threadsRes.active : [];
-        dmState.requestThreads = Array.isArray(threadsRes.requests) ? threadsRes.requests : [];
-        dmState.archivedThreads = Array.isArray(threadsRes.archived) ? threadsRes.archived : [];
+        dmState.activeThreads = Array.isArray(threadsRes.active) ? threadsRes.active.filter((t) => t && t.otherUser) : [];
+        dmState.requestThreads = Array.isArray(threadsRes.requests) ? threadsRes.requests.filter((t) => t && t.otherUser) : [];
+        dmState.archivedThreads = Array.isArray(threadsRes.archived) ? threadsRes.archived.filter((t) => t && t.otherUser) : [];
         dmState.activeGroups = Array.isArray(groupsRes.active) ? groupsRes.active : [];
         dmState.inviteGroups = Array.isArray(groupsRes.invites) ? groupsRes.invites : [];
         dmState.archivedGroups = Array.isArray(groupsRes.archived) ? groupsRes.archived : [];
@@ -7716,9 +7738,22 @@
         if (reqSeq !== dmState.inboxReqSeq) return;
         if (err?.status === 401) {
           state.me = null;
+          dmState.inboxLoaded = false;
           clearSessionToken();
           try { localStorage.removeItem(BOOT_CACHE_KEY); } catch { /* ok */ }
           renderAuthChrome();
+          const list = $('#dm-threads-list');
+          if (list) {
+            list.innerHTML = `<div class="dm-empty-state">
+              <div class="dm-empty-ico"><span class="svg-ico">${ICONS.ui('shield')}</span></div>
+              <strong>Tu sesión expiró</strong>
+              <p>Inicia sesión de nuevo para abrir tus mensajes privados al instante.</p>
+              <div class="dm-empty-quick-btns">
+                <button type="button" class="dm-empty-cta is-primary" id="btn-dm-relogin">Iniciar sesión</button>
+              </div>
+            </div>`;
+            $('#btn-dm-relogin')?.addEventListener('click', () => openAuthDialog('login'));
+          }
           showToast('Tu sesión expiró. Inicia sesión de nuevo para abrir tus mensajes.');
           openAuthDialog('login');
           return;
@@ -8226,6 +8261,7 @@
         openAuthDialog('register');
         return;
       }
+      dmState.openingDirect = false;
       dmState.openThread = null;
       dmState.openGroup = null;
       setActiveView('chat');
@@ -10507,12 +10543,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v54-store-ai-support').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v55-chat-support-fix').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=54')
+        .register('/sw.js?v=55')
         .then((reg) => {
           reg.update().catch(() => {});
         })
