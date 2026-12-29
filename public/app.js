@@ -412,12 +412,26 @@
       crown.hidden = true;
     }
 
+    const pctRounded = Math.min(100, Math.round(pct));
     $('#heart-gifts-count').textContent = p.giftsReceived.toLocaleString('es-VE');
     $('#heart-meter-fill').style.width = `${pct}%`;
     $('#heart-progressbar').setAttribute('aria-valuenow', String(Math.min(goal, p.giftsReceived)));
     $('#heart-status-caption').textContent = p.isRanked
       ? `Corazón lleno · Top #${p.rankPosition}`
       : `Faltan ${p.remainingToRank} para Top Latidos`;
+
+    const kickerEl = $('#pearl-hero-kicker');
+    if (kickerEl) {
+      kickerEl.textContent = p.isRanked
+        ? `TOP LATIDO #${p.rankPosition} EN VIVO`
+        : `CORAZÓN LATI2 · ${pctRounded}%`;
+    }
+    const floatPctEl = $('#pearl-float-pct-val');
+    if (floatPctEl) floatPctEl.textContent = `${pctRounded}%`;
+    const floatRankEl = $('#pearl-float-rank-val');
+    if (floatRankEl) {
+      floatRankEl.textContent = p.isRanked ? `Top #${p.rankPosition}` : `Faltan ${p.remainingToRank}`;
+    }
 
     $('#heart-page-title').textContent = p.displayName;
     $('#owner-alias-text').textContent = `@${p.alias}`;
@@ -446,7 +460,7 @@
       }
     }
 
-    // Inline Instagram-style stats
+    // Editorial 3-column hairline metrics
     $('#owner-stat-gifts').textContent = p.giftsReceived.toLocaleString('es-VE');
     $('#owner-stat-followers').textContent = p.followersCount.toLocaleString('es-VE');
     $('#owner-stat-rank').textContent = p.isRanked ? `#${p.rankPosition}` : `${p.progressPct}%`;
@@ -478,7 +492,7 @@
         ? 'Regalo gratis'
         : hasCredits
         ? `Regalar (${state.me.giftCredits})`
-        : 'Enviar regalo';
+        : 'Enviar Regalo';
     }
 
     const dmProfileBtn = $('#btn-dm-profile');
@@ -499,63 +513,48 @@
 
     renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwnProfile, p.displayName, p.alias);
     const totalPhotos = (p.gallery || []).length;
-    $('#gallery-counter').textContent = `${totalPhotos} ${totalPhotos === 1 ? 'publicación' : 'publicaciones'} · Post 1080×1200 y Reels 9:16`;
+    $('#gallery-counter').textContent = `${totalPhotos}`;
 
-    // Smart Productive Strip (Owner: Viral QR + Boost Heart | Visitor: 1-Tap Express Gifts)
+    // Bento Card 2: Propuesta 1 "Tienda de Regalos ($1 - $5)" 2x2 Mini Cards (+ Owner Quick Actions)
     const smartStrip = $('#sp-smart-strip');
     if (smartStrip) {
-      if (isOwnProfile) {
-        const invReady = Number(state.inventoryTotal || 0);
-        const milestone = p.isRanked
-          ? `Top #${p.rankPosition}`
-          : `Faltan ${p.remainingToRank} para Top`;
-        smartStrip.innerHTML = `
-          <div class="sp-smart-head">
-            <span>Impulsa tu corazón</span>
-            <span class="sp-smart-badge">${escapeHtml(milestone)}</span>
-          </div>
-          <div class="sp-smart-owner-grid">
-            <button type="button" class="sp-smart-card is-viral" data-smart-action="qr">
-              <span class="sp-smart-emo" aria-hidden="true">✨</span>
-              <span class="sp-smart-txt">
-                <strong>Tarjeta QR viral</strong>
-                <small>WhatsApp, IG y FB</small>
-              </span>
-            </button>
-            <button type="button" class="sp-smart-card is-boost" data-smart-action="${invReady > 0 ? 'inventory' : 'self-boost'}">
-              <span class="sp-smart-emo" aria-hidden="true">${invReady > 0 ? '🎁' : '🔥'}</span>
-              <span class="sp-smart-txt">
-                <strong>${invReady > 0 ? `Usar inventario (${invReady})` : 'Impulsar corazón'}</strong>
-                <small>${invReady > 0 ? 'Aplica tus guardados' : 'Súmate regalos hoy'}</small>
-              </span>
-            </button>
-          </div>`;
-      } else {
-        const allGifts = state.gifts || [];
-        const pick1 = allGifts.find((g) => Number(g.price_usd) <= 1.05) || allGifts[0];
-        const pick2 = allGifts.find((g) => Number(g.price_usd) >= 2.0 && Number(g.price_usd) <= 2.6) || allGifts[Math.floor(allGifts.length / 2)];
-        const pick3 = [...allGifts].reverse().find((g) => Number(g.price_usd) >= 4.5) || allGifts[allGifts.length - 1];
-        const picks = [pick1, pick2, pick3].filter(Boolean);
-        smartStrip.innerHTML = `
-          <div class="sp-smart-head">
-            <span>Impulso rápido a @${escapeHtml(p.alias)}</span>
-            <span class="sp-smart-badge">1 toque</span>
-          </div>
-          <div class="sp-express-grid">
-            ${picks
-              .map((g) => {
-                const pr = Number(g.price_usd || 0);
-                const isVip = pr >= 3.75;
-                return `
-                  <button type="button" class="sp-express-tile${isVip ? ' is-vip' : ''}" data-express-gift="${escapeHtml(g.slug)}">
-                    <span class="sp-express-emo" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
-                    <strong class="sp-express-name">${escapeHtml(g.name)}</strong>
-                    <span class="sp-express-price">$${formatUsd(pr)}</span>
-                  </button>`;
-              })
-              .join('')}
-          </div>`;
-      }
+      const allGifts = state.gifts || [];
+      const pick1 = allGifts.find((g) => Number(g.price_usd) <= 1.05) || allGifts[0];
+      const pick2 = allGifts.find((g) => Number(g.price_usd) >= 2.0 && Number(g.price_usd) <= 2.6) || allGifts[Math.floor(allGifts.length / 3)];
+      const pick3 = allGifts.find((g) => Number(g.price_usd) >= 3.2 && Number(g.price_usd) <= 3.6) || allGifts[Math.floor((allGifts.length * 2) / 3)];
+      const pick4 = [...allGifts].reverse().find((g) => Number(g.price_usd) >= 4.5) || allGifts[allGifts.length - 1];
+      const picks = [pick1, pick2, pick3, pick4].filter((g, idx, arr) => g && arr.findIndex((x) => x.slug === g.slug) === idx);
+      const invReady = Number(state.inventoryTotal || 0);
+
+      smartStrip.innerHTML = `
+        <div class="pearl-mini-store-head">
+          <strong>Tienda de Regalos ($1 - $5)</strong>
+          <span>1 toque</span>
+        </div>
+        <div class="pearl-mini-store-grid">
+          ${picks
+            .map((g) => {
+              const pr = Number(g.price_usd || 0);
+              return `
+                <button type="button" class="pearl-mini-gift-tile" data-express-gift="${escapeHtml(g.slug)}">
+                  <span class="pearl-mini-gift-icon" aria-hidden="true">${escapeHtml(g.emoji || '🎁')}</span>
+                  <strong class="pearl-mini-gift-name">${escapeHtml(g.name)}</strong>
+                  <span class="pearl-mini-gift-price">$${formatUsd(pr)}</span>
+                  <span class="pearl-mini-gift-cta">Enviar</span>
+                </button>`;
+            })
+            .join('')}
+        </div>
+        ${
+          isOwnProfile
+            ? `<div class="pearl-owner-quick-row">
+                <button type="button" class="pearl-owner-pill-btn is-dark" data-smart-action="qr">✨ Tarjeta QR</button>
+                <button type="button" class="pearl-owner-pill-btn" data-smart-action="${invReady > 0 ? 'inventory' : 'self-boost'}">
+                  ${invReady > 0 ? `🎁 Inventario (${invReady})` : '🔥 Impulsar'}
+                </button>
+              </div>`
+            : ''
+        }`;
     }
 
     // Strict Owner-Only Privacy for Gift Senders
@@ -2803,6 +2802,11 @@
       const navBtn = e.target.closest('[data-view]');
       if (navBtn) {
         const target = navBtn.dataset.view;
+        if (target === 'chat' && !state.me) {
+          showToast('Inicia sesión o regístrate gratis para abrir el Chat DM.');
+          openAuthDialog('register');
+          return;
+        }
         // CRITICAL FIX: tapping "Inicio" when logged in ALWAYS returns to YOUR OWN profile (never stuck on someone else!)
         if (target === 'heart' && state.me) {
           if (window.location.pathname !== '/') window.history.replaceState({}, '', '/');
@@ -9215,12 +9219,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v38-reels-og-ai').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v39-pearl-editorial').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=38')
+        .register('/sw.js?v=39')
         .then((reg) => {
           reg.update().catch(() => {});
         })

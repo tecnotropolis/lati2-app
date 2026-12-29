@@ -1,11 +1,11 @@
-/* Lati2 — Service Worker (v38 OG Cards + Posts 1080x1200 & Reels 9:16 + DM Camera & AI Shield) */
-const CACHE_NAME = 'lati2-v38-reels-og-ai';
+/* Lati2 — Service Worker (v39 Perla Editorial Propuesta 1 Redesign) */
+const CACHE_NAME = 'lati2-v39-pearl-editorial';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
   '/assets/brand/mascot-icon.jpg',
   '/assets/brand/mascot-logo.jpg',
-  '/assets/brand/aurora-bg.jpg',
+  '/assets/brand/pearl-silk-bg.jpg',
 ];
 
 self.addEventListener('install', (event) => {
