@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v52 Natural Deeper Backdrops + Floating Light Capsules) */
-const CACHE_NAME = 'lati2-v52-natural-backdrops';
+/* Lati2 — Service Worker (v53 Vibrant 3D Liquid-Silk Wallpapers + Floating Light Capsules) */
+const CACHE_NAME = 'lati2-v53-silk-3d';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

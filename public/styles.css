@@ -12953,16 +12953,16 @@ body.dm-thread-open #dm-inbox-pane {
   box-shadow: 0 6px 14px rgba(124, 58, 237, 0.18) !important;
 }
 .swatch-orb.orb-noche {
-  background: radial-gradient(circle at 30% 25%, #A3AFC8 0%, #5B6782 52%, #434E67 100%) !important;
+  background: radial-gradient(circle at 28% 24%, #E879F9 0%, #7C3AED 48%, #3B1868 100%) !important;
 }
 .swatch-orb.orb-vino {
-  background: radial-gradient(circle at 30% 25%, #D4A6B4 0%, #8E6272 52%, #684452 100%) !important;
+  background: radial-gradient(circle at 28% 24%, #FDBA74 0%, #FB7185 48%, #B83B5E 100%) !important;
 }
 .swatch-orb.orb-abismo {
-  background: radial-gradient(circle at 30% 25%, #90B8DA 0%, #466A8B 52%, #2E4B66 100%) !important;
+  background: radial-gradient(circle at 28% 24%, #67E8F9 0%, #0EA5E9 48%, #1D4ED8 100%) !important;
 }
 .swatch-orb.orb-bosque {
-  background: radial-gradient(circle at 30% 25%, #9CC1B1 0%, #547366 52%, #395348 100%) !important;
+  background: radial-gradient(circle at 28% 24%, #6EE7B7 0%, #10B981 48%, #0B4F4A 100%) !important;
 }
 @media (max-width: 560px) {
   .acct-theme-groups {
@@ -12971,73 +12971,75 @@ body.dm-thread-open #dm-inbox-pane {
 }
 
 /* ============================================================================
-   V42.2 — NATURAL DEEPER BACKDROPS + FLOATING LIGHT PEARL CAPSULES
-   (Pizarra · Terracota · Océano · Salvia — capsules remain crisp & light!)
+   V43 — VIBRANT 3D LIQUID-SILK WALLPAPERS + FLOATING LIGHT PEARL CAPSULES
+   (Amatista · Atardecer · Caribe · Esmeralda — alive 3D silk behind crisp white cards!)
    ============================================================================ */
 .lp-theme-dot.is-dark-opt {
-  background: rgba(255, 255, 255, 0.90) !important;
-  color: #1F2433 !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #161423 !important;
   border: 1px solid rgba(22, 20, 35, 0.14) !important;
 }
 .lp-theme-dot.is-dark-opt.active {
   background: #161423 !important;
   color: #FFFFFF !important;
-  box-shadow: 0 8px 18px rgba(22, 20, 35, 0.22) !important;
+  box-shadow: 0 8px 18px rgba(22, 20, 35, 0.24) !important;
 }
 
 :root[data-theme="noche"] {
-  /* Pizarra Natural — architectural cool slate stone */
-  --nat-bg: #4B566E;
-  --nat-aurora: radial-gradient(circle at 16% 12%, rgba(226, 232, 248, 0.34), transparent 46%),
-                radial-gradient(circle at 86% 18%, rgba(196, 189, 224, 0.28), transparent 48%),
-                radial-gradient(circle at 50% 90%, rgba(148, 163, 196, 0.26), transparent 54%),
-                linear-gradient(155deg, #626E88 0%, #4E5973 50%, #3E4860 100%);
-  --nat-shadow: rgba(26, 33, 48, 0.26);
+  /* Amatista — vibrant royal violet 3D liquid-silk ribbons */
+  --nat-bg: #3D2066;
+  --nat-silk-desk: url('/assets/brand/silk-amatista.jpg');
+  --nat-silk-mob: url('/assets/brand/silk-amatista-mobile.jpg');
+  --nat-shadow: rgba(34, 14, 64, 0.30);
 }
 :root[data-theme="vino"] {
-  /* Terracota / Palo de Rosa — warm organic rosewood & mauve */
-  --nat-bg: #7A505F;
-  --nat-aurora: radial-gradient(circle at 15% 14%, rgba(250, 222, 228, 0.34), transparent 46%),
-                radial-gradient(circle at 86% 20%, rgba(235, 196, 188, 0.28), transparent 48%),
-                radial-gradient(circle at 52% 90%, rgba(186, 134, 150, 0.24), transparent 54%),
-                linear-gradient(155deg, #986A79 0%, #7F5464 50%, #66414F 100%);
-  --nat-shadow: rgba(54, 28, 38, 0.26);
+  /* Atardecer — warm golden coral & velvet rose 3D liquid-silk ribbons */
+  --nat-bg: #D97268;
+  --nat-silk-desk: url('/assets/brand/silk-atardecer.jpg');
+  --nat-silk-mob: url('/assets/brand/silk-atardecer-mobile.jpg');
+  --nat-shadow: rgba(110, 38, 42, 0.26);
 }
 :root[data-theme="abismo"] {
-  /* Océano Sereno — natural Nordic fjord & mineral coastal blue */
-  --nat-bg: #395A7A;
-  --nat-aurora: radial-gradient(circle at 16% 12%, rgba(206, 232, 250, 0.34), transparent 46%),
-                radial-gradient(circle at 85% 20%, rgba(178, 214, 238, 0.28), transparent 48%),
-                radial-gradient(circle at 50% 90%, rgba(124, 170, 206, 0.24), transparent 54%),
-                linear-gradient(155deg, #4E7599 0%, #3B5D7E 50%, #2D4965 100%);
-  --nat-shadow: rgba(18, 36, 56, 0.28);
+  /* Caribe — electric turquoise & sapphire 3D liquid-silk ribbons */
+  --nat-bg: #116D9C;
+  --nat-silk-desk: url('/assets/brand/silk-caribe.jpg');
+  --nat-silk-mob: url('/assets/brand/silk-caribe-mobile.jpg');
+  --nat-shadow: rgba(10, 44, 78, 0.28);
 }
 :root[data-theme="bosque"] {
-  /* Salvia Botánica — organic eucalyptus sage & calm moss */
-  --nat-bg: #456256;
-  --nat-aurora: radial-gradient(circle at 15% 14%, rgba(214, 238, 225, 0.34), transparent 46%),
-                radial-gradient(circle at 85% 20%, rgba(190, 224, 210, 0.26), transparent 48%),
-                radial-gradient(circle at 50% 90%, rgba(134, 176, 158, 0.24), transparent 54%),
-                linear-gradient(155deg, #5B7C6E 0%, #48665A 50%, #385147 100%);
-  --nat-shadow: rgba(20, 42, 34, 0.28);
+  /* Esmeralda — sunlit tropical emerald & crystal jade 3D silk ribbons */
+  --nat-bg: #0D4B46;
+  --nat-silk-desk: url('/assets/brand/silk-esmeralda.jpg');
+  --nat-silk-mob: url('/assets/brand/silk-esmeralda-mobile.jpg');
+  --nat-shadow: rgba(6, 40, 36, 0.30);
 }
 
-/* Deeper Natural Canvas ONLY — Keep all Information Capsules CRISP & LIGHT! */
+/* Vibrant 3D Silk Backdrop ONLY — Keep ALL Information Capsules CRISP & LIGHT! */
 html[data-dark-theme="1"],
 html[data-dark-theme="1"] body {
   background-color: var(--nat-bg) !important;
 }
 html[data-dark-theme="1"] .aurora-backdrop {
-  background: var(--nat-aurora) !important;
+  background-color: var(--nat-bg) !important;
+  background-image: var(--nat-silk-desk) !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
   opacity: 1 !important;
+  filter: none !important;
+}
+@media (max-width: 768px) {
+  html[data-dark-theme="1"] .aurora-backdrop {
+    background-image: var(--nat-silk-mob) !important;
+    background-position: center top !important;
+  }
 }
 html[data-dark-theme="1"] .aurora-backdrop::before,
 html[data-dark-theme="1"] .aurora-backdrop::after {
-  opacity: 0.22 !important;
-  mix-blend-mode: soft-light !important;
+  opacity: 0 !important;
 }
 
-/* Elevated Light Pearl Capsules Floating Cleanly Over the Deeper Natural Background */
+/* Elevated Light Pearl Capsules Floating Cleanly Over the Vibrant 3D Silk Backdrop */
 html[data-dark-theme="1"] .glass-top-header.pearl-top-nav .glass-header-inner,
 html[data-dark-theme="1"] .status-ribbon,
 html[data-dark-theme="1"] .social-profile-card.pearl-hero-card,
@@ -13060,12 +13062,12 @@ html[data-dark-theme="1"] .glass-card,
 html[data-dark-theme="1"] .dm-shell,
 html[data-dark-theme="1"] .dm-shell.dm-v30,
 html[data-dark-theme="1"] .floating-glass-dock {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(255, 255, 255, 0.98) !important;
-  box-shadow: 0 20px 46px var(--nat-shadow), 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+  background: rgba(255, 255, 255, 0.93) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 22px 50px var(--nat-shadow), 0 4px 14px rgba(15, 23, 42, 0.08) !important;
 }
 
-/* Search Pill & Quick Circle Button Floating Light Above Deeper Backdrop */
+/* Search Pill & Quick Circle Button Floating Light Above 3D Silk Backdrop */
 html[data-dark-theme="1"] .glass-search-pill,
 html[data-dark-theme="1"] .glass-circle-btn {
   background: rgba(255, 255, 255, 0.95) !important;
@@ -13073,29 +13075,188 @@ html[data-dark-theme="1"] .glass-circle-btn {
   box-shadow: 0 12px 28px var(--nat-shadow) !important;
 }
 
-/* Text Sitting Directly On the Deeper Background (Footer & Splash) Stays Crisp White */
+/* Text Sitting Directly On the 3D Silk Canvas (Footer & Splash) Stays Crisp White */
 html[data-dark-theme="1"] .site-footer,
 html[data-dark-theme="1"] .site-footer p,
 html[data-dark-theme="1"] .site-footer a,
 html[data-dark-theme="1"] .site-footer span {
-  color: rgba(255, 255, 255, 0.88) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
 }
 html[data-dark-theme="1"] .site-footer a:hover {
   color: #FFFFFF !important;
 }
 html[data-dark-theme="1"] .splash-intro.splash-perla-v42 {
-  background: var(--nat-aurora) !important;
+  background-color: var(--nat-bg) !important;
+  background-image: var(--nat-silk-desk) !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
 }
 html[data-dark-theme="1"] .splash-brand-wordmark {
   color: #FFFFFF !important;
-  text-shadow: 0 4px 18px rgba(15, 23, 42, 0.24);
+  text-shadow: 0 4px 18px rgba(15, 23, 42, 0.34);
 }
 html[data-dark-theme="1"] .splash-brand-sub {
-  color: rgba(255, 255, 255, 0.84) !important;
+  color: rgba(255, 255, 255, 0.90) !important;
+  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.28);
 }
 html[data-dark-theme="1"] .splash-perla-stage .splash-pulse-ring {
-  border-color: rgba(255, 255, 255, 0.34) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
 }
+
+/* ============================================================================
+   V43 — LIGHTBOX VERTICAL (↕) & HORIZONTAL (↔ FOTOS/REELS) SWIPE NAVIGATION
+   ============================================================================ */
+.pv-nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 10px;
+}
+.pv-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(22, 20, 35, 0.06);
+  border: 1px solid rgba(22, 20, 35, 0.07);
+}
+.pv-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #5D5875;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.pv-mode-pill.is-active {
+  background: #161423;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(22, 20, 35, 0.22);
+}
+.pv-mode-count {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(22, 20, 35, 0.09);
+}
+.pv-mode-pill.is-active .pv-mode-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+}
+.pv-index-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4D4866;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(22, 20, 35, 0.06);
+}
+.pv-image-stage {
+  position: relative !important;
+  touch-action: none;
+  user-select: none;
+}
+.pv-stage-nav {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 6;
+}
+.pv-stage-nav[hidden] {
+  display: none !important;
+}
+.pv-stage-nav-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(22, 20, 35, 0.62);
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.pv-stage-nav-btn:hover {
+  background: rgba(22, 20, 35, 0.84);
+  transform: scale(1.06);
+}
+.pv-stage-nav-btn:active {
+  transform: scale(0.92);
+}
+.pv-swipe-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(22, 20, 35, 0.56);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.pv-image-stage.pv-anim-up img,
+.pv-image-stage.pv-anim-up video {
+  animation: pvSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pv-image-stage.pv-anim-down img,
+.pv-image-stage.pv-anim-down video {
+  animation: pvSlideDown 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pv-image-stage.pv-anim-side img,
+.pv-image-stage.pv-anim-side video {
+  animation: pvSlideSide 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pv-image-stage.pv-anim-nudge img,
+.pv-image-stage.pv-anim-nudge video {
+  animation: pvNudge 0.24s ease;
+}
+@keyframes pvSlideUp {
+  from { opacity: 0.35; transform: translate3d(0, 26px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes pvSlideDown {
+  from { opacity: 0.35; transform: translate3d(0, -26px, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes pvSlideSide {
+  from { opacity: 0.35; transform: translate3d(26px, 0, 0) scale(0.98); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes pvNudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  40% { transform: translate3d(0, -7px, 0); }
+  75% { transform: translate3d(0, 4px, 0); }
+}
+
+
 
 
 

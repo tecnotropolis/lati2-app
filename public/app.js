@@ -891,17 +891,292 @@
     }
   }
 
-  // ---- INTERACTIVE POST & REEL LIGHTBOX (ENLARGE + LIKE ❤️ + COMMENTS 💬) ----
+  // ---- INTERACTIVE POST & REEL LIGHTBOX (ENLARGE + LIKE ❤️ + COMMENTS 💬 + SWIPE ↕/↔) ----
+  const pvNav = {
+    ownerAlias: '',
+    ownerName: '',
+    avatarSrc: '',
+    photos: [],
+    reels: [],
+    mode: 'photos', // 'photos' | 'reels'
+    index: 0,
+    fetchSeq: 0,
+    wheelLockUntil: 0,
+    listenersBound: false,
+  };
+
+  function collectLocalGalleryForAlias(alias) {
+    const clean = String(alias || '').trim().toLowerCase();
+    const seen = new Set();
+    const urls = [];
+    const addUrl = (u) => {
+      const s = typeof u === 'string' ? u.trim() : String(u?.url || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        urls.push(s);
+      }
+    };
+    if (state.featured && String(state.featured.alias || '').toLowerCase() === clean) {
+      (state.featured.gallery || []).forEach(addUrl);
+    }
+    if (state.me && String(state.me.alias || '').toLowerCase() === clean) {
+      (state.me.gallery || []).forEach(addUrl);
+    }
+    const feedMatch = (state.feedItems || []).find(
+      (x) => String(x.alias || '').toLowerCase() === clean
+    );
+    if (feedMatch) {
+      (feedMatch.gallery || []).forEach(addUrl);
+      (feedMatch.photos || []).forEach(addUrl);
+    }
+    return urls;
+  }
+
+  function renderPvNavBar() {
+    const pCountEl = $('#pv-photos-count');
+    const rCountEl = $('#pv-reels-count');
+    const idxEl = $('#pv-index-pill');
+    const stageNav = $('#pv-stage-nav');
+    const list = pvNav.mode === 'reels' ? pvNav.reels : pvNav.photos;
+
+    if (pCountEl) pCountEl.textContent = String(pvNav.photos.length);
+    if (rCountEl) rCountEl.textContent = String(pvNav.reels.length);
+    if (idxEl) {
+      idxEl.textContent = list.length ? `${pvNav.index + 1} / ${list.length}` : '0 / 0';
+    }
+    if (stageNav) {
+      stageNav.hidden = list.length < 2;
+    }
+    $$('[data-pv-mode]').forEach((btn) => {
+      const active = btn.dataset.pvMode === pvNav.mode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  function syncPvNavLists(rawUrls, currentUrl, { keepCurrent = true } = {}) {
+    const seen = new Set();
+    const all = [];
+    const pushClean = (u) => {
+      const s = typeof u === 'string' ? u.trim() : String(u?.url || '').trim();
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        all.push(s);
+      }
+    };
+    (rawUrls || []).forEach(pushClean);
+    if (currentUrl) pushClean(currentUrl);
+
+    pvNav.photos = all.filter((u) => !isReelMediaUrl(u, state.photoMeta?.[u]));
+    pvNav.reels = all.filter((u) => isReelMediaUrl(u, state.photoMeta?.[u]));
+
+    if (keepCurrent && currentUrl) {
+      const curIsReel = isReelMediaUrl(currentUrl, state.photoMeta?.[currentUrl]);
+      pvNav.mode = curIsReel ? 'reels' : 'photos';
+      const list = curIsReel ? pvNav.reels : pvNav.photos;
+      const found = list.indexOf(currentUrl);
+      pvNav.index = found >= 0 ? found : 0;
+    }
+    renderPvNavBar();
+  }
+
+  function triggerPvStageTransition(animClass) {
+    const stage = $('#pv-media-stage');
+    if (!stage) return;
+    stage.classList.remove('pv-anim-up', 'pv-anim-down', 'pv-anim-side', 'pv-anim-nudge');
+    void stage.offsetWidth;
+    stage.classList.add(animClass);
+    setTimeout(() => stage.classList.remove(animClass), 260);
+  }
+
+  function showPvActiveItem(animClass = '') {
+    const list = pvNav.mode === 'reels' ? pvNav.reels : pvNav.photos;
+    const url = list[pvNav.index];
+    if (!url) return;
+    state.activePhoto = {
+      ownerAlias: pvNav.ownerAlias,
+      photoUrl: url,
+      ownerName: pvNav.ownerName,
+    };
+    if (animClass) triggerPvStageTransition(animClass);
+    applyLightboxMediaDisplay(url, state.photoMeta?.[url] || {});
+    $('#pv-comment-input').value = '';
+    $('#pv-comments-list').innerHTML = '<p class="muted-copy">Cargando comentarios...</p>';
+    renderPvNavBar();
+    refreshActivePhotoSocial();
+  }
+
+  function stepPhotoViewer(delta) {
+    const list = pvNav.mode === 'reels' ? pvNav.reels : pvNav.photos;
+    if (list.length <= 1) {
+      window.Lati2Sound?.tap?.();
+      triggerPvStageTransition('pv-anim-nudge');
+      showToast(
+        pvNav.mode === 'reels'
+          ? `@${pvNav.ownerAlias} solo tiene ${list.length || 0} reel`
+          : `@${pvNav.ownerAlias} solo tiene ${list.length || 0} foto`
+      );
+      return;
+    }
+    pvNav.index = (pvNav.index + delta + list.length) % list.length;
+    window.Lati2Sound?.swipe?.();
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch { /* ok */ }
+    showPvActiveItem(delta > 0 ? 'pv-anim-up' : 'pv-anim-down');
+  }
+
+  function switchPhotoViewerMode(targetMode) {
+    const nextMode = targetMode === 'reels' ? 'reels' : 'photos';
+    if (nextMode === pvNav.mode) return;
+    const targetList = nextMode === 'reels' ? pvNav.reels : pvNav.photos;
+    if (!targetList.length) {
+      window.Lati2Sound?.tap?.();
+      triggerPvStageTransition('pv-anim-nudge');
+      showToast(
+        nextMode === 'reels'
+          ? `@${pvNav.ownerAlias} aún no tiene reels publicados`
+          : `@${pvNav.ownerAlias} aún no tiene fotos publicadas`
+      );
+      return;
+    }
+    pvNav.mode = nextMode;
+    pvNav.index = 0;
+    window.Lati2Sound?.swipe?.();
+    if (navigator.vibrate) try { navigator.vibrate(10); } catch { /* ok */ }
+    showPvActiveItem('pv-anim-side');
+  }
+
+  function initPhotoViewerGestures() {
+    if (pvNav.listenersBound) return;
+    pvNav.listenersBound = true;
+
+    const dlg = $('#dialog-lightbox');
+    const stage = $('#pv-media-stage');
+    if (!dlg || !stage) return;
+
+    // Tab pills (Fotos | Reels) + Floating Prev/Next buttons
+    dlg.addEventListener('click', (e) => {
+      const modeBtn = e.target.closest('[data-pv-mode]');
+      if (modeBtn) {
+        switchPhotoViewerMode(modeBtn.dataset.pvMode);
+        return;
+      }
+      if (e.target.closest('#btn-pv-prev')) {
+        stepPhotoViewer(-1);
+        return;
+      }
+      if (e.target.closest('#btn-pv-next')) {
+        stepPhotoViewer(1);
+      }
+    });
+
+    // Touch swipe on #pv-media-stage: Vertical = prev/next item | Horizontal = Fotos <-> Reels
+    let tStartX = 0;
+    let tStartY = 0;
+    let tAxis = '';
+    stage.addEventListener(
+      'touchstart',
+      (ev) => {
+        if (ev.touches.length !== 1) return;
+        tStartX = ev.touches[0].clientX;
+        tStartY = ev.touches[0].clientY;
+        tAxis = '';
+      },
+      { passive: true }
+    );
+    stage.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (ev.touches.length !== 1) return;
+        const dx = ev.touches[0].clientX - tStartX;
+        const dy = ev.touches[0].clientY - tStartY;
+        if (!tAxis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+          tAxis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
+        }
+        if (tAxis) {
+          ev.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+    stage.addEventListener(
+      'touchend',
+      (ev) => {
+        const end = ev.changedTouches?.[0];
+        if (!end) return;
+        const dx = end.clientX - tStartX;
+        const dy = end.clientY - tStartY;
+        if (tAxis === 'y' && Math.abs(dy) >= 36) {
+          // Swipe UP (dy < 0) => next photo; Swipe DOWN (dy > 0) => previous photo
+          stepPhotoViewer(dy < 0 ? 1 : -1);
+        } else if (tAxis === 'x' && Math.abs(dx) >= 42) {
+          // Swipe LEFT or RIGHT => toggle between Fotos and Reels
+          switchPhotoViewerMode(pvNav.mode === 'photos' ? 'reels' : 'photos');
+        }
+        tAxis = '';
+      },
+      { passive: true }
+    );
+
+    // Desktop Mouse Wheel / Trackpad Scroll on #pv-media-stage
+    stage.addEventListener(
+      'wheel',
+      (ev) => {
+        const absX = Math.abs(ev.deltaX);
+        const absY = Math.abs(ev.deltaY);
+        if (absX < 14 && absY < 14) return;
+        ev.preventDefault();
+        const now = Date.now();
+        if (now < pvNav.wheelLockUntil) return;
+        pvNav.wheelLockUntil = now + 340;
+        if (absX > absY && absX >= 18) {
+          switchPhotoViewerMode(pvNav.mode === 'photos' ? 'reels' : 'photos');
+        } else if (absY >= 16) {
+          stepPhotoViewer(ev.deltaY > 0 ? 1 : -1);
+        }
+      },
+      { passive: false }
+    );
+
+    // Keyboard navigation when lightbox is open (outside text inputs)
+    document.addEventListener('keydown', (ev) => {
+      if (!dlg.open) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        stepPhotoViewer(1);
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        stepPhotoViewer(-1);
+      } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        switchPhotoViewerMode(pvNav.mode === 'photos' ? 'reels' : 'photos');
+      }
+    });
+  }
+
   async function openPhotoViewer(ownerAlias, photoUrl, ownerName) {
     if (!ownerAlias || !photoUrl) return;
+    initPhotoViewerGestures();
     state.activePhoto = { ownerAlias, photoUrl, ownerName: ownerName || `@${ownerAlias}` };
 
+    const feedMatch = (state.feedItems || []).find(
+      (x) => String(x.alias || '').toLowerCase() === String(ownerAlias).toLowerCase()
+    );
     const avatarSrc =
       state.featured?.alias === ownerAlias
         ? state.featured.avatarUrl
         : state.me?.alias === ownerAlias
         ? state.me.avatarUrl
-        : '/assets/demo/camila.jpg';
+        : feedMatch?.avatarUrl || '/assets/demo/camila.jpg';
+
+    pvNav.ownerAlias = ownerAlias;
+    pvNav.ownerName = state.activePhoto.ownerName;
+    pvNav.avatarSrc = avatarSrc;
+
+    // Instant local gallery populate so vertical/horizontal scroll works at 0ms
+    const localUrls = collectLocalGalleryForAlias(ownerAlias);
+    syncPvNavLists(localUrls, photoUrl, { keepCurrent: true });
 
     $('#pv-owner-avatar').src = avatarSrc || '/assets/demo/camila.jpg';
     $('#lightbox-caption').textContent = state.activePhoto.ownerName;
@@ -911,6 +1186,26 @@
     $('#pv-comments-list').innerHTML = '<p class="muted-copy">Cargando comentarios...</p>';
 
     openDialog('dialog-lightbox');
+
+    // Background hydrate full profile gallery (so Feed 2-photo cards expand to ALL photos + reels!)
+    const seq = ++pvNav.fetchSeq;
+    api(`/api/profiles/${encodeURIComponent(ownerAlias)}`)
+      .then((res) => {
+        if (seq !== pvNav.fetchSeq) return;
+        const prof = res?.profile;
+        if (!prof) return;
+        if (prof.avatarUrl) {
+          pvNav.avatarSrc = prof.avatarUrl;
+          $('#pv-owner-avatar').src = prof.avatarUrl;
+        }
+        if (prof.photoMeta && typeof prof.photoMeta === 'object') {
+          state.photoMeta = { ...state.photoMeta, ...prof.photoMeta };
+        }
+        const curUrl = state.activePhoto?.photoUrl || photoUrl;
+        syncPvNavLists(prof.gallery || [], curUrl, { keepCurrent: true });
+      })
+      .catch(() => {});
+
     await refreshActivePhotoSocial();
   }
 
@@ -4288,10 +4583,10 @@
     masculino: { label: 'Perla Azul · Claro', color: '#EFF5FF', dark: false },
     lavanda: { label: 'Lavanda · Claro', color: '#F2EEFC', dark: false },
     esmeralda: { label: 'Menta · Claro', color: '#ECF9F6', dark: false },
-    noche: { label: 'Pizarra · Profundo', color: '#545F7A', dark: true },
-    vino: { label: 'Terracota · Profundo', color: '#835464', dark: true },
-    abismo: { label: 'Océano · Profundo', color: '#395A7A', dark: true },
-    bosque: { label: 'Salvia · Profundo', color: '#476659', dark: true },
+    noche: { label: 'Amatista · Seda 3D', color: '#3D2066', dark: true },
+    vino: { label: 'Atardecer · Seda 3D', color: '#D97268', dark: true },
+    abismo: { label: 'Caribe · Seda 3D', color: '#116D9C', dark: true },
+    bosque: { label: 'Esmeralda · Seda 3D', color: '#0D4B46', dark: true },
   };
 
   function applyTheme(themeName, { persistRemote = false, gender = null } = {}) {
@@ -9044,6 +9339,7 @@
       'touchstart',
       (ev) => {
         if (!gesturesEnabled || ev.touches.length !== 1) return;
+        if (ev.target?.closest?.('#pv-media-stage')) return;
         const touch = ev.touches[0];
         startX = touch.clientX;
         startY = touch.clientY;
@@ -9673,12 +9969,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v52-natural-backdrops').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v53-silk-3d').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=52')
+        .register('/sw.js?v=53')
         .then((reg) => {
           reg.update().catch(() => {});
         })
