@@ -9304,12 +9304,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v40-pearl-exact').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v41-pearl-exact').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=40')
+        .register('/sw.js?v=41')
         .then((reg) => {
           reg.update().catch(() => {});
         })

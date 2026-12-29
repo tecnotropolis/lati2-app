@@ -11075,22 +11075,43 @@ html[data-theme="esmeralda"] .aurora-backdrop {
   --pearl-aura: radial-gradient(circle at 52% 48%, rgba(244, 174, 224, 0.30) 0%, rgba(182, 166, 252, 0.24) 44%, transparent 72%);
 }
 
-/* 1. Richer Iridescent Pearl Silk Ribbons (Desktop + Dedicated Vertical Mobile Wallpaper) */
+/* 1. Richer Iridescent Pearl Silk Ribbons (Vividly Visible Behind Frosted Cards on Desktop + Mobile) */
+body {
+  background: transparent !important;
+}
 .aurora-backdrop {
-  background:
-    radial-gradient(circle at 12% 8%, rgba(255, 255, 255, 0.42) 0%, transparent 40%),
-    radial-gradient(circle at 86% 14%, rgba(237, 233, 254, 0.25) 0%, transparent 42%),
-    url('/assets/brand/pearl-silk-bg.jpg') center / cover no-repeat fixed !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  background: url('/assets/brand/pearl-silk-bg.jpg') center / cover no-repeat !important;
+  opacity: 1 !important;
+}
+.main-shell,
+.site-footer,
+.status-ribbon {
+  position: relative;
+  z-index: 2;
 }
 @media (max-width: 720px) {
   .aurora-backdrop {
-    background:
-      radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.35) 0%, transparent 38%),
-      url('/assets/brand/pearl-silk-bg-mobile.jpg') center top / cover no-repeat fixed !important;
+    background: url('/assets/brand/pearl-silk-bg-mobile.jpg') center top / cover no-repeat !important;
   }
 }
 
 /* 2. Exact Propuesta 1 Navbar: Crystal Heart Brand + Transparent Nav Row (White Pill ONLY on Active) */
+.pearl-top-nav .min-icon-btn {
+  border-color: transparent !important;
+  outline: none !important;
+}
+.pearl-top-nav .min-icon-btn:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.pearl-top-nav .min-icon-btn:focus-visible {
+  outline: 2px solid rgba(123, 108, 226, 0.45) !important;
+  outline-offset: 2px;
+}
 .pearl-brand-crystal {
   display: inline-flex;
   align-items: center;
@@ -11116,8 +11137,8 @@ html[data-theme="esmeralda"] .aurora-backdrop {
   box-shadow: 0 3px 12px rgba(108, 92, 148, 0.13), 0 1px 2px rgba(20, 19, 29, 0.05) !important;
 }
 .glass-top-header.pearl-top-nav .glass-header-inner {
-  background: rgba(255, 255, 255, 0.84) !important;
-  box-shadow: 0 10px 30px rgba(114, 98, 166, 0.09), inset 0 1px 0 #FFFFFF !important;
+  background: rgba(255, 255, 255, 0.80) !important;
+  box-shadow: 0 10px 30px rgba(114, 98, 166, 0.10), inset 0 1px 0 #FFFFFF !important;
 }
 
 /* Collapsible Search Drawer (hidden by default so Hero sits cleanly under Navbar!) */
@@ -11136,7 +11157,7 @@ html[data-theme="esmeralda"] .aurora-backdrop {
 /* 3. Exact Propuesta 1 Hero Card */
 .social-profile-card.pearl-hero-card {
   padding: clamp(22px, 3.4vw, 38px) clamp(20px, 3.6vw, 42px) !important;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.84) 0%, rgba(252, 249, 255, 0.78) 62%, rgba(246, 241, 255, 0.78) 100%) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(252, 249, 255, 0.72) 62%, rgba(246, 241, 255, 0.74) 100%) !important;
 }
 .pearl-hero-grid {
   grid-template-columns: 1.06fr 0.94fr;
@@ -11225,7 +11246,7 @@ html[data-theme="esmeralda"] .aurora-backdrop {
 /* Iconic 2-Button Editorial Row (Literal Propuesta 1: Obsidian Pill + Pure Frosted White Pill) */
 .pearl-actions-row {
   display: flex !important;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px !important;
   margin: 8px 0 4px !important;
@@ -11375,9 +11396,10 @@ html[data-theme="esmeralda"] .aurora-backdrop {
   flex-direction: column;
   padding: 18px !important;
   border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.76) !important;
 }
 
-/* Asymmetric Editorial Gallery Collage (First Tile Tall Portrait on Left, Others Stacked Cleanly) */
+/* Asymmetric Editorial Gallery Collage (First Tile Tall Portrait on Left, Frameless Porcelain Edges) */
 .pearl-bento-gallery .sp-photo-grid {
   flex: 1;
   grid-template-columns: 1.05fr 1fr 1fr !important;
@@ -11386,6 +11408,8 @@ html[data-theme="esmeralda"] .aurora-backdrop {
 }
 .pearl-bento-gallery .sp-photo-tile {
   border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 8px 20px rgba(114, 98, 166, 0.09) !important;
   overflow: hidden;
   aspect-ratio: auto !important;
   min-height: 108px;
@@ -11476,25 +11500,48 @@ html[data-theme="esmeralda"] .aurora-backdrop {
   line-height: 1.5;
 }
 
-/* 5. Refined Mobile Perla Layout (Matches Propuesta 1 Serenity Without Clutter) */
+/* 5. Tablet & Mobile Cascade-Safe Responsive Stack (Zero Clipping, Zero Overlap!) */
+@media (max-width: 960px) {
+  .pearl-bento-row {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .pearl-bento-gallery {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 720px) {
   .social-profile-card.pearl-hero-card {
     padding: 18px 16px 20px !important;
     border-radius: 26px !important;
   }
+  .pearl-hero-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  .pearl-hero-right {
+    order: -1 !important;
+  }
+  .pearl-bento-row {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .pearl-bento-gallery {
+    grid-column: auto !important;
+  }
   .pearl-portrait-stage {
-    width: min(100%, 268px);
+    width: min(100%, 272px);
     aspect-ratio: 1 / 0.96;
-    padding: 8px 12px 10px;
+    padding: 8px 14px 10px;
   }
   .pearl-floating-heart {
-    width: 78px !important;
-    height: 74px !important;
-    top: 14px;
-    left: -4px;
+    width: 80px !important;
+    height: 76px !important;
+    top: 12px;
+    left: -2px;
   }
   .pearl-float-pct {
-    padding: 7px 10px;
+    padding: 7px 11px;
     bottom: 12px;
     left: -2px;
     border-radius: 14px;
@@ -11510,7 +11557,13 @@ html[data-theme="esmeralda"] .aurora-backdrop {
     border-radius: 13px;
   }
   .pearl-display-name {
-    font-size: 29px !important;
+    font-size: 30px !important;
+  }
+  .pearl-stats-row {
+    max-width: 100% !important;
+  }
+  .pearl-meter-box {
+    max-width: 100% !important;
   }
   .pearl-actions-row {
     gap: 8px !important;

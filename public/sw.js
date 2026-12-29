@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v40 Literal Propuesta 1 Perla Editorial) */
-const CACHE_NAME = 'lati2-v40-pearl-exact';
+/* Lati2 — Service Worker (v41 Literal Propuesta 1 Perla Editorial) */
+const CACHE_NAME = 'lati2-v41-pearl-exact';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
