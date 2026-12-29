@@ -12144,6 +12144,21 @@ body {
   border: 1px solid rgba(22, 20, 35, 0.12) !important;
 }
 
+/* 6. Reliable Full-Tile Photo/Reel Tap Target for Lightbox (Like & Comment) */
+.sp-photo-tile[data-photo-viewer-src],
+.gallery-slot[data-photo-viewer-src],
+.ig-photo-tile[data-photo-viewer-src] {
+  cursor: pointer;
+}
+.sp-photo-tile .sp-photo-overlay,
+.sp-photo-tile .sp-reel-badge,
+.gallery-slot .sp-reel-badge,
+.ig-photo-tile .ig-photo-overlay,
+.ig-photo-tile .ig-photo-more-tag {
+  pointer-events: none !important;
+}
+
+
 
 
 

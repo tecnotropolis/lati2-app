@@ -710,8 +710,9 @@
           const likesNum = Number(meta.likeCount ?? meta.likesCount ?? 0);
           const commentsNum = Number(meta.commentCount ?? meta.commentsCount ?? 0);
           const isReel = isReelMediaUrl(url, meta);
+          const tileAttrs = `data-photo-viewer-src="${escapeHtml(url)}" data-photo-viewer-alias="${escapeHtml(safeAlias)}" data-photo-viewer-name="${escapeHtml(ownerName || '')}"`;
           return `
-            <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}">
+            <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}" ${tileAttrs} role="button" tabindex="0" aria-label="Ver publicación ${i + 1}, dar like y comentar">
               ${renderMediaEl(url, i, meta)}
               ${isReel ? '<span class="sp-reel-badge" aria-label="Reel 9:16">▶ Reel</span>' : ''}
               <div class="sp-photo-overlay">
@@ -746,8 +747,9 @@
       .map((url, i) => {
         const meta = state.photoMeta?.[url] || {};
         const isReel = isReelMediaUrl(url, meta);
+        const tileAttrs = `data-photo-viewer-src="${escapeHtml(url)}" data-photo-viewer-alias="${escapeHtml(safeAlias)}" data-photo-viewer-name="${escapeHtml(ownerName || '')}"`;
         return `
-        <div class="gallery-slot">
+        <div class="gallery-slot" ${tileAttrs} role="button" tabindex="0">
           ${renderMediaEl(url, i, meta)}
           ${isReel ? '<span class="sp-reel-badge">▶ Reel</span>' : ''}
           ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar publicación">×</button>` : ''}
@@ -3131,7 +3133,7 @@
         return;
       }
 
-      const pvImg = e.target.closest('[data-photo-viewer-src]');
+      const pvImg = !e.target.closest('.gallery-del-btn') && e.target.closest('[data-photo-viewer-src]');
       if (pvImg) {
         window.Lati2Sound?.tap();
         openPhotoViewer(pvImg.dataset.photoViewerAlias, pvImg.dataset.photoViewerSrc, pvImg.dataset.photoViewerName);
@@ -4683,18 +4685,7 @@
         return;
       }
 
-      // Feed photo tap -> open interactive Photo Viewer with likes & comments
-      const photoTile = e.target.closest('[data-photo-viewer-alias]');
-      if (photoTile) {
-        window.Lati2Sound?.tap();
-        const alias = photoTile.dataset.photoViewerAlias;
-        const src = photoTile.dataset.photoViewerSrc;
-        const name = photoTile.dataset.photoViewerName || alias;
-        if (alias && src && typeof openPhotoViewer === 'function') {
-          openPhotoViewer(alias, src, name);
-        }
-        return;
-      }
+      // (Photo viewer clicks are handled cleanly by the unified [data-photo-viewer-src] listener)
 
       // Feed follow toggle
       const feedFollowBtn = e.target.closest('[data-feed-follow]');
@@ -9323,12 +9314,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v44-turbo-pearl').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v45-turbo-fixed').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=44')
+        .register('/sw.js?v=45')
         .then((reg) => {
           reg.update().catch(() => {});
         })

@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v44 Turbo 60FPS Perla Editorial) */
-const CACHE_NAME = 'lati2-v44-turbo-pearl';
+/* Lati2 — Service Worker (v45 Turbo 60FPS + Reliable Photo Lightbox) */
+const CACHE_NAME = 'lati2-v45-turbo-fixed';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
