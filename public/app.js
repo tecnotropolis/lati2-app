@@ -9673,12 +9673,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v50-dark-contrast').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v51-dark-bento').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=50')
+        .register('/sw.js?v=51')
         .then((reg) => {
           reg.update().catch(() => {});
         })

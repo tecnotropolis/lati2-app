@@ -13177,22 +13177,36 @@ html[data-dark-theme="1"] .pearl-stats-row .sp-stat-btn span {
 }
 html[data-dark-theme="1"] .pearl-bento-card .sp-section-title,
 html[data-dark-theme="1"] .pearl-bento-gifts .card-head-row h2,
+html[data-dark-theme="1"] .pearl-mini-store-head strong,
+html[data-dark-theme="1"] .pearl-mini-gift-name,
 html[data-dark-theme="1"] .sp-smart-head strong,
 html[data-dark-theme="1"] .sp-smart-txt strong {
   color: #FFFFFF !important;
 }
+html[data-dark-theme="1"] .pearl-store-range,
+html[data-dark-theme="1"] .pearl-mini-gift-price,
+html[data-dark-theme="1"] .sp-handle-row,
+html[data-dark-theme="1"] .sp-city,
 html[data-dark-theme="1"] .sp-smart-head span,
 html[data-dark-theme="1"] .sp-smart-txt small,
 html[data-dark-theme="1"] .sp-bio,
 html[data-dark-theme="1"] .pearl-bento-gifts .gift-feed-item {
   color: var(--ink-soft) !important;
 }
-html[data-dark-theme="1"] .pearl-bento-store .sp-smart-strip,
+html[data-dark-theme="1"] .pearl-bento-store .sp-smart-strip {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+html[data-dark-theme="1"] .pearl-mini-gift-tile,
 html[data-dark-theme="1"] .sp-smart-card,
 html[data-dark-theme="1"] .sp-bio-link-pill {
   background: var(--dk-surface-soft) !important;
   border-color: var(--dk-border) !important;
   color: var(--ink) !important;
+}
+html[data-dark-theme="1"] .pearl-mini-gift-cta {
+  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
+  color: #FFFFFF !important;
 }
 html[data-dark-theme="1"] .sp-smart-badge {
   background: rgba(255, 255, 255, 0.10) !important;
