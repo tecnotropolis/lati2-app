@@ -12953,16 +12953,16 @@ body.dm-thread-open #dm-inbox-pane {
   box-shadow: 0 6px 14px rgba(124, 58, 237, 0.18) !important;
 }
 .swatch-orb.orb-noche {
-  background: radial-gradient(circle at 30% 25%, #A78BFA 0%, #241A46 48%, #090914 100%) !important;
+  background: radial-gradient(circle at 30% 25%, #A3AFC8 0%, #5B6782 52%, #434E67 100%) !important;
 }
 .swatch-orb.orb-vino {
-  background: radial-gradient(circle at 30% 25%, #FB7185 0%, #4E1634 48%, #140712 100%) !important;
+  background: radial-gradient(circle at 30% 25%, #D4A6B4 0%, #8E6272 52%, #684452 100%) !important;
 }
 .swatch-orb.orb-abismo {
-  background: radial-gradient(circle at 30% 25%, #38BDF8 0%, #102B59 48%, #060D1A 100%) !important;
+  background: radial-gradient(circle at 30% 25%, #90B8DA 0%, #466A8B 52%, #2E4B66 100%) !important;
 }
 .swatch-orb.orb-bosque {
-  background: radial-gradient(circle at 30% 25%, #34D399 0%, #0E3B35 48%, #051210 100%) !important;
+  background: radial-gradient(circle at 30% 25%, #9CC1B1 0%, #547366 52%, #395348 100%) !important;
 }
 @media (max-width: 560px) {
   .acct-theme-groups {
@@ -12971,256 +12971,75 @@ body.dm-thread-open #dm-inbox-pane {
 }
 
 /* ============================================================================
-   V42 — 5. FOUR DARK LUXURY THEMES (NOCHE · VINO · ABISMO · BOSQUE)
-   High-contrast dark silk backdrops so cards, crystal heart, media & CTAs POP!
+   V42.2 — NATURAL DEEPER BACKDROPS + FLOATING LIGHT PEARL CAPSULES
+   (Pizarra · Terracota · Océano · Salvia — capsules remain crisp & light!)
    ============================================================================ */
-:root[data-theme="noche"] {
-  --ink: #F8F7FF;
-  --ink-soft: #B8B2D4;
-  --rose: #F472B6;
-  --rose-deep: #EC4899;
-  --rose-dark: #A855F7;
-  --rose-soft: rgba(244, 114, 182, 0.16);
-  --rose-glow: rgba(236, 72, 153, 0.42);
-  --dk-bg: #080812;
-  --dk-surface: rgba(19, 18, 34, 0.86);
-  --dk-surface-strong: rgba(24, 22, 42, 0.94);
-  --dk-surface-soft: rgba(31, 28, 54, 0.78);
-  --dk-border: rgba(206, 190, 255, 0.16);
-  --dk-accent: #EC4899;
-  --dk-accent-2: #A78BFA;
-  --dk-aurora: radial-gradient(circle at 14% 12%, rgba(236, 72, 153, 0.24), transparent 44%),
-               radial-gradient(circle at 86% 18%, rgba(139, 92, 246, 0.26), transparent 46%),
-               radial-gradient(circle at 50% 88%, rgba(99, 102, 241, 0.18), transparent 52%),
-               linear-gradient(160deg, #070711 0%, #100D22 52%, #0A0817 100%);
+.lp-theme-dot.is-dark-opt {
+  background: rgba(255, 255, 255, 0.90) !important;
+  color: #1F2433 !important;
+  border: 1px solid rgba(22, 20, 35, 0.14) !important;
 }
-:root[data-theme="vino"] {
-  --ink: #FFF7FA;
-  --ink-soft: #D3B8C8;
-  --rose: #FB7185;
-  --rose-deep: #F43F5E;
-  --rose-dark: #BE185D;
-  --rose-soft: rgba(251, 113, 133, 0.18);
-  --rose-glow: rgba(244, 63, 94, 0.42);
-  --dk-bg: #130712;
-  --dk-surface: rgba(32, 14, 28, 0.86);
-  --dk-surface-strong: rgba(40, 17, 35, 0.94);
-  --dk-surface-soft: rgba(50, 22, 43, 0.78);
-  --dk-border: rgba(253, 186, 212, 0.17);
-  --dk-accent: #FB7185;
-  --dk-accent-2: #F59E0B;
-  --dk-aurora: radial-gradient(circle at 16% 14%, rgba(244, 63, 94, 0.26), transparent 46%),
-               radial-gradient(circle at 85% 22%, rgba(190, 24, 93, 0.24), transparent 48%),
-               radial-gradient(circle at 52% 86%, rgba(245, 158, 11, 0.14), transparent 52%),
-               linear-gradient(160deg, #120611 0%, #200A1B 52%, #140713 100%);
-}
-:root[data-theme="abismo"] {
-  --ink: #F4F9FF;
-  --ink-soft: #A8C0DC;
-  --rose: #38BDF8;
-  --rose-deep: #0EA5E9;
-  --rose-dark: #6366F1;
-  --rose-soft: rgba(56, 189, 248, 0.16);
-  --rose-glow: rgba(14, 165, 233, 0.42);
-  --dk-bg: #060D1A;
-  --dk-surface: rgba(12, 23, 44, 0.86);
-  --dk-surface-strong: rgba(16, 30, 56, 0.94);
-  --dk-surface-soft: rgba(22, 39, 71, 0.78);
-  --dk-border: rgba(147, 197, 253, 0.18);
-  --dk-accent: #38BDF8;
-  --dk-accent-2: #818CF8;
-  --dk-aurora: radial-gradient(circle at 14% 12%, rgba(14, 165, 233, 0.24), transparent 45%),
-               radial-gradient(circle at 84% 20%, rgba(99, 102, 241, 0.24), transparent 48%),
-               radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.14), transparent 52%),
-               linear-gradient(160deg, #050B16 0%, #0A1830 52%, #071022 100%);
-}
-:root[data-theme="bosque"] {
-  --ink: #F2FDF9;
-  --ink-soft: #A5CCC3;
-  --rose: #34D399;
-  --rose-deep: #10B981;
-  --rose-dark: #0D9488;
-  --rose-soft: rgba(52, 211, 153, 0.16);
-  --rose-glow: rgba(16, 185, 129, 0.42);
-  --dk-bg: #051210;
-  --dk-surface: rgba(11, 30, 27, 0.86);
-  --dk-surface-strong: rgba(15, 39, 35, 0.94);
-  --dk-surface-soft: rgba(20, 49, 44, 0.78);
-  --dk-border: rgba(110, 231, 183, 0.18);
-  --dk-accent: #34D399;
-  --dk-accent-2: #2DD4BF;
-  --dk-aurora: radial-gradient(circle at 14% 14%, rgba(16, 185, 129, 0.24), transparent 46%),
-               radial-gradient(circle at 85% 20%, rgba(20, 184, 166, 0.22), transparent 48%),
-               radial-gradient(circle at 50% 88%, rgba(52, 211, 153, 0.14), transparent 52%),
-               linear-gradient(160deg, #04100E 0%, #09221E 52%, #061513 100%);
+.lp-theme-dot.is-dark-opt.active {
+  background: #161423 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 18px rgba(22, 20, 35, 0.22) !important;
 }
 
-/* Unified Dark Luxury Layer (html[data-dark-theme="1"]) */
+:root[data-theme="noche"] {
+  /* Pizarra Natural — architectural cool slate stone */
+  --nat-bg: #4B566E;
+  --nat-aurora: radial-gradient(circle at 16% 12%, rgba(226, 232, 248, 0.34), transparent 46%),
+                radial-gradient(circle at 86% 18%, rgba(196, 189, 224, 0.28), transparent 48%),
+                radial-gradient(circle at 50% 90%, rgba(148, 163, 196, 0.26), transparent 54%),
+                linear-gradient(155deg, #626E88 0%, #4E5973 50%, #3E4860 100%);
+  --nat-shadow: rgba(26, 33, 48, 0.26);
+}
+:root[data-theme="vino"] {
+  /* Terracota / Palo de Rosa — warm organic rosewood & mauve */
+  --nat-bg: #7A505F;
+  --nat-aurora: radial-gradient(circle at 15% 14%, rgba(250, 222, 228, 0.34), transparent 46%),
+                radial-gradient(circle at 86% 20%, rgba(235, 196, 188, 0.28), transparent 48%),
+                radial-gradient(circle at 52% 90%, rgba(186, 134, 150, 0.24), transparent 54%),
+                linear-gradient(155deg, #986A79 0%, #7F5464 50%, #66414F 100%);
+  --nat-shadow: rgba(54, 28, 38, 0.26);
+}
+:root[data-theme="abismo"] {
+  /* Océano Sereno — natural Nordic fjord & mineral coastal blue */
+  --nat-bg: #395A7A;
+  --nat-aurora: radial-gradient(circle at 16% 12%, rgba(206, 232, 250, 0.34), transparent 46%),
+                radial-gradient(circle at 85% 20%, rgba(178, 214, 238, 0.28), transparent 48%),
+                radial-gradient(circle at 50% 90%, rgba(124, 170, 206, 0.24), transparent 54%),
+                linear-gradient(155deg, #4E7599 0%, #3B5D7E 50%, #2D4965 100%);
+  --nat-shadow: rgba(18, 36, 56, 0.28);
+}
+:root[data-theme="bosque"] {
+  /* Salvia Botánica — organic eucalyptus sage & calm moss */
+  --nat-bg: #456256;
+  --nat-aurora: radial-gradient(circle at 15% 14%, rgba(214, 238, 225, 0.34), transparent 46%),
+                radial-gradient(circle at 85% 20%, rgba(190, 224, 210, 0.26), transparent 48%),
+                radial-gradient(circle at 50% 90%, rgba(134, 176, 158, 0.24), transparent 54%),
+                linear-gradient(155deg, #5B7C6E 0%, #48665A 50%, #385147 100%);
+  --nat-shadow: rgba(20, 42, 34, 0.28);
+}
+
+/* Deeper Natural Canvas ONLY — Keep all Information Capsules CRISP & LIGHT! */
 html[data-dark-theme="1"],
 html[data-dark-theme="1"] body {
-  background-color: var(--dk-bg) !important;
-  color: var(--ink) !important;
+  background-color: var(--nat-bg) !important;
 }
 html[data-dark-theme="1"] .aurora-backdrop {
-  background: var(--dk-aurora) !important;
+  background: var(--nat-aurora) !important;
   opacity: 1 !important;
 }
 html[data-dark-theme="1"] .aurora-backdrop::before,
 html[data-dark-theme="1"] .aurora-backdrop::after {
-  opacity: 0.16 !important;
-  filter: saturate(1.4) brightness(0.45) !important;
+  opacity: 0.22 !important;
+  mix-blend-mode: soft-light !important;
 }
 
-/* Splash adapts automatically to dark luxury themes */
-html[data-dark-theme="1"] .splash-intro.splash-perla-v42 {
-  background: var(--dk-aurora) !important;
-}
-html[data-dark-theme="1"] .splash-perla-orb {
-  background: linear-gradient(145deg, rgba(35, 32, 60, 0.94), rgba(20, 18, 36, 0.88)) !important;
-  border-color: var(--dk-border) !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 36px var(--rose-glow) !important;
-}
-html[data-dark-theme="1"] .splash-crystal-badge {
-  background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .splash-brand-wordmark {
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .splash-brand-sub {
-  color: var(--dk-accent-2) !important;
-}
-
-/* Dark Floating Pill Navbar & Free-Gift Status Ribbon */
-html[data-dark-theme="1"] .glass-top-header.pearl-top-nav {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-html[data-dark-theme="1"] .glass-top-header.pearl-top-nav .glass-header-inner {
-  background: var(--dk-surface-strong) !important;
-  border: 1px solid var(--dk-border) !important;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
-}
-html[data-dark-theme="1"] .status-ribbon {
-  background: var(--dk-surface-strong) !important;
-  border: 1px solid var(--dk-border) !important;
-  color: var(--ink) !important;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42) !important;
-}
-html[data-dark-theme="1"] .status-ribbon strong {
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .status-ribbon span,
-html[data-dark-theme="1"] .status-ribbon small {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .greeting-brand strong,
-html[data-dark-theme="1"] .glass-top-header .min-icon-btn,
-html[data-dark-theme="1"] .glass-top-header .pearl-nav-pill {
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .glass-top-header .pearl-nav-pill:not(.is-active) {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .glass-top-header .pearl-nav-pill.is-active {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 6px 18px var(--rose-glow) !important;
-}
-html[data-dark-theme="1"] .glass-top-header .min-icon-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .glass-top-header #btn-open-dm.is-active {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-  border-color: transparent !important;
-}
-html[data-dark-theme="1"] .min-credits-btn {
-  background: rgba(255, 255, 255, 0.09) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .min-credits-label {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .min-credits-num {
-  color: #FFFFFF !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-}
-html[data-dark-theme="1"] .pearl-obsidian-btn,
-html[data-dark-theme="1"] .btn-rose-pill.min-auth-btn {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 8px 22px var(--rose-glow) !important;
-}
-
-/* Profile Stats Row & Smart Store Bento Cards on Dark */
-html[data-dark-theme="1"] .pearl-stats-row {
-  border-top-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .pearl-stats-row .sp-stat {
-  border-color: var(--dk-border) !important;
-  background: transparent !important;
-}
-html[data-dark-theme="1"] .pearl-stats-row .sp-stat strong,
-html[data-dark-theme="1"] .sp-stat strong {
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .pearl-stats-row .sp-stat span,
-html[data-dark-theme="1"] .sp-stat span {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .pearl-stats-row .sp-stat-btn span {
-  color: var(--dk-accent-2) !important;
-}
-html[data-dark-theme="1"] .pearl-bento-card .sp-section-title,
-html[data-dark-theme="1"] .pearl-bento-gifts .card-head-row h2,
-html[data-dark-theme="1"] .pearl-mini-store-head strong,
-html[data-dark-theme="1"] .pearl-mini-gift-name,
-html[data-dark-theme="1"] .sp-smart-head strong,
-html[data-dark-theme="1"] .sp-smart-txt strong {
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .pearl-store-range,
-html[data-dark-theme="1"] .pearl-mini-gift-price,
-html[data-dark-theme="1"] .sp-handle-row,
-html[data-dark-theme="1"] .sp-city,
-html[data-dark-theme="1"] .sp-smart-head span,
-html[data-dark-theme="1"] .sp-smart-txt small,
-html[data-dark-theme="1"] .sp-bio,
-html[data-dark-theme="1"] .pearl-bento-gifts .gift-feed-item {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .pearl-bento-store .sp-smart-strip {
-  background: transparent !important;
-  border-color: transparent !important;
-}
-html[data-dark-theme="1"] .pearl-mini-gift-tile,
-html[data-dark-theme="1"] .sp-smart-card,
-html[data-dark-theme="1"] .sp-bio-link-pill {
-  background: var(--dk-surface-soft) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .pearl-mini-gift-cta {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .sp-smart-badge {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: var(--dk-accent-2) !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .floating-glass-dock .dock-item {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .floating-glass-dock .dock-item.is-active {
-  color: #FFFFFF !important;
-}
-
-/* Primary Dark-Glass Surfaces Across All Views */
+/* Elevated Light Pearl Capsules Floating Cleanly Over the Deeper Natural Background */
+html[data-dark-theme="1"] .glass-top-header.pearl-top-nav .glass-header-inner,
+html[data-dark-theme="1"] .status-ribbon,
 html[data-dark-theme="1"] .social-profile-card.pearl-hero-card,
 html[data-dark-theme="1"] .social-profile-card.pearl-bento-card,
 html[data-dark-theme="1"] .lp23-hero.lp-perla-hero,
@@ -13232,7 +13051,6 @@ html[data-dark-theme="1"] .ranking-card,
 html[data-dark-theme="1"] .podium-card,
 html[data-dark-theme="1"] .store-card,
 html[data-dark-theme="1"] .boutique-panel,
-html[data-dark-theme="1"] .store-gift-card,
 html[data-dark-theme="1"] .acct-card,
 html[data-dark-theme="1"] .acct-theme-strip,
 html[data-dark-theme="1"] .acct-seg-tabs,
@@ -13241,254 +13059,44 @@ html[data-dark-theme="1"] .profile-card,
 html[data-dark-theme="1"] .glass-card,
 html[data-dark-theme="1"] .dm-shell,
 html[data-dark-theme="1"] .dm-shell.dm-v30,
-html[data-dark-theme="1"] .dm-inbox-card {
-  background: var(--dk-surface) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-}
-
-/* Inner Elevated Sub-Cards & Arch Showcase (Makes Key Content POP on Dark!) */
-html[data-dark-theme="1"] .pearl-heart-arch,
-html[data-dark-theme="1"] .lp-perla-arch {
-  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.09), transparent 62%),
-              linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(168, 85, 247, 0.14) 55%, rgba(10, 9, 20, 0.62) 100%) !important;
-  border-color: var(--dk-border) !important;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45), inset 0 1px 12px rgba(255, 255, 255, 0.10) !important;
-}
-html[data-dark-theme="1"] .pearl-float-pct,
-html[data-dark-theme="1"] .pearl-float-rank,
-html[data-dark-theme="1"] .lp-perla-float-card,
-html[data-dark-theme="1"] .lp23-who-card,
-html[data-dark-theme="1"] .lp-step-panel,
-html[data-dark-theme="1"] .lp-rank-row,
-html[data-dark-theme="1"] .lp-pack-result,
-html[data-dark-theme="1"] .lp-faq details,
-html[data-dark-theme="1"] .acct-theme-group,
-html[data-dark-theme="1"] .acct-stat-pill,
-html[data-dark-theme="1"] .sp-stat-pill,
-html[data-dark-theme="1"] .glass-search-pill,
-html[data-dark-theme="1"] .glass-circle-btn,
-html[data-dark-theme="1"] .store-pack-card,
-html[data-dark-theme="1"] .inv-item-card {
-  background: var(--dk-surface-soft) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .lp-perla-float-card strong,
-html[data-dark-theme="1"] .pearl-float-pct strong,
-html[data-dark-theme="1"] .pearl-float-rank strong {
-  color: #FFFFFF !important;
-}
-
-/* Crisp High-Contrast Typography on Dark */
-html[data-dark-theme="1"] h1,
-html[data-dark-theme="1"] h2,
-html[data-dark-theme="1"] h3,
-html[data-dark-theme="1"] h4,
-html[data-dark-theme="1"] .pearl-name-title,
-html[data-dark-theme="1"] .lp23-title,
-html[data-dark-theme="1"] .lp23-sec-title,
-html[data-dark-theme="1"] .lp23-metric-card strong,
-html[data-dark-theme="1"] .lp23-lead strong,
-html[data-dark-theme="1"] .lp23-proof-bar strong,
-html[data-dark-theme="1"] .acct-row-text strong,
-html[data-dark-theme="1"] .dm-v30-title-group h1,
-html[data-dark-theme="1"] .dm-row-name,
-html[data-dark-theme="1"] .ig-feed-author strong,
-html[data-dark-theme="1"] .rank-name,
-html[data-dark-theme="1"] .podium-name,
-html[data-dark-theme="1"] .store-gift-name,
-html[data-dark-theme="1"] .pv-post-caption {
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] p,
-html[data-dark-theme="1"] .pearl-bio-text,
-html[data-dark-theme="1"] .pearl-handle-sub,
-html[data-dark-theme="1"] .lp23-lead,
-html[data-dark-theme="1"] .lp23-sec-sub,
-html[data-dark-theme="1"] .lp23-proof-bar span,
-html[data-dark-theme="1"] .lp23-metric-card span,
-html[data-dark-theme="1"] .acct-row-text span,
-html[data-dark-theme="1"] .acct-theme-hint,
-html[data-dark-theme="1"] .acct-group-title,
-html[data-dark-theme="1"] .acct-theme-group-tag,
-html[data-dark-theme="1"] .dm-row-preview,
-html[data-dark-theme="1"] .dm-row-time,
-html[data-dark-theme="1"] .site-footer,
-html[data-dark-theme="1"] .site-footer a {
-  color: var(--ink-soft) !important;
-}
-
-/* Luminous High-Contrast CTAs & Interactive Pills on Dark */
-html[data-dark-theme="1"] .pearl-btn-obsidian,
-html[data-dark-theme="1"] .lp-perla-hero .lp23-btn-main,
-html[data-dark-theme="1"] .btn-rose,
-html[data-dark-theme="1"] .btn-rose-pill {
-  background: linear-gradient(135deg, var(--dk-accent) 0%, var(--dk-accent-2) 100%) !important;
-  color: #FFFFFF !important;
-  border: none !important;
-  box-shadow: 0 12px 28px var(--rose-glow) !important;
-}
-html[data-dark-theme="1"] .pearl-btn-frosted,
-html[data-dark-theme="1"] .lp-perla-hero .lp23-btn-glass,
-html[data-dark-theme="1"] .lp-btn-secondary,
-html[data-dark-theme="1"] .btn-glass-outline,
-html[data-dark-theme="1"] .acct-quick-btn,
-html[data-dark-theme="1"] .sp-add-photo-btn,
-html[data-dark-theme="1"] .podium-card.rank-1 .btn-podium-ghost,
-html[data-dark-theme="1"] .pv-edit-caption-btn {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: #FFFFFF !important;
-  border: 1px solid var(--dk-border) !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24) !important;
-}
-html[data-dark-theme="1"] .lp-perla-hero .lp23-btn-glass svg,
-html[data-dark-theme="1"] .lp-perla-hero .lp23-login-link strong {
-  color: var(--dk-accent-2) !important;
-}
-html[data-dark-theme="1"] .lp-perla-hero .lp23-badge,
-html[data-dark-theme="1"] .lp-perla-hero .lp23-pill-year,
-html[data-dark-theme="1"] .glass-tag {
-  background: rgba(255, 255, 255, 0.09) !important;
-  color: #F8F7FF !important;
-  border-color: var(--dk-border) !important;
-}
-
-/* Instagram Profile Gallery Tabs & Empty Card on Dark */
-html[data-dark-theme="1"] .pearl-bento-gallery .sp-section-bar.ig-profile-media-bar {
-  border-bottom-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .ig-profile-tab {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .ig-profile-tab.is-active {
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .ig-profile-tab.is-active::after {
-  background: linear-gradient(90deg, var(--dk-accent), var(--dk-accent-2)) !important;
-}
-html[data-dark-theme="1"] .ig-tab-count {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .pearl-bento-gallery .sp-photo-tile.is-only-add .sp-photo-add-btn {
-  background: rgba(255, 255, 255, 0.05) !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .pearl-bento-gallery .sp-photo-tile.is-only-add .sp-photo-add-btn span:last-child {
-  color: var(--ink) !important;
-}
-
-/* Mi Cuenta Dark Theme Picker, Tabs & Inputs */
-html[data-dark-theme="1"] .acct-theme-v42 .acct-theme-dot {
-  background: rgba(255, 255, 255, 0.07) !important;
-}
-html[data-dark-theme="1"] .acct-theme-v42 .acct-theme-dot .swatch-name {
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .acct-theme-v42 .acct-theme-dot.is-active {
-  background: rgba(255, 255, 255, 0.15) !important;
-  border-color: var(--dk-accent) !important;
-}
-html[data-dark-theme="1"] .acct-seg-tab {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .acct-seg-tab.is-active {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .acct-list-row {
-  border-bottom-color: rgba(255, 255, 255, 0.07) !important;
-}
-html[data-dark-theme="1"] .acct-row-ico.is-soft,
-html[data-dark-theme="1"] .acct-lang-chip {
-  background: rgba(255, 255, 255, 0.09) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-html[data-dark-theme="1"] textarea,
-html[data-dark-theme="1"] select {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #FFFFFF !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] input::placeholder,
-html[data-dark-theme="1"] textarea::placeholder {
-  color: rgba(226, 222, 248, 0.56) !important;
-}
-
-/* Dialogs & Modals on Dark */
-html[data-dark-theme="1"] dialog.glass-dialog,
-html[data-dark-theme="1"] dialog .dialog-card,
-html[data-dark-theme="1"] dialog .modal-card {
-  background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] dialog .dialog-close,
-html[data-dark-theme="1"] dialog .btn-close {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: #FFFFFF !important;
-}
-
-/* DM Messenger on Dark Luxury Themes */
-html[data-dark-theme="1"] .dm-v30-search-box,
-html[data-dark-theme="1"] .dm-v30-tabs,
-html[data-dark-theme="1"] .dm-v30-icon-btn,
-html[data-dark-theme="1"] .dm-head-circle-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .dm-v30-tab {
-  color: var(--ink-soft) !important;
-}
-html[data-dark-theme="1"] .dm-v30-tab.is-active {
-  background: linear-gradient(135deg, var(--dk-accent), var(--dk-accent-2)) !important;
-  color: #FFFFFF !important;
-}
-html[data-dark-theme="1"] .dm-thread-row {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-color: rgba(255, 255, 255, 0.07) !important;
-}
-html[data-dark-theme="1"] .dm-v32 .dm-thread-pane:not([hidden]) {
-  background: var(--dk-bg) !important;
-}
-html[data-dark-theme="1"] .dm-v32 .dm-thread-head,
-html[data-dark-theme="1"] .dm-v32 .dm-composer-bar {
-  background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .dm-v32 .dm-bubble.is-peer {
-  background: var(--dk-surface-soft) !important;
-  color: var(--ink) !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .dm-v32 .dm-thread-popover {
-  background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-}
-html[data-dark-theme="1"] .dm-v32 .dm-thread-popover button {
-  color: var(--ink) !important;
-}
-html[data-dark-theme="1"] .dm-loading-state {
-  color: var(--ink-soft) !important;
-}
-
-/* Mobile Floating Bottom Dock on Dark */
 html[data-dark-theme="1"] .floating-glass-dock {
-  background: var(--dk-surface-strong) !important;
-  border-color: var(--dk-border) !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 20px 46px var(--nat-shadow), 0 4px 14px rgba(15, 23, 42, 0.08) !important;
 }
-html[data-dark-theme="1"] .floating-glass-dock .dock-btn {
-  color: var(--ink-soft) !important;
+
+/* Search Pill & Quick Circle Button Floating Light Above Deeper Backdrop */
+html[data-dark-theme="1"] .glass-search-pill,
+html[data-dark-theme="1"] .glass-circle-btn {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 1) !important;
+  box-shadow: 0 12px 28px var(--nat-shadow) !important;
 }
-html[data-dark-theme="1"] .floating-glass-dock .dock-btn.is-active {
+
+/* Text Sitting Directly On the Deeper Background (Footer & Splash) Stays Crisp White */
+html[data-dark-theme="1"] .site-footer,
+html[data-dark-theme="1"] .site-footer p,
+html[data-dark-theme="1"] .site-footer a,
+html[data-dark-theme="1"] .site-footer span {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+html[data-dark-theme="1"] .site-footer a:hover {
   color: #FFFFFF !important;
 }
+html[data-dark-theme="1"] .splash-intro.splash-perla-v42 {
+  background: var(--nat-aurora) !important;
+}
+html[data-dark-theme="1"] .splash-brand-wordmark {
+  color: #FFFFFF !important;
+  text-shadow: 0 4px 18px rgba(15, 23, 42, 0.24);
+}
+html[data-dark-theme="1"] .splash-brand-sub {
+  color: rgba(255, 255, 255, 0.84) !important;
+}
+html[data-dark-theme="1"] .splash-perla-stage .splash-pulse-ring {
+  border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
 
 
 

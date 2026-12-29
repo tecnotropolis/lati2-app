@@ -4288,10 +4288,10 @@
     masculino: { label: 'Perla Azul · Claro', color: '#EFF5FF', dark: false },
     lavanda: { label: 'Lavanda · Claro', color: '#F2EEFC', dark: false },
     esmeralda: { label: 'Menta · Claro', color: '#ECF9F6', dark: false },
-    noche: { label: 'Obsidiana · Oscuro', color: '#090914', dark: true },
-    vino: { label: 'Burdeos Noche · Oscuro', color: '#140914', dark: true },
-    abismo: { label: 'Zafiro Noche · Oscuro', color: '#070E1C', dark: true },
-    bosque: { label: 'Esmeralda Noche · Oscuro', color: '#061311', dark: true },
+    noche: { label: 'Pizarra · Profundo', color: '#545F7A', dark: true },
+    vino: { label: 'Terracota · Profundo', color: '#835464', dark: true },
+    abismo: { label: 'Océano · Profundo', color: '#395A7A', dark: true },
+    bosque: { label: 'Salvia · Profundo', color: '#476659', dark: true },
   };
 
   function applyTheme(themeName, { persistRemote = false, gender = null } = {}) {
@@ -9673,12 +9673,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v51-dark-bento').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v52-natural-backdrops').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=51')
+        .register('/sw.js?v=52')
         .then((reg) => {
           reg.update().catch(() => {});
         })

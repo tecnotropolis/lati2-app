@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v49 DM iOS Fix + Perla Landing/Splash + Dark Themes) */
-const CACHE_NAME = 'lati2-v51-dark-bento';
+/* Lati2 — Service Worker (v52 Natural Deeper Backdrops + Floating Light Capsules) */
+const CACHE_NAME = 'lati2-v52-natural-backdrops';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',
