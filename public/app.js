@@ -57,6 +57,7 @@
     feedTotal: 0,
     feedHasMore: false,
     feedLoading: false,
+    galleryTab: 'all',
     activeView: 'heart',
   };
 
@@ -710,36 +711,82 @@
     };
 
     if (isSocialFeed) {
-      if (!items.length && !editable) {
-        container.innerHTML = '<div class="sp-photo-empty">Aún no ha publicado fotos ni Reels en su perfil.</div>';
+      const indexed = items.map((url, origIdx) => {
+        const meta = state.photoMeta?.[url] || { likeCount: 0, commentCount: 0, likedByMe: false };
+        return { url, origIdx, meta, isReel: isReelMediaUrl(url, meta) };
+      });
+      const reelsCount = indexed.filter((x) => x.isReel).length;
+      const photosCount = indexed.length - reelsCount;
+      const activeTab = state.galleryTab || 'all';
+
+      const allCountEl = $('#gallery-counter');
+      const reelsCountEl = $('#gallery-reels-counter');
+      const photosCountEl = $('#gallery-photos-counter');
+      if (allCountEl) allCountEl.textContent = String(indexed.length);
+      if (reelsCountEl) {
+        reelsCountEl.textContent = String(reelsCount);
+        reelsCountEl.hidden = reelsCount <= 0;
+      }
+      if (photosCountEl) {
+        photosCountEl.textContent = String(photosCount);
+        photosCountEl.hidden = photosCount <= 0;
+      }
+      $$('[data-gallery-tab]').forEach((btn) => {
+        const isOn = btn.dataset.galleryTab === activeTab;
+        btn.classList.toggle('is-active', isOn);
+        btn.setAttribute('aria-selected', String(isOn));
+      });
+
+      const filtered =
+        activeTab === 'reels'
+          ? indexed.filter((x) => x.isReel)
+          : activeTab === 'photos'
+          ? indexed.filter((x) => !x.isReel)
+          : indexed;
+
+      if (!filtered.length && !editable) {
+        const emptyMsg =
+          activeTab === 'reels'
+            ? 'Aún no ha publicado videos ni Reels.'
+            : activeTab === 'photos'
+            ? 'Aún no ha publicado fotos.'
+            : 'Aún no ha publicado fotos ni videos en su perfil.';
+        container.innerHTML = `<div class="sp-photo-empty">${emptyMsg}</div>`;
         return;
       }
-      let html = items
-        .map((url, i) => {
-          const meta = state.photoMeta?.[url] || { likeCount: 0, commentCount: 0, likedByMe: false };
+
+      let html = filtered
+        .map(({ url, origIdx, meta, isReel }) => {
           const likesNum = Number(meta.likeCount ?? meta.likesCount ?? 0);
           const commentsNum = Number(meta.commentCount ?? meta.commentsCount ?? 0);
-          const isReel = isReelMediaUrl(url, meta);
           const tileAttrs = `data-photo-viewer-src="${escapeHtml(url)}" data-photo-viewer-alias="${escapeHtml(safeAlias)}" data-photo-viewer-name="${escapeHtml(ownerName || '')}"`;
           return `
-            <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}" ${tileAttrs} role="button" tabindex="0" aria-label="Ver publicación ${i + 1}, dar like y comentar">
-              ${renderMediaEl(url, i, meta)}
+            <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}" ${tileAttrs} role="button" tabindex="0" aria-label="Ver publicación ${origIdx + 1}, dar like y comentar">
+              ${renderMediaEl(url, origIdx, meta)}
               ${isReel ? '<span class="sp-reel-badge" aria-label="Video">▶</span>' : ''}
               <div class="sp-photo-overlay">
                 <span class="${meta.likedByMe ? 'is-liked-ico' : ''}"><span class="svg-ico">${ICONS.ui(meta.likedByMe ? 'heartSolid' : 'heart')}</span>${likesNum}</span>
                 <span><span class="svg-ico">${ICONS.ui('comment')}</span>${commentsNum}</span>
               </div>
-              ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar publicación">×</button>` : ''}
+              ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${origIdx}" aria-label="Eliminar publicación">×</button>` : ''}
             </div>`;
         })
         .join('');
 
       if (editable) {
+        const isOnlyAdd = filtered.length === 0;
+        const addMode = activeTab === 'reels' ? 'reel' : 'photo';
+        const addLabel =
+          activeTab === 'reels'
+            ? 'Publicar video o Reel'
+            : activeTab === 'photos'
+            ? 'Publicar foto'
+            : 'Publicar foto o video';
         html += `
-          <div class="sp-photo-tile">
-            <button type="button" class="sp-photo-add-btn" data-add-gallery="1">
+          <div class="sp-photo-tile${isOnlyAdd ? ' is-only-add' : ''}">
+            <button type="button" class="sp-photo-add-btn" data-add-gallery="1" data-add-gallery-mode="${addMode}">
               <span class="svg-ico">${ICONS.ui('plus')}</span>
-              <span>Publicar foto o video</span>
+              <span>${addLabel}</span>
             </button>
           </div>`;
       }
@@ -2650,6 +2697,9 @@
   async function loadProfileByAlias(alias, switchToHeart = true) {
     try {
       const clean = String(alias || '').trim().toLowerCase();
+      if (clean && String(state.featured?.alias || '').toLowerCase() !== clean) {
+        state.galleryTab = 'all';
+      }
       // Zero-lag optimistic switch when returning to your own profile
       if (state.me && clean === String(state.me.alias || '').toLowerCase() && switchToHeart) {
         if (!state.featured || state.featured.alias !== state.me.alias) {
@@ -2805,7 +2855,7 @@
     $('#btn-gallery-upload-inline')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
       if (!state.me) { openAuthDialog('register'); return; }
-      openMediaComposer('photo');
+      openMediaComposer(state.galleryTab === 'reels' ? 'reel' : 'photo');
     });
 
     $('#dialog-lightbox')?.addEventListener('close', () => {
@@ -3226,6 +3276,21 @@
         return;
       }
 
+      const galTabBtn = e.target.closest('[data-gallery-tab]');
+      if (galTabBtn) {
+        const nextTab = galTabBtn.dataset.galleryTab || 'all';
+        if (state.galleryTab !== nextTab) {
+          window.Lati2Sound?.tap();
+          state.galleryTab = nextTab;
+          const p = state.featured || state.me;
+          if (p) {
+            const isOwn = Boolean(state.me && state.me.alias === p.alias);
+            renderGalleryGrid('#owner-gallery-grid', p.gallery || [], isOwn, p.displayName, p.alias);
+          }
+        }
+        return;
+      }
+
       const pvImg = !e.target.closest('.gallery-del-btn') && e.target.closest('[data-photo-viewer-src]');
       if (pvImg) {
         window.Lati2Sound?.tap();
@@ -3233,10 +3298,12 @@
         return;
       }
 
-      if (e.target.closest('[data-add-gallery]')) {
+      const addGalBtn = e.target.closest('[data-add-gallery]');
+      if (addGalBtn) {
         if (!state.me) { openAuthDialog('register'); return; }
         window.Lati2Sound?.tap();
-        openMediaComposer('photo');
+        const mode = addGalBtn.dataset.addGalleryMode === 'reel' ? 'reel' : 'photo';
+        openMediaComposer(mode);
         return;
       }
 
@@ -9495,12 +9562,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v47-dm-clean').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v48-ig-tabs').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=47')
+        .register('/sw.js?v=48')
         .then((reg) => {
           reg.update().catch(() => {});
         })
