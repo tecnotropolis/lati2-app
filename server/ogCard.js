@@ -151,10 +151,22 @@ function pickPaletteKey(user) {
  * Always stays well under WhatsApp's 300KB limit while showcasing the user's real photo,
  * liquid heart progress, scannable QR code, and direct profile URL.
  */
+function cleanSvgText(raw) {
+  let s = String(raw || '');
+  // Convert Regional Indicator flag emoji pairs (e.g. 🇻🇪 -> VE) into clean ASCII ISO codes
+  s = s.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, (pair) => {
+    const cps = [...pair].map((ch) => ch.codePointAt(0) - 0x1f1e6 + 65);
+    return String.fromCharCode(...cps);
+  });
+  // Remove any remaining non-BMP emoji/pictographs that DejaVu Sans lacks
+  s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
 async function renderUserOgCardJpeg(user, { origin, brandName = 'Lati2' }) {
   const alias = String(user.alias || 'lati2');
-  const displayName = String(user.displayName || user.display_name || alias).trim().slice(0, 22);
-  const city = String(user.city || 'Sin fronteras').trim().slice(0, 26);
+  const displayName = cleanSvgText(user.displayName || user.display_name || alias).slice(0, 22) || alias;
+  const city = cleanSvgText(user.city || 'Sin fronteras').slice(0, 22) || 'Sin fronteras';
   const gifts = Math.max(0, Number(user.giftsReceived ?? user.gifts_received ?? 0));
   const goal = config.BRAND.heartGoal || 200;
   const isRanked = Boolean(user.isRanked || gifts >= goal);
@@ -165,7 +177,7 @@ async function renderUserOgCardJpeg(user, { origin, brandName = 'Lati2' }) {
   const profileUrl = `${String(origin || 'https://lati2-production.up.railway.app').replace(/\/+$/, '')}/u/${encodeURIComponent(alias)}`;
   const shortUrlText = `${cleanHost}/u/${alias}`.slice(0, 46);
 
-  const cacheKey = `${alias}|${displayName}|${city}|${gifts}|${rankPos}|${user.avatarUrl || user.avatar_url || ''}|${palKey}|${cleanHost}`;
+  const cacheKey = `v2|${alias}|${displayName}|${city}|${gifts}|${rankPos}|${user.avatarUrl || user.avatar_url || ''}|${palKey}|${cleanHost}`;
   const cached = CARD_CACHE.get(cacheKey);
   if (cached) return cached;
 
@@ -183,7 +195,7 @@ async function renderUserOgCardJpeg(user, { origin, brandName = 'Lati2' }) {
     ? `TOP LATIDOS #${rankPos}`
     : `${pctLabel}% HACIA TOP LATIDOS`;
 
-  const aliasCityText = `@${alias}  ·  ${city}`;
+  const aliasCityText = `@${alias} · ${city}`.slice(0, 29);
   const fontStack = 'DejaVu Sans, Liberation Sans, Arial, sans-serif';
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -271,8 +283,8 @@ async function renderUserOgCardJpeg(user, { origin, brandName = 'Lati2' }) {
 
   <!-- User Display Name + Handle Pill (Right of Avatar) -->
   <text x="318" y="226" fill="#FFFFFF" font-family="${fontStack}" font-size="44" font-weight="700" letter-spacing="-1">${escapeXml(displayName)}</text>
-  <rect x="318" y="246" width="${Math.min(308, Math.max(180, aliasCityText.length * 11 + 36))}" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.14"/>
-  <text x="336" y="271" fill="${pal.pillText}" font-family="${fontStack}" font-size="18" font-weight="700">${escapeXml(aliasCityText)}</text>
+  <rect x="318" y="246" width="${Math.min(316, Math.max(184, Math.round(aliasCityText.length * 10.8) + 42))}" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.14"/>
+  <text x="336" y="271" fill="${pal.pillText}" font-family="${fontStack}" font-size="17" font-weight="700">${escapeXml(aliasCityText)}</text>
 
   <text x="318" y="324" fill="#FFFFFF" fill-opacity="0.88" font-family="${fontStack}" font-size="19" font-weight="400">Llena mi corazón con un regalo y</text>
   <text x="318" y="352" fill="#FFFFFF" fill-opacity="0.88" font-family="${fontStack}" font-size="19" font-weight="400">súbeme al Top Latidos en vivo.</text>

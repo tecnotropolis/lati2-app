@@ -5002,7 +5002,6 @@ app.get('/u/:alias', (req, res) => {
       `<meta property="og:image:width" content="1200">`,
       `<meta property="og:image:height" content="630">`,
       `<meta property="og:image:alt" content="${escAttr(`Tarjeta de contacto de ${s.displayName} (@${s.alias}) en Lati2`)}">`,
-      `<meta name="twitter:card" content="summary_large_image">`,
       `<meta name="twitter:title" content="${escAttr(title)}">`,
       `<meta name="twitter:description" content="${escAttr(desc)}">`,
       `<meta name="twitter:image" content="${escAttr(cardImageUrl)}">`,
