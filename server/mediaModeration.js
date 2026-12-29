@@ -116,11 +116,16 @@ async function extractVideoKeyframesWithFfmpeg(filePath, maxFrames = 5) {
 }
 
 /**
- * Extracts a crisp 540x960 (9:16 Reel format) JPEG poster frame for Profile Reels.
+ * Extracts a crisp JPEG poster frame for Profile Videos:
+ * - vertical (9:16) -> 540x960
+ * - horizontal (16:9 / 1920x1080) -> 960x540
  */
-async function extractVideoPoster9x16(filePath, outJpegPath) {
+async function extractVideoPoster(filePath, outJpegPath, { orientation = 'vertical' } = {}) {
   if (!filePath || !fs.existsSync(filePath) || !outJpegPath) return false;
   const tmpRaw = `${outJpegPath}.tmp.jpg`;
+  const isHorizontal = String(orientation || '').toLowerCase() === 'horizontal';
+  const targetW = isHorizontal ? 960 : 540;
+  const targetH = isHorizontal ? 540 : 960;
   try {
     await execFileAsync(
       'ffmpeg',
@@ -137,7 +142,7 @@ async function extractVideoPoster9x16(filePath, outJpegPath) {
     if (!fs.existsSync(tmpRaw)) return false;
     await sharp(tmpRaw)
       .rotate()
-      .resize(540, 960, { fit: 'cover', position: 'attention' })
+      .resize(targetW, targetH, { fit: 'cover', position: 'attention' })
       .jpeg({ quality: 84, mozjpeg: true })
       .toFile(outJpegPath);
     return fs.existsSync(outJpegPath);
@@ -146,6 +151,10 @@ async function extractVideoPoster9x16(filePath, outJpegPath) {
   } finally {
     try { fs.rmSync(tmpRaw, { force: true }); } catch { /* ok */ }
   }
+}
+
+async function extractVideoPoster9x16(filePath, outJpegPath) {
+  return extractVideoPoster(filePath, outJpegPath, { orientation: 'vertical' });
 }
 
 /**
@@ -611,6 +620,7 @@ async function analyzeChatMedia({
 module.exports = {
   analyzeChatMedia,
   extractVideoKeyframesWithFfmpeg,
+  extractVideoPoster,
   extractVideoPoster9x16,
   hasSexualizedTextCue,
   prewarmNsfwModel,

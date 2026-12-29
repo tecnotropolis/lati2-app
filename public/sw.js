@@ -1,5 +1,5 @@
-/* Lati2 — Service Worker (v45 Turbo 60FPS + Reliable Photo Lightbox) */
-const CACHE_NAME = 'lati2-v45-turbo-fixed';
+/* Lati2 — Service Worker (v46 Owner Descriptions + 9:16 & 1920x1080 Video) */
+const CACHE_NAME = 'lati2-v46-media-desc';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/assets/brand/app-icon.jpg',

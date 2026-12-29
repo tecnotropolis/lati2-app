@@ -217,7 +217,7 @@
   }
 
   function isReelMediaUrl(url, meta) {
-    if (meta?.mediaType === 'reel') return true;
+    if (meta?.mediaType === 'reel' || meta?.mediaType === 'video_horizontal') return true;
     return /\.(mp4|webm|mov|m4v|3gp|ogv)(\?|$)/i.test(String(url || ''));
   }
 
@@ -714,7 +714,7 @@
           return `
             <div class="sp-photo-tile${isReel ? ' is-reel-tile' : ''}" ${tileAttrs} role="button" tabindex="0" aria-label="Ver publicación ${i + 1}, dar like y comentar">
               ${renderMediaEl(url, i, meta)}
-              ${isReel ? '<span class="sp-reel-badge" aria-label="Reel 9:16">▶ Reel</span>' : ''}
+              ${isReel ? '<span class="sp-reel-badge" aria-label="Video">▶</span>' : ''}
               <div class="sp-photo-overlay">
                 <span class="${meta.likedByMe ? 'is-liked-ico' : ''}"><span class="svg-ico">${ICONS.ui(meta.likedByMe ? 'heartSolid' : 'heart')}</span>${likesNum}</span>
                 <span><span class="svg-ico">${ICONS.ui('comment')}</span>${commentsNum}</span>
@@ -729,7 +729,7 @@
           <div class="sp-photo-tile">
             <button type="button" class="sp-photo-add-btn" data-add-gallery="1">
               <span class="svg-ico">${ICONS.ui('plus')}</span>
-              <span>Publicar Post / Reel</span>
+              <span>Publicar foto o video</span>
             </button>
           </div>`;
       }
@@ -737,10 +737,10 @@
       return;
     }
 
-    // Compact manage grid inside Mi Cuenta (unlimited Posts & Reels)
+    // Compact manage grid inside Mi Cuenta (unlimited Photos & Videos)
     const quotaSub = $('#acct-gallery-quota-sub');
     if (quotaSub && editable) {
-      quotaSub.textContent = `${items.length} ${items.length === 1 ? 'publicación' : 'publicaciones'} · Sube fotos Post 1080×1200 y Reels 9:16 ilimitados`;
+      quotaSub.textContent = `${items.length} ${items.length === 1 ? 'publicación' : 'publicaciones'} · Sube fotos y videos (9:16 o 1920×1080) ilimitados`;
     }
 
     let html = items
@@ -751,32 +751,40 @@
         return `
         <div class="gallery-slot" ${tileAttrs} role="button" tabindex="0">
           ${renderMediaEl(url, i, meta)}
-          ${isReel ? '<span class="sp-reel-badge">▶ Reel</span>' : ''}
+          ${isReel ? '<span class="sp-reel-badge">▶</span>' : ''}
           ${editable ? `<button type="button" class="gallery-del-btn" data-del-gallery-idx="${i}" aria-label="Eliminar publicación">×</button>` : ''}
         </div>`;
       })
       .join('');
 
     if (editable) {
-      html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:20px;">+</span><span>Post / Reel</span></button></div>`;
+      html += `<div class="gallery-slot"><button type="button" class="gallery-add-slot" data-add-gallery="1"><span style="font-size:20px;">+</span><span>Foto / Video</span></button></div>`;
     }
     container.innerHTML = html;
   }
 
   function applyLightboxMediaDisplay(photoUrl, meta) {
+    const stageEl = $('#pv-media-stage');
     const imgEl = $('#lightbox-img');
     const vidEl = $('#lightbox-video');
-    const pillEl = $('#pv-format-pill');
     const metaBox = $('#pv-post-meta');
     const locEl = $('#pv-post-location');
     const capEl = $('#pv-post-caption');
-    const isReel = isReelMediaUrl(photoUrl, meta);
+    const editBtn = $('#btn-pv-edit-caption');
+    const editForm = $('#pv-caption-edit-form');
+    const isVideo = isReelMediaUrl(photoUrl, meta);
+    const isHorizontalVid = isVideo && (meta?.mediaType === 'video_horizontal' || (Number(meta?.width || 0) > Number(meta?.height || 0)));
     const fxClass = getFilterCssClass(meta?.filterName);
+
+    if (stageEl) {
+      stageEl.classList.toggle('is-video-horizontal', Boolean(isHorizontalVid));
+      stageEl.classList.toggle('is-video-vertical', Boolean(isVideo && !isHorizontalVid));
+    }
 
     if (imgEl && vidEl) {
       imgEl.className = fxClass;
       vidEl.className = fxClass;
-      if (isReel) {
+      if (isVideo) {
         imgEl.hidden = true;
         imgEl.removeAttribute('src');
         vidEl.hidden = false;
@@ -785,6 +793,13 @@
         if (vidEl.getAttribute('src') !== photoUrl) {
           vidEl.src = photoUrl;
         }
+        vidEl.onloadedmetadata = () => {
+          if (stageEl && vidEl.videoWidth && vidEl.videoHeight) {
+            const horiz = vidEl.videoWidth > vidEl.videoHeight;
+            stageEl.classList.toggle('is-video-horizontal', horiz);
+            stageEl.classList.toggle('is-video-vertical', !horiz);
+          }
+        };
         vidEl.play().catch(() => {});
       } else {
         try { vidEl.pause(); } catch { /* ok */ }
@@ -795,15 +810,20 @@
       }
     }
 
-    if (pillEl) {
-      pillEl.hidden = false;
-      pillEl.textContent = isReel ? '🎬 Reel 9:16' : '🖼️ Post 1080×1200';
-      pillEl.classList.toggle('is-reel', isReel);
-    }
-
+    const isOwner = Boolean(
+      state.me?.alias &&
+        state.activePhoto?.ownerAlias &&
+        String(state.me.alias).toLowerCase() === String(state.activePhoto.ownerAlias).toLowerCase()
+    );
     const loc = String(meta?.location || '').trim();
     const cap = String(meta?.caption || '').trim();
-    if (metaBox) metaBox.hidden = !loc && !cap;
+
+    if (editForm) editForm.hidden = true;
+    if (editBtn) {
+      editBtn.hidden = !isOwner;
+      editBtn.textContent = cap ? '✏️ Editar descripción' : '+ Agregar descripción';
+    }
+    if (metaBox) metaBox.hidden = !loc && !cap && !isOwner;
     if (locEl) {
       locEl.hidden = !loc;
       locEl.textContent = loc ? `📍 ${loc}` : '';
@@ -2783,6 +2803,69 @@
       if (vid) {
         try { vid.pause(); } catch { /* ok */ }
         vid.currentTime = 0;
+      }
+      const editForm = $('#pv-caption-edit-form');
+      if (editForm) editForm.hidden = true;
+    });
+
+    // Owner-only: Add or edit description directly on any photo or video inside lightbox
+    $('#btn-pv-edit-caption')?.addEventListener('click', () => {
+      if (!state.activePhoto || !state.me) return;
+      const form = $('#pv-caption-edit-form');
+      const input = $('#pv-caption-edit-input');
+      const capEl = $('#pv-post-caption');
+      if (!form || !input) return;
+      window.Lati2Sound?.tap();
+      const curMeta = state.photoMeta?.[state.activePhoto.photoUrl] || {};
+      input.value = String(curMeta.caption || '');
+      form.hidden = false;
+      if (capEl) capEl.hidden = true;
+      input.focus();
+    });
+
+    $('#btn-pv-caption-cancel')?.addEventListener('click', () => {
+      const form = $('#pv-caption-edit-form');
+      const capEl = $('#pv-post-caption');
+      if (form) form.hidden = true;
+      if (capEl && capEl.textContent.trim()) capEl.hidden = false;
+    });
+
+    $('#pv-caption-edit-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.activePhoto || !state.me) return;
+      const input = $('#pv-caption-edit-input');
+      const saveBtn = $('#btn-pv-caption-save');
+      const caption = String(input?.value || '').trim().slice(0, 400);
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+      }
+      try {
+        const res = await api('/api/profile/gallery/meta', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoUrl: state.activePhoto.photoUrl, caption }),
+        });
+        if (res.photoMeta) {
+          state.photoMeta = res.photoMeta;
+        } else {
+          state.photoMeta = state.photoMeta || {};
+          state.photoMeta[state.activePhoto.photoUrl] = {
+            ...(state.photoMeta[state.activePhoto.photoUrl] || {}),
+            caption,
+          };
+        }
+        applyLightboxMediaDisplay(state.activePhoto.photoUrl, state.photoMeta[state.activePhoto.photoUrl] || { caption });
+        window.Lati2Sound?.success();
+        showToast(caption ? 'Descripción guardada.' : 'Descripción eliminada.');
+      } catch (err) {
+        window.Lati2Sound?.error();
+        showToast(err.message || 'No se pudo guardar la descripción.');
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Guardar descripción';
+        }
       }
     });
 
@@ -8991,13 +9074,17 @@
   };
 
   const mediaStudio = {
-    mode: 'photo', // 'photo' | 'reel'
+    mode: 'photo', // 'photo' | 'reel' (9:16) | 'video_horizontal' (16:9 1920x1080)
     file: null,
     previewUrl: '',
     filterName: 'normal',
     cropPosition: 'centre',
     uploading: false,
   };
+
+  function isStudioVideoMode(mode) {
+    return mode === 'reel' || mode === 'video_horizontal';
+  }
 
   function resetMediaStudioFile() {
     if (mediaStudio.previewUrl) {
@@ -9034,28 +9121,41 @@
   }
 
   function syncMediaStudioMode(mode) {
-    mediaStudio.mode = mode === 'reel' ? 'reel' : 'photo';
-    const isReel = mediaStudio.mode === 'reel';
+    const cleanMode = mode === 'reel' || mode === 'video_horizontal' ? mode : 'photo';
+    mediaStudio.mode = cleanMode;
+    const isVert = cleanMode === 'reel';
+    const isHoriz = cleanMode === 'video_horizontal';
+    const isVid = isVert || isHoriz;
+
     $$('[data-studio-mode]').forEach((tab) => {
-      const act = tab.dataset.studioMode === mediaStudio.mode;
+      const act = tab.dataset.studioMode === cleanMode;
       tab.classList.toggle('is-active', act);
       tab.setAttribute('aria-selected', String(act));
     });
     const stage = $('#ig-studio-stage');
     if (stage) {
-      stage.classList.toggle('is-reel', isReel);
-      stage.classList.toggle('is-photo', !isReel);
+      stage.classList.toggle('is-reel', isVert);
+      stage.classList.toggle('is-video-horizontal', isHoriz);
+      stage.classList.toggle('is-photo', !isVid);
     }
     const emptyTitle = $('#ig-studio-empty-title');
     if (emptyTitle) {
-      emptyTitle.textContent = isReel
-        ? 'Elige un video en formato Reel 9:16'
-        : 'Elige una foto en formato Post 1080×1200';
+      emptyTitle.textContent = isHoriz
+        ? 'Elige un video horizontal (1920×1080)'
+        : isVert
+        ? 'Elige un video vertical (9:16)'
+        : 'Elige una foto para tu perfil';
     }
     const badge = $('#ig-studio-ratio-badge');
-    if (badge) badge.textContent = isReel ? '9:16 · REEL VIDEO' : '1080 × 1200 · POST';
+    if (badge) {
+      badge.textContent = isHoriz ? '1920 × 1080 · 16:9' : isVert ? '9:16 · VERTICAL' : 'FOTO';
+    }
     const cropPills = $('#ig-studio-crop-pills');
-    if (cropPills) cropPills.hidden = isReel;
+    if (cropPills) cropPills.hidden = isVid;
+    const pubBtn = $('#btn-studio-publish');
+    if (pubBtn && mediaStudio.file) {
+      pubBtn.textContent = isVid ? 'Publicar video' : 'Publicar foto';
+    }
   }
 
   function openMediaComposer(initialMode = 'photo') {
@@ -9136,7 +9236,11 @@
         return;
       }
       const isVid = String(file.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name || '');
-      syncMediaStudioMode(isVid ? 'reel' : 'photo');
+      if (isVid) {
+        syncMediaStudioMode(mediaStudio.mode === 'video_horizontal' ? 'video_horizontal' : 'reel');
+      } else {
+        syncMediaStudioMode('photo');
+      }
       if (mediaStudio.previewUrl) {
         try { URL.revokeObjectURL(mediaStudio.previewUrl); } catch { /* ok */ }
       }
@@ -9157,6 +9261,11 @@
           vid.hidden = false;
           vid.src = mediaStudio.previewUrl;
           vid.className = getFilterCssClass(mediaStudio.filterName);
+          vid.onloadedmetadata = () => {
+            if (vid.videoWidth && vid.videoHeight) {
+              syncMediaStudioMode(vid.videoWidth > vid.videoHeight ? 'video_horizontal' : 'reel');
+            }
+          };
           vid.play().catch(() => {});
         }
       } else {
@@ -9176,7 +9285,7 @@
       if (filtersWrap) filtersWrap.hidden = false;
       if (pubBtn) {
         pubBtn.disabled = false;
-        pubBtn.textContent = isVid ? 'Publicar Reel 9:16' : 'Publicar Post 1080×1200';
+        pubBtn.textContent = isVid ? 'Publicar video' : 'Publicar foto';
       }
     };
 
@@ -9185,7 +9294,9 @@
         window.Lati2Sound?.tap();
         const nextMode = tab.dataset.studioMode;
         if (nextMode !== mediaStudio.mode) {
-          resetMediaStudioFile();
+          // If switching between vertical 9:16 and horizontal 1920x1080 with a video already loaded, keep the video!
+          const keepVideo = mediaStudio.file && isStudioVideoMode(mediaStudio.mode) && isStudioVideoMode(nextMode);
+          if (!keepVideo) resetMediaStudioFile();
           syncMediaStudioMode(nextMode);
         }
       });
@@ -9193,19 +9304,19 @@
 
     $('#btn-studio-pick-gallery')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
-      if (mediaStudio.mode === 'reel') $('#studio-file-reel')?.click();
+      if (isStudioVideoMode(mediaStudio.mode)) $('#studio-file-reel')?.click();
       else $('#studio-file-photo')?.click();
     });
 
     $('#btn-studio-pick-camera')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
-      if (mediaStudio.mode === 'reel') $('#studio-file-reel-cam')?.click();
+      if (isStudioVideoMode(mediaStudio.mode)) $('#studio-file-reel-cam')?.click();
       else $('#studio-file-photo-cam')?.click();
     });
 
     $('#btn-studio-change-file')?.addEventListener('click', () => {
       window.Lati2Sound?.tap();
-      if (mediaStudio.mode === 'reel') $('#studio-file-reel')?.click();
+      if (isStudioVideoMode(mediaStudio.mode)) $('#studio-file-reel')?.click();
       else $('#studio-file-photo')?.click();
     });
 
@@ -9251,32 +9362,35 @@
       e.preventDefault();
       if (mediaStudio.uploading || !mediaStudio.file) return;
       mediaStudio.uploading = true;
-      const isReel = mediaStudio.mode === 'reel';
+      const isVid = isStudioVideoMode(mediaStudio.mode);
+      const isHoriz = mediaStudio.mode === 'video_horizontal';
       const pubBtn = $('#btn-studio-publish');
       const fb = $('#studio-feedback');
       if (pubBtn) {
         pubBtn.disabled = true;
-        pubBtn.textContent = isReel ? 'Subiendo Reel 9:16...' : 'Optimizando Post 1080×1200...';
+        pubBtn.textContent = isVid ? 'Subiendo video...' : 'Publicando foto...';
       }
       if (fb) fb.textContent = '';
 
       try {
         let uploadFile = mediaStudio.file;
         let sendFilterName = mediaStudio.filterName;
-        if (!isReel) {
+        if (!isVid) {
           const baked = await bakePost1080x1200WithFilter(mediaStudio.file, mediaStudio.filterName, mediaStudio.cropPosition);
           uploadFile = baked.file;
-          // If the filter was baked into pixels, store 'normal' so CSS doesn't double-apply it!
           if (baked.bakedFilter) sendFilterName = 'normal';
         }
 
         const fd = new FormData();
-        fd.append('photo', uploadFile, uploadFile.name || (isReel ? 'reel.mp4' : 'post-1080x1200.jpg'));
+        fd.append('photo', uploadFile, uploadFile.name || (isVid ? 'video.mp4' : 'foto.jpg'));
         fd.append('caption', ($('#studio-caption')?.value || '').trim());
         fd.append('location', ($('#studio-location')?.value || '').trim());
         fd.append('filterName', sendFilterName);
         fd.append('cropPosition', mediaStudio.cropPosition);
         fd.append('allowComments', $('#studio-allow-comments')?.checked ? '1' : '0');
+        if (isVid) {
+          fd.append('videoFormat', isHoriz ? 'horizontal' : 'vertical');
+        }
 
         const res = await api('/api/profile/gallery', { method: 'POST', body: fd, timeoutMs: 90000 });
         state.me = res.user;
@@ -9290,13 +9404,13 @@
         renderAuthChrome();
         window.Lati2Sound?.success();
         closeDialog('dialog-media-composer');
-        showToast(isReel ? '🎬 ¡Reel 9:16 publicado en tu perfil!' : '🖼️ ¡Post 1080×1200 publicado en tu perfil!');
+        showToast(isVid ? '🎬 ¡Video publicado en tu perfil!' : '🖼️ ¡Foto publicada en tu perfil!');
       } catch (err) {
         window.Lati2Sound?.error();
         if (fb) fb.textContent = err.message || 'No se pudo publicar el contenido.';
         if (pubBtn) {
           pubBtn.disabled = false;
-          pubBtn.textContent = isReel ? 'Publicar Reel 9:16' : 'Publicar Post 1080×1200';
+          pubBtn.textContent = isVid ? 'Publicar video' : 'Publicar foto';
         }
       } finally {
         mediaStudio.uploading = false;
@@ -9314,12 +9428,12 @@
         caches
           .keys()
           .then((keys) =>
-            Promise.all(keys.filter((k) => k !== 'lati2-v45-turbo-fixed').map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== 'lati2-v46-media-desc').map((k) => caches.delete(k)))
           )
           .catch(() => {});
       }
       navigator.serviceWorker
-        .register('/sw.js?v=45')
+        .register('/sw.js?v=46')
         .then((reg) => {
           reg.update().catch(() => {});
         })

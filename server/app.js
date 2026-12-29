@@ -47,7 +47,7 @@ const { fetchLiveBcvRate, getCurrentBcvInfo, startBcvAutoSync } = require('./bcv
 const { runPaymentVerificationAgent, getAgentDashboardData } = require('./paymentAgent');
 const sharp = require('sharp');
 const { BUILD_ID, attachSseClient, broadcast, getOnlineCount } = require('./liveBus');
-const { analyzeChatMedia, extractVideoPoster9x16, prewarmNsfwModel, isNsfwModelReady } = require('./mediaModeration');
+const { analyzeChatMedia, extractVideoPoster, extractVideoPoster9x16, prewarmNsfwModel, isNsfwModelReady } = require('./mediaModeration');
 const { renderUserOgCardJpeg } = require('./ogCard');
 
 const app = express();
@@ -3333,14 +3333,17 @@ app.post('/api/profile/gallery', requireAuth, (req, res, next) => {
         : rawPos
       : 'centre';
 
+    const rawVideoFormat = String(req.body?.videoFormat || '').trim().toLowerCase();
+    const isHorizontalVideo = isVideo && (rawVideoFormat === 'horizontal' || rawVideoFormat === '16:9' || rawVideoFormat === '1920x1080');
+
     let finalUrl = `/assets/uploads/${req.file.filename}`;
     let posterUrl = '';
-    let mediaType = isVideo ? 'reel' : 'photo';
-    let width = 1080;
-    let height = isVideo ? 1920 : 1200;
+    let mediaType = isVideo ? (isHorizontalVideo ? 'video_horizontal' : 'reel') : 'photo';
+    let width = isVideo ? (isHorizontalVideo ? 1920 : 1080) : 1080;
+    let height = isVideo ? (isHorizontalVideo ? 1080 : 1920) : 1200;
 
     if (!isVideo) {
-      // Standardize EVERY uploaded profile photo to exact 1080x1200 Instagram Post resolution
+      // Standardize EVERY uploaded profile photo to high-resolution JPEG
       const outName = `post-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.jpg`;
       const outPath = path.join(config.UPLOADS_DIR, outName);
       try {
@@ -3356,10 +3359,12 @@ app.post('/api/profile/gallery', requireAuth, (req, res, next) => {
         console.warn('[Gallery Post] Sharp resize fallback:', imgErr?.message || imgErr);
       }
     } else {
-      // Generate a crisp 9:16 Reel poster thumbnail via FFmpeg
-      const posterName = `reel-poster-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.jpg`;
+      // Generate a crisp poster matching chosen video format (9:16 vertical or 16:9 1920x1080 horizontal)
+      const posterName = `${isHorizontalVideo ? 'vid16x9' : 'reel'}-poster-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.jpg`;
       const posterPath = path.join(config.UPLOADS_DIR, posterName);
-      const okPoster = await extractVideoPoster9x16(req.file.path, posterPath);
+      const okPoster = await extractVideoPoster(req.file.path, posterPath, {
+        orientation: isHorizontalVideo ? 'horizontal' : 'vertical',
+      });
       if (okPoster) {
         posterUrl = `/assets/uploads/${posterName}`;
       }
@@ -3400,7 +3405,70 @@ app.post('/api/profile/gallery', requireAuth, (req, res, next) => {
     });
   } catch (err) {
     if (req.file?.path) fs.rmSync(req.file.path, { force: true });
-    res.status(500).json({ error: err.message || 'No se pudo publicar tu foto o Reel.' });
+    res.status(500).json({ error: err.message || 'No se pudo publicar tu foto o video.' });
+  }
+});
+
+// Owner-only: Add or edit description (caption) on ANY published photo or video
+app.patch('/api/profile/gallery/meta', requireAuth, (req, res) => {
+  try {
+    const photoUrl = String(req.body?.photoUrl || '').trim();
+    const caption = String(req.body?.caption ?? '').trim().slice(0, 400);
+    const hasLocation = Object.prototype.hasOwnProperty.call(req.body || {}, 'location');
+    const location = hasLocation ? String(req.body?.location || '').trim().slice(0, 80) : null;
+
+    if (!photoUrl) {
+      return res.status(400).json({ error: 'Publicación inválida.' });
+    }
+    let gallery = [];
+    try {
+      gallery = JSON.parse(req.user.gallery_json || '[]');
+    } catch {
+      gallery = [];
+    }
+    if (!Array.isArray(gallery) || !gallery.includes(photoUrl)) {
+      return res.status(403).json({ error: 'Solo el dueño de la cuenta puede editar la descripción de esta publicación.' });
+    }
+
+    const existing = db
+      .prepare('SELECT * FROM gallery_media_meta WHERE user_id = ? AND photo_url = ?')
+      .get(req.user.id, photoUrl);
+
+    if (existing) {
+      if (hasLocation) {
+        db.prepare('UPDATE gallery_media_meta SET caption = ?, location = ? WHERE user_id = ? AND photo_url = ?').run(
+          caption,
+          location,
+          req.user.id,
+          photoUrl
+        );
+      } else {
+        db.prepare('UPDATE gallery_media_meta SET caption = ? WHERE user_id = ? AND photo_url = ?').run(
+          caption,
+          req.user.id,
+          photoUrl
+        );
+      }
+    } else {
+      const isVid = isVideoGalleryUrl(photoUrl);
+      db.prepare(
+        `INSERT INTO gallery_media_meta (user_id, photo_url, media_type, caption, location, filter_name, allow_comments, poster_url, width, height)
+         VALUES (?, ?, ?, ?, ?, 'normal', 1, '', ?, ?)`
+      ).run(req.user.id, photoUrl, isVid ? 'reel' : 'photo', caption, location || '', 1080, isVid ? 1920 : 1200);
+    }
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const photoMeta = buildPhotosMeta(updatedUser, req.user);
+    broadcast('profile_updated', { alias: req.user.alias });
+    res.json({
+      ok: true,
+      photoUrl,
+      caption,
+      mediaMeta: photoMeta[photoUrl] || { caption },
+      photoMeta,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'No se pudo actualizar la descripción.' });
   }
 });
 

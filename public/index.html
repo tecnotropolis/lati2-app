@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,100,500;0,9..144,100,600;1,9..144,100,500;1,9..144,100,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=45">
+  <link rel="stylesheet" href="/styles.css?v=46">
   <link rel="stylesheet" href="/descargar.css?v=23">
 </head>
 <body>
@@ -1992,7 +1992,6 @@
         </div>
       </div>
       <div class="pv-header-right">
-        <span id="pv-format-pill" class="pv-format-pill" hidden>Post 1080×1200</span>
         <button type="button" class="dialog-close" data-close-dialog="dialog-lightbox" aria-label="Cerrar publicación">×</button>
       </div>
     </div>
@@ -2003,8 +2002,18 @@
     </div>
 
     <div class="pv-post-meta" id="pv-post-meta" hidden>
-      <div class="pv-post-location" id="pv-post-location" hidden></div>
+      <div class="pv-post-meta-top">
+        <div class="pv-post-location" id="pv-post-location" hidden></div>
+        <button type="button" class="pv-edit-caption-btn" id="btn-pv-edit-caption" hidden>+ Agregar descripción</button>
+      </div>
       <p class="pv-post-caption" id="pv-post-caption" hidden></p>
+      <form id="pv-caption-edit-form" class="pv-caption-edit-form" hidden>
+        <textarea id="pv-caption-edit-input" rows="2" maxlength="400" placeholder="Escribe una descripción para esta foto o video..."></textarea>
+        <div class="pv-caption-edit-actions">
+          <button type="button" class="btn-glass-outline btn-xs" id="btn-pv-caption-cancel">Cancelar</button>
+          <button type="submit" class="btn-rose btn-xs" id="btn-pv-caption-save">Guardar descripción</button>
+        </div>
+      </form>
     </div>
 
     <div class="pv-social-bar">
@@ -2543,22 +2552,25 @@
     </div>
   </dialog>
 
-  <!-- DIALOG 17: ESTUDIO DE PUBLICACIÓN ESTILO INSTAGRAM (POST 1080×1200 + REEL 9:16) -->
+  <!-- DIALOG 17: ESTUDIO DE PUBLICACIÓN (FOTO, VIDEO VERTICAL 9:16 Y VIDEO HORIZONTAL 1920×1080) -->
   <dialog id="dialog-media-composer" class="modal-dialog modal-wide ig-studio-dialog" closedby="any" aria-labelledby="ig-studio-title">
     <div class="dialog-header">
       <div>
         <h1 id="ig-studio-title">Crear publicación</h1>
-        <p class="auth-subtitle" id="ig-studio-sub">Post 1080×1200 px o Reel vertical 9:16</p>
+        <p class="auth-subtitle" id="ig-studio-sub">Elige el formato al subir: Foto, Video 9:16 o Video 1920×1080</p>
       </div>
       <button type="button" class="dialog-close" data-close-dialog="dialog-media-composer" aria-label="Cerrar estudio">×</button>
     </div>
 
     <div class="ig-studio-tabs" role="tablist" aria-label="Formato de publicación">
       <button type="button" role="tab" class="ig-studio-tab is-active" data-studio-mode="photo" aria-selected="true">
-        <span>🖼️ Post (1080×1200)</span>
+        <span>🖼️ Foto</span>
       </button>
       <button type="button" role="tab" class="ig-studio-tab" data-studio-mode="reel" aria-selected="false">
-        <span>🎬 Reel (9:16)</span>
+        <span>📱 Video 9:16</span>
+      </button>
+      <button type="button" role="tab" class="ig-studio-tab" data-studio-mode="video_horizontal" aria-selected="false">
+        <span>🎬 1920×1080</span>
       </button>
     </div>
 
@@ -2566,16 +2578,16 @@
       <div class="ig-studio-stage is-photo" id="ig-studio-stage">
         <div class="ig-studio-empty" id="ig-studio-empty">
           <span class="ig-studio-empty-ico" aria-hidden="true">✨</span>
-          <strong id="ig-studio-empty-title">Elige una foto en formato Post 1080×1200</strong>
-          <p>Se ajustará automáticamente en alta resolución para tu perfil.</p>
+          <strong id="ig-studio-empty-title">Elige una foto para tu perfil</strong>
+          <p id="ig-studio-empty-sub">Podrás añadir descripción, filtros y ubicación antes de publicar.</p>
           <div class="ig-studio-pick-btns">
             <button type="button" class="btn-rose btn-sm" id="btn-studio-pick-gallery">Elegir de galería</button>
             <button type="button" class="btn-glass-outline btn-sm" id="btn-studio-pick-camera">Usar cámara</button>
           </div>
         </div>
-        <img id="ig-studio-preview-img" alt="Vista previa del post" hidden>
+        <img id="ig-studio-preview-img" alt="Vista previa de la foto" hidden>
         <video id="ig-studio-preview-video" controls playsinline muted loop hidden></video>
-        <span class="ig-studio-ratio-badge" id="ig-studio-ratio-badge">1080 × 1200 · POST</span>
+        <span class="ig-studio-ratio-badge" id="ig-studio-ratio-badge">FOTO</span>
       </div>
 
       <div class="ig-studio-rechoose" id="ig-studio-rechoose" hidden>
@@ -2687,7 +2699,7 @@
   <script src="/icons.js?v=27" defer></script>
   <script src="/sounds.js?v=32" defer></script>
   <script src="/i18n.js?v=25" defer></script>
-  <script src="/app.js?v=45" defer></script>
+  <script src="/app.js?v=46" defer></script>
   <script src="/descargar.js?v=23" defer></script>
 </body>
 </html>

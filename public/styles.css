@@ -12158,6 +12158,139 @@ body {
   pointer-events: none !important;
 }
 
+/* ============================================================================
+   V39 — OWNER PHOTO/VIDEO DESCRIPTIONS + 9:16 & 1920x1080 HORIZONTAL VIDEO
+   ============================================================================ */
+
+/* 3-tab Upload Studio format picker (Foto | Video 9:16 | Video 1920×1080) */
+.ig-studio-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+.ig-studio-tab {
+  font-size: 12px !important;
+  padding: 8px 6px !important;
+  white-space: nowrap;
+}
+.ig-studio-stage.is-video-horizontal {
+  aspect-ratio: 16 / 9 !important;
+  max-height: 250px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+.ig-studio-stage.is-video-horizontal video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Lightbox Horizontal 16:9 (1920×1080) & Vertical 9:16 Video Framing */
+.pv-image-stage.is-video-horizontal {
+  aspect-ratio: 16 / 9;
+  background: #0F1018;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.pv-image-stage.is-video-horizontal video {
+  width: 100%;
+  height: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+}
+.pv-image-stage.is-video-vertical video {
+  max-height: 58vh;
+  width: 100%;
+  object-fit: contain;
+  background: #0F1018;
+  border-radius: 14px;
+}
+
+/* Owner-only inline description editor inside Photo/Video Viewer */
+.pv-post-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 2px 6px;
+}
+.pv-post-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pv-post-caption {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #161423;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pv-edit-caption-btn {
+  border: 1px solid rgba(123, 108, 226, 0.24);
+  background: rgba(246, 244, 253, 0.92);
+  color: #574B90;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.pv-edit-caption-btn:hover {
+  background: rgba(235, 231, 252, 1);
+}
+.pv-caption-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 2px;
+}
+.pv-caption-edit-form textarea {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(22, 20, 35, 0.14);
+  background: rgba(255, 255, 255, 0.96);
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #161423;
+  resize: vertical;
+  min-height: 58px;
+}
+.pv-caption-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Complete #view-landing contrast polish for .lp23-btn-glass & .lp23-proof-bar */
+.lp23-hero .lp23-btn-glass {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #161423 !important;
+  border: 1px solid rgba(22, 20, 35, 0.12) !important;
+  box-shadow: 0 4px 14px rgba(114, 98, 166, 0.08) !important;
+}
+.lp23-hero .lp23-btn-glass svg {
+  color: #574B90 !important;
+}
+.lp23-hero .lp23-proof-bar,
+.lp23-hero .lp23-proof-bar strong,
+.lp23-hero .lp23-proof-bar span,
+.lp23-hero .lp23-proof-bar p {
+  color: #4D4A64 !important;
+}
+.lp23-hero .lp23-proof-bar strong {
+  color: #161423 !important;
+}
+.lp23-hero .lp23-login-link strong {
+  color: #5B4BC4 !important;
+  text-decoration: underline;
+}
+
+
 
 
 
